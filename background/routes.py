@@ -66,7 +66,7 @@ from .utils import (
     BACKGROUNDS, SWATCHES, STATIC_BG_PATH, allowed_file,
     apply_60_percent_background_blur
 )
-from utils.image_utils import save_uploaded_image, is_allowed_image
+from utils.image_utils import SPIN_FRAME_MAX_SIZE, save_uploaded_image, is_allowed_image
 from .spin360 import (
     ALLOWED_VIDEO_EXTENSIONS, DEFAULT_FRAME_COUNT, FRAME_COUNT_CHOICES,
     SpinVideoError, extract_spin_frames, is_allowed_video,
@@ -810,6 +810,62 @@ def _static_url(path):
     return url_for('static', filename=relative.as_posix())
 
 
+@background_bp.route('/api/save-360-to-vehicle', methods=['POST'])
+@_studio_dealer_required
+@feature_required('studio')
+def save_360_to_vehicle():
+    """Copy the 360° set an image belongs to onto one of the dealer's vehicles."""
+    # Imported here like the other model imports in this module, to avoid an
+    # import cycle with models at app start-up.
+    from models import Vehicle
+    from utils.vehicle_spin import MIN_SPIN_FRAMES, SpinFramesError, replace_spin_frames
+
+    data = request.get_json(silent=True) or {}
+    try:
+        vehicle_id = int(data.get('vehicle_id'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'A valid vehicle_id is required'}), 400
+
+    vehicle = Vehicle.query.get(vehicle_id)
+    if vehicle is None or vehicle.dealer_id != g.user['id']:
+        return jsonify({'error': 'Vehicle not found'}), 404
+
+    image_id = data.get('image_id')
+    car = StudioImage.query.get(image_id) if image_id else None
+    if car is None:
+        return jsonify({'error': 'Studio image not found'}), 404
+
+    frames = (StudioImage.query.filter_by(session_group=car.session_group)
+              .order_by(StudioImage.frame_order.asc()).all()
+              if car.session_group else [car])
+    sources = [path for path in map(_best_frame_path, frames) if path is not None]
+    if len(sources) < MIN_SPIN_FRAMES:
+        return jsonify({'error': f'A 360° view needs at least {MIN_SPIN_FRAMES} photos in the set. '
+                                 'Upload photos taken around the car together, or a walkaround video.'}), 400
+
+    try:
+        frame_count = replace_spin_frames(vehicle.id, sources)
+    except SpinFramesError as exc:
+        return jsonify({'error': str(exc)}), 400
+    except OSError:
+        current_app.logger.exception('Saving 360° frames to vehicle %s failed', vehicle.id)
+        return jsonify({'error': 'Could not save the 360° frames. Please try again.'}), 500
+
+    return jsonify({
+        'ok': True,
+        'frame_count': frame_count,
+        'view_url': url_for('dealer.inventory_spin360', car_id=vehicle.id),
+    })
+
+
+def _best_frame_path(image):
+    """The most finished version of a Studio image that exists on disk, or None."""
+    for path in (image.processed_path, image.nobg_path, image.original_path):
+        if path and os.path.isfile(path):
+            return Path(path)
+    return None
+
+
 @background_bp.route('/api/upload-360-video', methods=['POST'])
 @_studio_dealer_required
 @feature_required('studio')
@@ -846,10 +902,12 @@ def upload_360_video():
             for order, raw_frame in enumerate(raw_frames):
                 uid = str(uuid.uuid4())[:12]
                 # Same pipeline as photo uploads (HD resize + logo) so spin
-                # frames look like every other Studio image.
+                # frames look like every other Studio image, but a portrait
+                # walkaround keeps its full resolution.
                 with raw_frame.open('rb') as fh:
                     fname = save_uploaded_image(FileStorage(fh, filename=raw_frame.name),
-                                                upload_folder, f'car_{uid}')
+                                                upload_folder, f'car_{uid}',
+                                                max_size=SPIN_FRAME_MAX_SIZE)
                 saved_paths.append(Path(upload_folder) / fname)
                 db.session.add(StudioImage(
                     id=uid, filename=fname, car_name=car_name,
