@@ -8,7 +8,8 @@ work in the demo form, and the SMS login is unchanged.
 
 It stays OFF unless all of these hold when the app starts:
   * DEMO_LOGIN_ENABLED=True in .env
-  * DEMO_LOGIN_OTP is a 6-digit code (it is never hardcoded here)
+  * DEMO_LOGIN_OTP has as many digits as the SMS codes, utils.otp.CODE_LENGTH
+    (it is never hardcoded here)
   * SMS_PROVIDER is "console" (SMS test mode). Setting up a real SMS provider
     therefore switches the demo login off on its own.
 When off, the route is not registered at all: /auth/demo-login is a 404.
@@ -38,7 +39,7 @@ from auth.routes import _log_auth_action
 from db import user_get_by_email
 from models import AdminLog, _now_ist
 from utils.auth_tokens import sign_in
-from utils.otp import normalise_phone
+from utils.otp import CODE_LENGTH, normalise_phone
 from utils.sms import is_test_mode, provider
 
 log = logging.getLogger(__name__)
@@ -71,8 +72,9 @@ def _load_settings() -> DemoLoginSettings | None:
                     '(SMS_PROVIDER=console), but SMS_PROVIDER is %r.', provider())
         return None
     otp = os.environ.get('DEMO_LOGIN_OTP', '').strip()
-    if not re.fullmatch(r'[0-9]{6}', otp):
-        log.warning('Dealer demo login NOT enabled: DEMO_LOGIN_OTP must be exactly 6 digits.')
+    if not (re.fullmatch(r'[0-9]+', otp) and len(otp) == CODE_LENGTH):
+        log.warning('Dealer demo login NOT enabled: DEMO_LOGIN_OTP must be exactly %d digits.',
+                    CODE_LENGTH)
         return None
     dealer_email = os.environ.get('DEMO_DEALER_EMAIL', '').strip() or DEFAULT_DEALER_EMAIL
     return DemoLoginSettings(otp=otp, dealer_email=dealer_email)
@@ -121,8 +123,8 @@ def login() -> Response:
 
     if phone is None:
         return _back_to_form('Please enter a valid 10-digit mobile number.')
-    if len(otp) != 6:
-        return _back_to_form('Enter the 6-digit demo OTP.')
+    if len(otp) != CODE_LENGTH:
+        return _back_to_form(f'Enter the {CODE_LENGTH}-digit demo OTP.')
     if _recent_failures() >= MAX_FAILED_ATTEMPTS:
         return _back_to_form('Too many failed demo login attempts. '
                              f'Please try again in {LOCKOUT_MINUTES} minutes.')
