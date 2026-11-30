@@ -1,6 +1,9 @@
 """
 Turns a walkaround video into evenly spaced frames for the Studio 360° viewer.
 
+A frame smeared by motion blur, common in a handheld walkaround, is swapped
+for a clearly sharper neighbour.
+
 Frames are written as lossless PNGs. The caller then saves them through the
 normal upload pipeline, so spin frames get the same sizing and logo as photos.
 """
@@ -21,6 +24,17 @@ DEFAULT_FRAME_COUNT = 36
 MAX_FRAME_WIDTH = 1920
 # Fastest PNG compression: the files are temporary and re-encoded straight away.
 PNG_COMPRESSION = 1
+# A frame may be swapped for a sharper neighbour up to this share of the gap
+# between frames away: enough to step past the smear of a walking step, small
+# enough that the angles stay close to even.
+SHARPNESS_SEARCH_SHARE = 0.25
+MAX_SHARPNESS_SEARCH_RADIUS = 3
+# ...but only when the neighbour is clearly sharper. Swapping for small gains
+# makes the steps between angles uneven, and the spin judders.
+MIN_SHARPNESS_GAIN = 1.25
+# Sharpness is compared on a small greyscale copy; that ranks neighbouring
+# frames just as well and keeps the extra decoding cheap.
+SHARPNESS_SAMPLE_WIDTH = 480
 # Roughly ten minutes at 30 fps. Guards against decoding absurdly long files.
 MAX_SOURCE_FRAMES = 18_000
 
@@ -54,8 +68,9 @@ def extract_spin_frames(
 ) -> list[Path]:
     """Write `count` evenly spaced frames of the video to `output_dir`.
 
-    Returns the frame paths in playback order. On failure nothing is left
-    behind in `output_dir`.
+    A frame is replaced by a neighbour a few frames away when that neighbour is
+    clearly sharper. Returns the frame paths in playback order. On failure nothing is
+    left behind in `output_dir`.
     """
     total = _count_frames(video_path)
     if total < count:
@@ -65,7 +80,10 @@ def extract_spin_frames(
         )
 
     wanted = spaced_indices(total, count)
+    radius = sharpness_search_radius(total, count)
     written: list[Path] = []
+    centre_frame, centre_score = None, 0.0
+    best_frame, best_score = None, -1.0
     capture = _open_video(video_path)
     try:
         # Frames are read sequentially rather than by seeking: seeking with
@@ -74,14 +92,25 @@ def extract_spin_frames(
         for index in range(total):
             if not capture.grab():
                 break
-            if index != wanted[len(written)]:
+            centre = wanted[len(written)]
+            if index < centre - radius:
                 continue
             ok, frame = capture.retrieve()
             if not ok:
                 break
+            score = frame_sharpness(frame)
+            if index == centre:
+                centre_frame, centre_score = frame, score
+            if score > best_score:
+                best_frame, best_score = frame, score
+            if index < min(centre + radius, total - 1):
+                continue
+            if best_score < MIN_SHARPNESS_GAIN * centre_score:
+                best_frame = centre_frame
             out_path = output_dir / f'{name_prefix}_{len(written):03d}.png'
-            _write_png(out_path, frame)
+            _write_png(out_path, best_frame)
             written.append(out_path)
+            best_frame, best_score = None, -1.0
             if len(written) == count:
                 break
     except Exception:
@@ -94,6 +123,52 @@ def extract_spin_frames(
         _remove_files(written)
         raise SpinVideoError('The video could not be fully decoded. Try exporting it again as MP4.')
     return written
+
+
+def sharpness_search_radius(total_frames: int, count: int) -> int:
+    """How many frames either side of each evenly spaced position to search."""
+    gap = total_frames / count
+    return min(MAX_SHARPNESS_SEARCH_RADIUS, int(gap * SHARPNESS_SEARCH_SHARE))
+
+
+def frame_sharpness(frame: np.ndarray) -> float:
+    """Variance of the Laplacian: more fine detail, so less blur, scores higher."""
+    height, width = frame.shape[:2]
+    if width > SHARPNESS_SAMPLE_WIDTH:
+        frame = cv2.resize(frame, (SHARPNESS_SAMPLE_WIDTH, round(height * SHARPNESS_SAMPLE_WIDTH / width)),
+                           interpolation=cv2.INTER_AREA)
+    grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return float(cv2.Laplacian(grey, cv2.CV_64F).var())
+
+
+def video_duration_seconds(video_path: Path) -> float:
+    """Playing time of the video, measured from its frame timestamps.
+
+    Like the frame count, this walks the stream instead of trusting container
+    metadata, which browser-recorded WebM lacks and variable-frame-rate phone
+    video gets wrong.
+    """
+    capture = _open_video(video_path)
+    frames = 0
+    first_ms = last_ms = 0.0
+    try:
+        while frames < MAX_SOURCE_FRAMES and capture.grab():
+            last_ms = capture.get(cv2.CAP_PROP_POS_MSEC)
+            if frames == 0:
+                first_ms = last_ms
+            frames += 1
+    finally:
+        capture.release()
+
+    if frames == 0:
+        raise SpinVideoError('The video contains no frames.')
+    if frames >= MAX_SOURCE_FRAMES:
+        raise SpinVideoError('The video is too long. Trim it to a single walkaround of the car.')
+    if frames == 1:
+        return 0.0
+    # Timestamps mark where each frame starts, so the span between the first
+    # and last one misses the last frame; add one average frame length.
+    return (last_ms - first_ms) / 1000 * frames / (frames - 1)
 
 
 def _open_video(video_path: Path) -> cv2.VideoCapture:
