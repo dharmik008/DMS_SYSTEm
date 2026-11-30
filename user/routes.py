@@ -7,6 +7,7 @@ from db import (
 )
 from models import db, User, VehicleImage
 from utils.inquiry_leads import SOURCE_MARKETPLACE, InquiryError, create_lead_from_inquiry
+from utils.vehicle_spin import spin_frame_urls, vehicle_ids_with_spin
 
 user_bp = Blueprint('user', __name__)
 
@@ -54,6 +55,7 @@ def home():
     return render_template('user/home.html',
         featured=featured,
         latest=latest,
+        spin_vehicle_ids=vehicle_ids_with_spin(car['id'] for car in [*featured, *latest]),
         makes=makes,
         total_cars=total_cars,
         total_dealers=total_dealers
@@ -83,6 +85,7 @@ def listings():
     
     return render_template('user/listings.html',
         vehicles=vehicles,
+        spin_vehicle_ids=vehicle_ids_with_spin(car['id'] for car in vehicles['items']),
         makes=makes,
         make=make,
         fuel=fuel,
@@ -125,8 +128,24 @@ def car_detail(vid):
         vehicle=vehicle,
         similar=similar,
         dealer=dealer_dict,
-        logged_user=logged_user
+        logged_user=logged_user,
+        spin_vehicle_ids=vehicle_ids_with_spin([vid, *(car['id'] for car in similar)]),
     )
+
+
+@user_bp.route('/car/<int:vid>/360')
+def car_spin360(vid):
+    vehicle = vehicle_get(vid)
+    # Same visibility rule as the car's detail page.
+    if not vehicle or vehicle['status'] != 'available':
+        flash('Car not found', 'error')
+        return redirect(url_for('user.home'))
+
+    frame_urls = spin_frame_urls(vid)
+    if not frame_urls:
+        return redirect(url_for('user.car_detail', vid=vid))
+
+    return render_template('user/car_spin360.html', vehicle=vehicle, frame_urls=frame_urls)
 
 @user_bp.route('/car/<int:vid>/inquire', methods=['POST'])
 def inquire(vid):
