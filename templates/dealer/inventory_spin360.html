@@ -1,0 +1,26 @@
+{% extends "dealer/base.html" %}
+{% import '_vehicle_spin360.html' as spin360 %}
+{% set car_label = vehicle['year'] ~ ' ' ~ vehicle['make'] ~ ' ' ~ vehicle['model'] %}
+
+{% block title %}360° View — {{ car_label }} — Caryanams{% endblock %}
+{% block page_title %}360° View{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vehicle_spin360.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="vspin-page">
+  <div class="vspin-header">
+    <div>
+      <h1 class="vspin-title">{{ car_label }}</h1>
+      {% if vehicle['variant'] %}<p class="vspin-subtitle">{{ vehicle['variant'] }}</p>{% endif %}
+    </div>
+    <a href="{{ url_for('dealer.inventory_detail', car_id=vehicle['id']) }}" class="vspin-back">
+      <i class="fas fa-arrow-left"></i> Back to vehicle
+    </a>
+  </div>
+
+  {{ spin360.viewer(frame_urls, car_label) }}
+</div>
+{% endblock %}
