@@ -3,6 +3,8 @@ from flask import (Blueprint, render_template, request, redirect, url_for, flash
 from functools import wraps
 import os
 import uuid
+from typing import Optional
+from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _tz
 
@@ -40,7 +42,12 @@ from utils.vehicle_documents import (
 )
 from utils.image_utils import save_uploaded_image, is_allowed_image
 from utils.vehicle_issues import detect_vehicle_issues
-from subscription_features import feature_required
+from utils.vehicle_spin import (
+    MAX_SPIN_VIDEO_MB, SPIN_VIDEO_DURATION_TOLERANCE, SPIN_VIDEO_DURATIONS, SpinFramesError,
+    check_spin_video, create_spin_from_video, spin_frame_urls, vehicle_ids_with_spin,
+)
+from background.spin360 import ALLOWED_VIDEO_EXTENSIONS, SpinVideoError
+from subscription_features import feature_allowed, feature_required
 from subscription_gate import (
     subscription_required, subscription_state, activate_plan_for_dealer,
     get_active_subscription, get_latest_subscription,
@@ -344,6 +351,7 @@ def inventory():
                            other_documents=other_documents,
                            admin_documents=cds_dealer_active_docs(dealer_id),
                            attach_vehicles=vehicle_choices(dealer_id) if other_documents else [],
+                           spin_vehicle_ids=vehicle_ids_with_spin(v['id'] for v in vehicles['items']),
                            today=_now_ist().date())
 
 
@@ -408,6 +416,47 @@ def _vehicle_document_options():
             'max_document_mb': MAX_DOCUMENT_BYTES // (1024 * 1024)}
 
 
+@dealer_bp.context_processor
+def _spin_video_options():
+    """Limits for the optional 360° video on Add Vehicle, also checked in the browser."""
+    return {'spin_video_rules': {
+        'durations': SPIN_VIDEO_DURATIONS,
+        'tolerance': SPIN_VIDEO_DURATION_TOLERANCE,
+        'max_mb': MAX_SPIN_VIDEO_MB,
+        'extensions': sorted(ALLOWED_VIDEO_EXTENSIONS),
+    }}
+
+
+def _spin_video_upload() -> Optional[FileStorage]:
+    """The 360° video sent with Add Vehicle, if any. Building one is a Studio feature."""
+    video = request.files.get('spin_video')
+    if video is None or not video.filename or not feature_allowed('studio'):
+        return None
+    return video
+
+
+def _create_vehicle_spin(vehicle_id: int, video: FileStorage) -> None:
+    """Build a newly added vehicle's 360° view from its video and flash the outcome.
+
+    The vehicle is already saved, so a failure is reported rather than raised:
+    an error page would invite resubmitting the form and adding the car twice.
+    """
+    reason = None
+    try:
+        create_spin_from_video(vehicle_id, video)
+    except (SpinVideoError, SpinFramesError) as exc:
+        reason = str(exc)
+    except Exception:
+        current_app.logger.exception('Building the 360° view for vehicle %s failed', vehicle_id)
+        reason = 'The video could not be processed.'
+
+    if reason is None:
+        flash('360° view created from your video.', 'success')
+    else:
+        flash(f'Vehicle added, but its 360° view could not be created. {reason} '
+              'You can build one in Caryanams Studio from the vehicle page.', 'error')
+
+
 @dealer_bp.route('/inventory/add', methods=['GET', 'POST'])
 @dealer_required
 @kyc_required
@@ -452,6 +501,12 @@ def add_vehicle():
             vehicle_status = clean_status(VEHICLE, request.form.get('status'))
         except InvalidStatus as exc:
             errors.append(str(exc))
+        spin_video = _spin_video_upload()
+        if spin_video is not None:
+            try:
+                check_spin_video(spin_video)
+            except SpinVideoError as exc:
+                errors.append(str(exc))
         if errors:
             for message in errors:
                 flash(message, 'error')
@@ -575,6 +630,8 @@ def add_vehicle():
                 current_app.logger.error(f'add_vehicle image commit error: {e}')
 
         log_dealer_action(f'Added vehicle: {vehicle_data.get("make")} {vehicle_data.get("model")} {vehicle_data.get("year")}', 'Vehicles')
+        if spin_video is not None:
+            _create_vehicle_spin(vehicle_id, spin_video)
         try:
             saved_docs = save_documents(dealer_id=dealer_id, vehicle_id=vehicle_id, customer=customer,
                                         entries=doc_entries, owner_name=vehicle_data['seller_name'])
@@ -829,8 +886,27 @@ def inventory_detail(car_id):
                            profit=profit,
                            expenses=expenses,
                            expense_types=expense_types,
+                           has_spin=bool(vehicle_ids_with_spin([car_id])),
                            today=_now_ist().date(),
                            **saved_documents(dealer_id, vehicle))
+
+
+@dealer_bp.route('/inventory/<int:car_id>/360')
+@dealer_required
+@kyc_required
+def inventory_spin360(car_id):
+    dealer_id = get_dealer_id()
+    vehicle = vehicle_get(car_id)
+    if not vehicle or vehicle['dealer_id'] != dealer_id:
+        flash('Vehicle not found', 'error')
+        return redirect(url_for('dealer.inventory'))
+
+    frame_urls = spin_frame_urls(car_id)
+    if not frame_urls:
+        flash('This vehicle has no 360° view yet. Create one in Caryanams Studio.', 'info')
+        return redirect(url_for('dealer.inventory_detail', car_id=car_id))
+
+    return render_template('dealer/inventory_spin360.html', vehicle=vehicle, frame_urls=frame_urls)
 
 
 @dealer_bp.route('/inventory/<int:vid>/status', methods=['POST'])
