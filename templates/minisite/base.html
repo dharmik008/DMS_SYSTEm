@@ -1,9 +1,10 @@
+{%- set site = site_settings(dealer) -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}{{ dealer.website_name or dealer.name }}{% endblock %} — Caryanams</title>
+  <title>{% block title %}{{ dealer.website_name or dealer.name }}{% endblock %} — {{ site.seo.title_suffix }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
@@ -75,6 +76,7 @@
   </style>
   {% block extra_css %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+  {% include 'customization/_minisite_head.html' %}
 </head>
 <body>
 
@@ -87,31 +89,40 @@
 <nav class="ms-nav">
   <div class="ms-nav-inner">
     <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name)  }}" class="ms-logo">
-      {% if logo_type == 'image' %}
+      {% if site.header.show_logo %}
+      {% if site.header.logo_url %}
+        <img src="{{ site.header.logo_url }}" alt="Logo" />
+      {% elif logo_type == 'image' %}
         <img src="{{ url_for('static', filename='images/uploads/' ~ logo_value) }}" alt="Logo" />
       {% else %}
         <div class="ms-logo-letter">{{ logo_value }}</div>
       {% endif %}
-      <span>{{ dealer.website_name or dealer.name }}</span>
-    </a>
-    <div class="ms-nav-links" id="navLinks">
-      <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.home' else '' }}">Home</a>
-      {% if current_user and current_user.role == 'dealer' and current_user.id == dealer.id %}
-      <a href="{{ url_for('minisite.dashboard', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.dashboard' else '' }}" style="background:#eff6ff;color:var(--primary)">
-        <i class="fas fa-chart-pie" style="font-size:12px"></i> Dashboard
-      </a>
       {% endif %}
-      <a href="{{ url_for('minisite.inventory', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.inventory' else '' }}">Inventory</a>
-      <a href="{{ url_for('minisite.featured_deals', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.featured_deals' else '' }}">Deals</a>
-      <a href="{{ url_for('minisite.about', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.about' else '' }}">About Us</a>
-      <a href="{{ url_for('minisite.contact', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.contact' else '' }}">Contact</a>
+      <span>{{ site.site_name }}</span>
+    </a>
+    {% set ms_pages = {'home': 'minisite.home', 'inventory': 'minisite.inventory', 'deals': 'minisite.featured_deals', 'about': 'minisite.about', 'contact': 'minisite.contact'} %}
+    {% set show_dealer_dashboard = current_user and current_user.role == 'dealer' and current_user.id == dealer.id %}
+    <div class="ms-nav-links" id="navLinks">
+      {% set home_visible = site.header.menu | selectattr('key', 'equalto', 'home') | selectattr('visible') | list %}
+      {% if show_dealer_dashboard and not home_visible %}{% include 'customization/_minisite_dashboard_link.html' %}{% endif %}
+      {% for item in site.header.menu if item.visible %}
+      {% if item.key == 'custom' %}
+      <a href="{{ item.url }}"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a>
+      {% else %}
+      <a href="{{ url_for(ms_pages[item.key], dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == ms_pages[item.key] else '' }}">{{ item.label }}</a>
+      {% endif %}
+      {% if item.key == 'home' and show_dealer_dashboard %}{% include 'customization/_minisite_dashboard_link.html' %}{% endif %}
+      {% endfor %}
     </div>
     <div class="ms-nav-cta">
       {% set _ms_return = request.full_path[:-1] if request.full_path.endswith('?') else request.full_path %}
-      {% if dealer.whatsapp_number %}
-      <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp">
-        <i class="fab fa-whatsapp"></i> WhatsApp
+      {% if site_settings(dealer).info.whatsapp_number and site.header.show_whatsapp %}
+      <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp">
+        <i class="fab fa-whatsapp"></i> {{ site.header.whatsapp_label }}
       </a>
+      {% endif %}
+      {% if site.header.cta_show %}
+      <a href="{{ site.header.cta_url }}" class="btn btn-primary ms-header-cta">{{ site.header.cta_text }}</a>
       {% endif %}
       {% if current_user %}
         <div class="ms-user-menu" style="position:relative">
@@ -139,9 +150,11 @@
         <!-- <a href="{{ url_for('auth.login', returnUrl=_ms_return) }}" class="btn btn-outline">
           <i class="fas fa-sign-in-alt"></i> Login
         </a> -->
+        {% if site.header.show_register %}
         <a href="{{ url_for('auth.register', returnUrl=_ms_return) }}" class="btn btn-primary">
-          <i class="fas fa-user-plus"></i> Register
+          <i class="fas fa-user-plus"></i> {{ site.header.register_label }}
         </a>
+        {% endif %}
       {% endif %}
     </div>
     <button class="ms-hamburger" onclick="document.getElementById('navLinks').classList.toggle('open')">
@@ -152,40 +165,10 @@
 
 {% block content %}{% endblock %}
 
-<footer class="ms-footer">
-  <div class="ms-footer-inner">
-    <div>
-      <div class="ms-footer-logo">{{ dealer.website_name or dealer.name }}</div>
-      <p>{{ dealer.company_name or '' }}</p>
-      {% if dealer.address %}<p><i class="fas fa-map-marker-alt" style="color:#64748b;margin-right:6px"></i>{{ dealer.address }}</p>{% endif %}
-      {% if dealer.city %}<p><i class="fas fa-city" style="color:#64748b;margin-right:6px"></i>{{ dealer.city }}</p>{% endif %}
-    </div>
-    <div>
-      <h4>Quick Links</h4>
-      <a href="{{ url_for('minisite.inventory', dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">Browse Inventory</a>
-      <a href="{{ url_for('minisite.featured_deals', dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">Featured Deals</a>
-      <a href="{{ url_for('minisite.about', dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">About Us</a>
-      <a href="{{ url_for('minisite.contact', dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">Contact</a>
-    </div>
-    <div>
-      <h4>Contact Us</h4>
-      {% if dealer.phone %}<p><i class="fas fa-phone" style="margin-right:6px"></i>{{ dealer.phone }}</p>{% endif %}
-      {% if dealer.email %}<p><i class="fas fa-envelope" style="margin-right:6px"></i>{{ dealer.email }}</p>{% endif %}
-      {% if dealer.whatsapp_number %}
-      <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="margin-top:12px;display:inline-flex">
-        <i class="fab fa-whatsapp"></i> Chat on WhatsApp
-      </a>
-      {% endif %}
-      {% if dealer.business_hours %}<p style="margin-top:10px"><i class="fas fa-clock" style="margin-right:6px"></i>{{ dealer.business_hours }}</p>{% endif %}
-    </div>
-  </div>
-  <div class="ms-footer-bottom">
-    &copy; {{ dealer.website_name or dealer.name }} &mdash; Powered by <strong>Caryanams</strong>
-  </div>
-</footer>
+{% include 'customization/_minisite_footer.html' %}
 
-{% if dealer.whatsapp_number %}
-<a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="wa-float" title="Chat on WhatsApp">
+{% if site_settings(dealer).info.whatsapp_number %}
+<a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="wa-float" title="Chat on WhatsApp">
   <i class="fab fa-whatsapp"></i>
 </a>
 {% endif %}

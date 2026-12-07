@@ -1,0 +1,213 @@
+{% extends layout %}
+{% block title %}Customize Website — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block page_title %}Customize Website{% endblock %}
+
+{% macro field_input(section, name, spec, value) %}
+  {% set path = section.key ~ '.' ~ name %}
+  {% set fid = 'cz-' ~ section.key ~ '-' ~ name %}
+  {% if spec.kind == 'bool' %}
+    <label class="cz-toggle" for="{{ fid }}">
+      <input type="checkbox" id="{{ fid }}" data-path="{{ path }}" data-kind="bool" {{ 'checked' if value }}>
+      <span>{{ spec.label }}</span>
+    </label>
+  {% elif spec.kind == 'menu' %}
+    <div class="cz-field">
+      <div class="cz-label">{{ spec.label }}</div>
+      <div class="cz-list" data-list="{{ path }}" data-list-kind="menu" data-icons="{{ 'yes' if spec.with_icons else 'no' }}">
+        {% for item in value %}{{ menu_row(item, spec.with_icons) }}{% endfor %}
+      </div>
+      <button type="button" class="cz-btn cz-btn-light cz-add" data-add-to="{{ path }}"><i class="fas fa-plus"></i> Add custom link</button>
+      <div class="cz-error" data-error-for="{{ path }}"></div>
+    </div>
+  {% elif spec.kind == 'social' %}
+    <div class="cz-field">
+      <div class="cz-label">{{ spec.label }}</div>
+      <div class="cz-list" data-list="{{ path }}" data-list-kind="social">
+        {% for item in value %}{{ social_row(item) }}{% endfor %}
+      </div>
+      <button type="button" class="cz-btn cz-btn-light cz-add" data-add-to="{{ path }}"><i class="fas fa-plus"></i> Add social link</button>
+      <div class="cz-error" data-error-for="{{ path }}"></div>
+    </div>
+  {% else %}
+    <div class="cz-field">
+      <label class="cz-label" for="{{ fid }}">{{ spec.label }}</label>
+      {% if spec.kind == 'color' %}
+        <div class="cz-color">
+          <input type="color" value="{{ value or '#000000' }}" data-color-for="{{ fid }}" aria-label="{{ spec.label }} picker" {{ 'disabled' if not value }}>
+          <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="7" placeholder="{{ 'default' if spec.allow_empty else '#000000' }}">
+          {% if spec.allow_empty %}<button type="button" class="cz-link" data-clear="{{ fid }}">Use default</button>{% endif %}
+        </div>
+      {% elif spec.kind == 'choice' %}
+        <select id="{{ fid }}" data-path="{{ path }}">
+          {% for choice in spec.choices %}<option value="{{ choice }}" {{ 'selected' if choice == value }}>{{ choice if choice[0].isupper() else choice | capitalize }}</option>{% endfor %}
+        </select>
+      {% elif spec.kind == 'int' %}
+        <div class="cz-range">
+          <input type="range" id="{{ fid }}" data-path="{{ path }}" data-kind="int" min="{{ spec.minimum }}" max="{{ spec.maximum }}" value="{{ value }}">
+          <output for="{{ fid }}">{{ value }}</output>
+        </div>
+      {% elif spec.kind == 'textarea' %}
+        <textarea id="{{ fid }}" data-path="{{ path }}" maxlength="{{ spec.max_len }}" rows="3">{{ value }}</textarea>
+      {% elif spec.kind == 'image' %}
+        <div class="cz-image" data-image-slot="{{ spec.image_kind }}">
+          <input type="hidden" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}">
+          <div class="cz-image-thumb">{% if value %}<img src="{{ asset_url(value) }}" alt="">{% else %}<span>No image</span>{% endif %}</div>
+          <div class="cz-image-actions">
+            <label class="cz-btn cz-btn-light"><i class="fas fa-upload"></i> Upload
+              <input type="file" accept="image/jpeg,image/png,image/webp" data-upload-for="{{ fid }}" data-kind="{{ spec.image_kind }}" hidden>
+            </label>
+            <button type="button" class="cz-link" data-remove-image="{{ fid }}" {{ 'hidden' if not value }}>Remove</button>
+          </div>
+        </div>
+      {% elif spec.kind == 'icon' %}
+        <div class="cz-icon-input">
+          <i class="fas {{ value }}" data-icon-preview="{{ fid }}"></i>
+          <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}" placeholder="fa-star">
+        </div>
+      {% else %}
+        <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}"
+               {% if spec.kind == 'url' %}placeholder="{inventory} or https://…"{% endif %}>
+      {% endif %}
+      {% if spec.help %}<small class="cz-help">{{ spec.help }}</small>{% endif %}
+      <div class="cz-error" data-error-for="{{ path }}"></div>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro menu_row(item, with_icons) %}
+  {% set custom = item.key == 'custom' %}
+  <div class="cz-row" data-key="{{ item.key }}">
+    <div class="cz-row-move">
+      <button type="button" class="cz-icon-btn" data-move="-1" aria-label="Move up"><i class="fas fa-chevron-up"></i></button>
+      <button type="button" class="cz-icon-btn" data-move="1" aria-label="Move down"><i class="fas fa-chevron-down"></i></button>
+    </div>
+    <div class="cz-row-body">
+      <div class="cz-row-line">
+        {% if with_icons %}<input type="text" class="cz-row-icon" data-item="icon" value="{{ item.icon }}" maxlength="45" aria-label="Icon" placeholder="fa-link">{% endif %}
+        <input type="text" data-item="label" value="{{ item.label }}" maxlength="40" aria-label="Label" placeholder="Label">
+        <label class="cz-mini-toggle" title="Show this item"><input type="checkbox" data-item="visible" {{ 'checked' if item.visible }}> Show</label>
+      </div>
+      {% if custom %}
+      <div class="cz-row-line">
+        <input type="text" data-item="url" value="{{ item.url }}" maxlength="300" aria-label="Link" placeholder="https://… or {inventory}">
+        <label class="cz-mini-toggle"><input type="checkbox" data-item="new_tab" {{ 'checked' if item.new_tab }}> New tab</label>
+      </div>
+      {% else %}
+      <div class="cz-row-note">Built-in page · {{ item.key }}</div>
+      {% endif %}
+    </div>
+    {% if custom %}<button type="button" class="cz-icon-btn cz-danger" data-delete-row aria-label="Delete"><i class="fas fa-trash"></i></button>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro social_row(item) %}
+  <div class="cz-row">
+    <div class="cz-row-body">
+      <div class="cz-row-line">
+        <select data-item="network" aria-label="Network">
+          {% for key, meta in social_networks.items() %}<option value="{{ key }}" {{ 'selected' if key == item.network }}>{{ meta[0] }}</option>{% endfor %}
+        </select>
+        <input type="text" data-item="url" value="{{ item.url }}" maxlength="300" placeholder="https://…" aria-label="Profile link">
+      </div>
+    </div>
+    <button type="button" class="cz-icon-btn cz-danger" data-delete-row aria-label="Delete"><i class="fas fa-trash"></i></button>
+  </div>
+{% endmacro %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/customization-editor.css') }}">
+<div class="cz" id="czEditor"
+     data-action-url="{{ action_url }}" data-csrf="{{ csrf_token }}">
+
+  <div class="cz-topbar">
+    <div class="cz-topbar-info">
+      <a href="{{ back_url }}" class="cz-link"><i class="fas fa-arrow-left"></i> Back</a>
+      <div>
+        <div class="cz-title">{{ dealer.company_name or dealer.name }} <span class="cz-sub">· {{ dealer.website_name or 'no website name yet' }}</span></div>
+        <div class="cz-status" id="czStatus">
+          {% if state.version %}Live: version {{ state.version }}{% else %}Live: Basic design{% endif %}
+          {% if state.has_unpublished %} · <b>unpublished changes</b>{% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="cz-topbar-actions">
+      <span class="cz-save-state" id="czSaveState" aria-live="polite"></span>
+      <button type="button" class="cz-btn cz-btn-light" data-action="discard"><i class="fas fa-rotate-left"></i> Discard changes</button>
+      <button type="button" class="cz-btn cz-btn-light" data-action="reset"><i class="fas fa-eraser"></i> Reset to Basic</button>
+      <button type="button" class="cz-btn cz-btn-primary" data-action="publish"><i class="fas fa-rocket"></i> Publish</button>
+    </div>
+  </div>
+
+  {% if not plan_ok %}
+  <div class="cz-alert cz-alert-action"><i class="fas fa-lock"></i>
+    <div>This dealer's plan does not include Website Customization (Pro). You can prepare and preview a design;
+      the live site keeps the Basic design until the dealer is on Pro.</div>
+    {% if can_change_plans %}
+    <form method="post" action="{{ url_for('customization.admin_switch_to_pro', dealer_id=dealer.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="cz-btn cz-btn-primary">Switch to Pro</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if audience == 'admin' and not dealer.website_name %}
+  <div class="cz-alert cz-alert-action"><i class="fas fa-globe"></i>
+    <div>This dealer has no website name yet, so the mini-website has no address. Set one to preview and publish it.</div>
+    <form method="post" action="{{ url_for('customization.admin_set_website_name', dealer_id=dealer.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <input type="text" name="website_name" maxlength="80" required placeholder="e.g. {{ dealer.name | lower | replace(' ', '-') }}" aria-label="Website name">
+      <button type="submit" class="cz-btn cz-btn-primary">Set website name</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="cz-body">
+    <div class="cz-panel">
+      <div class="cz-tabs" role="tablist">
+        {% for section in sections %}
+        <button type="button" role="tab" class="cz-tab {{ 'on' if loop.first }}" data-tab="{{ section.key }}"
+                aria-selected="{{ 'true' if loop.first else 'false' }}"><i class="fas {{ section.icon }}"></i><span>{{ section.title }}</span></button>
+        {% endfor %}
+      </div>
+      {% for section in sections %}
+      <section class="cz-section" data-section="{{ section.key }}" {{ 'hidden' if not loop.first }}>
+        <h3><i class="fas {{ section.icon }}"></i> {{ section.title }}</h3>
+        {% if section.note %}<p class="cz-note">{{ section.note }}</p>{% endif %}
+        {% if section.key in ('hero', 'header', 'footer', 'home') %}<p class="cz-help">Text can use {site_name}, {company_name} and {city}. Links can be a page: {home} {inventory} {deals} {about} {contact} {whatsapp}.</p>{% endif %}
+        {% for name, spec in section.fields.items() %}
+          {{ field_input(section, name, spec, state.settings[section.key][name]) }}
+        {% endfor %}
+      </section>
+      {% endfor %}
+    </div>
+
+    <div class="cz-preview">
+      <div class="cz-preview-bar">
+        <select id="czPage" aria-label="Preview page">
+          {% for label, url in preview_urls.items() %}<option value="{{ url }}">{{ label }}</option>{% endfor %}
+        </select>
+        <div class="cz-devices" role="group" aria-label="Preview size">
+          <button type="button" class="on" data-device="100%" title="Desktop"><i class="fas fa-desktop"></i></button>
+          <button type="button" data-device="820px" title="Tablet"><i class="fas fa-tablet-screen-button"></i></button>
+          <button type="button" data-device="390px" title="Mobile"><i class="fas fa-mobile-screen"></i></button>
+        </div>
+        <a class="cz-link" id="czOpen" href="{{ preview_urls.values() | first }}" target="_blank" rel="noopener">Open preview <i class="fas fa-up-right-from-square"></i></a>
+      </div>
+      {% if not site_ok %}
+      <div class="cz-alert cz-alert-info">The public website preview needs a Pro plan and a website name{% if audience == 'admin' %} (see above){% else %} (My Website){% endif %}. The sidebar preview works now.</div>
+      {% endif %}
+      <div class="cz-frame-wrap"><iframe id="czFrame" title="Preview" src="{{ preview_urls.values() | first }}"></iframe></div>
+      <p class="cz-help">Preview shows your draft. Visitors see it only after you click Publish.</p>
+    </div>
+  </div>
+
+  {# Row templates for "Add" buttons #}
+  <template id="czMenuRowIcons">{{ menu_row({'key': 'custom', 'label': '', 'visible': True, 'icon': 'fa-link', 'url': '', 'new_tab': False}, True) }}</template>
+  <template id="czMenuRow">{{ menu_row({'key': 'custom', 'label': '', 'visible': True, 'url': '', 'new_tab': False}, False) }}</template>
+  <template id="czSocialRow">{{ social_row({'network': 'facebook', 'url': ''}) }}</template>
+  <div class="cz-toast" id="czToast" role="status" hidden></div>
+</div>
+<script src="{{ url_for('static', filename='js/customization-editor.js') }}"></script>
+{% endblock %}

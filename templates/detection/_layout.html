@@ -1,0 +1,87 @@
+{# Detection Model pages: Caryanams dealer layout (sidebar + top bar) + detection styles + zoom viewer #}
+{% extends "dealer/base.html" %}
+{% block title %}{% block dm_title %}Detection Model{% endblock %} — Caryanams DMS{% endblock %}
+{% block page_title %}Detection Model{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/detection.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="dm">
+  {% block dm_content %}{% endblock %}
+
+  {# ---------- Zoom viewer: kisi bhi .dm-zoomable photo par click -> full screen, scroll/pinch zoom, drag ---------- #}
+  <div id="dmZv" class="dm-zv" hidden>
+    <div class="dm-zv-bar">
+      <button type="button" data-z="in" aria-label="Zoom in">+</button>
+      <button type="button" data-z="out" aria-label="Zoom out">−</button>
+      <button type="button" data-z="reset">Fit</button>
+      <span id="dmZvPct" class="dm-zv-pct">100%</span>
+      <button type="button" data-z="close" aria-label="Close">✕</button>
+    </div>
+    <div class="dm-zv-stage" id="dmZvStage"><img id="dmZvImg" alt=""></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var box = document.getElementById('dmZv'), stage = document.getElementById('dmZvStage'),
+      im = document.getElementById('dmZvImg'), pct = document.getElementById('dmZvPct');
+  if (!box) return;
+  var s = 1, x = 0, y = 0, MAX = 10, drag = null, pts = {}, pinch = null;
+  function apply() { im.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')'; pct.textContent = Math.round(s * 100) + '%'; }
+  function zoomAt(f, cx, cy) {
+    var r = stage.getBoundingClientRect(), ns = Math.min(MAX, Math.max(1, s * f));
+    var px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2;
+    x = px - (px - x) * ns / s; y = py - (py - y) * ns / s; s = ns;
+    if (s === 1) { x = 0; y = 0; }
+    apply();
+  }
+  function centre() { var r = stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+  function open(src, alt) { im.src = src; im.alt = alt || ''; s = 1; x = 0; y = 0; apply(); box.hidden = false; document.body.style.overflow = 'hidden'; }
+  function close() { box.hidden = true; im.src = ''; document.body.style.overflow = ''; }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('img.dm-zoomable');
+    if (t) { e.preventDefault(); open(t.dataset.full || t.src, t.alt); }
+  });
+  box.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-z]'); if (!b) return;
+    var c = centre();
+    if (b.dataset.z === 'in') zoomAt(1.5, c[0], c[1]);
+    else if (b.dataset.z === 'out') zoomAt(1 / 1.5, c[0], c[1]);
+    else if (b.dataset.z === 'reset') { s = 1; x = 0; y = 0; apply(); }
+    else close();
+  });
+  stage.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+  stage.addEventListener('dblclick', function (e) { zoomAt(s < 2.5 ? 3 : 1 / s, e.clientX, e.clientY); });
+  stage.addEventListener('pointerdown', function (e) {
+    stage.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY];
+    var k = Object.keys(pts);
+    if (k.length === 2) { var a = pts[k[0]], b = pts[k[1]]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; }
+    else drag = [e.clientX - x, e.clientY - y];
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!(e.pointerId in pts)) return;
+    pts[e.pointerId] = [e.clientX, e.clientY];
+    var k = Object.keys(pts);
+    if (k.length === 2 && pinch) {
+      var a = pts[k[0]], b = pts[k[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d;
+    } else if (drag && s > 1) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; apply(); }
+  });
+  function up(e) { delete pts[e.pointerId]; pinch = null; drag = null; }
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  document.addEventListener('keydown', function (e) {
+    if (box.hidden) return;
+    var c = centre();
+    if (e.key === 'Escape') close();
+    else if (e.key === '+' || e.key === '=') zoomAt(1.5, c[0], c[1]);
+    else if (e.key === '-') zoomAt(1 / 1.5, c[0], c[1]);
+  });
+})();
+</script>
+{% block dm_scripts %}{% endblock %}
+{% endblock %}

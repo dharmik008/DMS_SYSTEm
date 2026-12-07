@@ -1,0 +1,97 @@
+{% extends 'admin/base.html' %}
+{% block title %}Detection Reports — Caryanams Admin{% endblock %}
+{% block page_title %}Detection Reports{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/detection_reports.css') }}">
+
+<div class="card mb-16">
+  <div class="card-body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <div>
+      Pricing: <b>{{ MODE_LABELS[mode] }}</b>
+      {% if mode == 'paid' %} · {{ format_inr(settings.price_paise) }} per report{% endif %}
+      {% if cards.pending_regenerations %} · <b style="color:#b45309">{{ cards.pending_regenerations }} regeneration request(s) waiting</b>{% endif %}
+    </div>
+    <div style="display:flex;gap:8px">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_detection_reports.history') }}">Detection Report History</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.settings') }}#detection-pricing">Report Pricing Settings</a>
+    </div>
+  </div>
+</div>
+
+<div class="stats-grid mb-24">
+  <div class="stat-card"><div class="stat-value">{{ cards.total }}</div><div class="stat-label">Total Detection Reports</div></div>
+  <div class="stat-card"><div class="stat-value">{{ cards.demo }}</div><div class="stat-label">Demo Reports</div></div>
+  <div class="stat-card"><div class="stat-value">{{ cards.paid }}</div><div class="stat-label">Paid Reports</div></div>
+  <div class="stat-card"><div class="stat-value">{{ cards.purchases }}</div><div class="stat-label">Total Report Purchases</div></div>
+  <div class="stat-card"><div class="stat-value" style="font-size:18px">&#8377;{{ "{:,.0f}".format((cards.revenue_paise or 0) / 100) }}</div><div class="stat-label">Total Revenue</div></div>
+  <div class="stat-card"><div class="stat-value">{{ cards.views }}</div><div class="stat-label">Total Report Views</div></div>
+</div>
+
+<div class="card mb-16">
+  <div class="card-body">
+    <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <div class="form-group" style="margin:0;min-width:220px;flex:1">
+        <label>Search</label>
+        <input type="text" name="search" value="{{ search }}" placeholder="Registration, vehicle ID, make, model, dealer, report code">
+      </div>
+      <div class="form-group" style="margin:0"><label>From</label><input type="date" name="from" value="{{ date_from }}"></div>
+      <div class="form-group" style="margin:0"><label>To</label><input type="date" name="to" value="{{ date_to }}"></div>
+      <div class="form-group" style="margin:0">
+        <label>Payment</label>
+        <select name="payment"><option value="">All</option>
+          {% for key, label in PAYMENT_FILTERS.items() %}<option value="{{ key }}" {{ 'selected' if payment == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Report status</label>
+        <select name="status"><option value="">All</option>
+          {% for key, label in REPORT_STATUSES.items() %}<option value="{{ key }}" {{ 'selected' if status == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">Filter</button>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_detection_reports.dashboard') }}">Reset</a>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">{{ total }} report(s)</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr>
+        <th>Report</th><th>Vehicle</th><th>Registration</th><th>Dealer</th><th>Type</th><th>Status</th>
+        <th>Views</th><th>Viewers</th><th>Purchases</th><th>Created</th><th>Last access</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for r in reports %}
+        <tr>
+          <td><b>{{ r.report_code }}</b><br><small>v{{ r.current_version }}{% if pending.get(r.id) %} · <span style="color:#b45309">regeneration pending</span>{% endif %}</small></td>
+          <td>{{ r.year }} {{ r.make }} {{ r.model }}<br><small>ID {{ r.vehicle_id or '-' }}</small></td>
+          <td>{{ r.registration_number or '-' }}</td>
+          <td>{{ r.generated_by_name or '-' }}</td>
+          <td><span class="drp-badge {{ 'drp-demo' if r.access_type == 'DEMO' else 'drp-paid' }}">{{ r.access_type }}</span></td>
+          <td>{{ REPORT_STATUSES.get(r.report_status, r.report_status) }}</td>
+          <td>{{ stats[r.id].total }}</td>
+          <td>{{ stats[r.id].unique }}</td>
+          <td>{{ purchases.get(r.id, 0) }}</td>
+          <td>{{ r.created_at.strftime('%d %b %Y %H:%M') if r.created_at }}</td>
+          <td>{{ r.last_accessed_at.strftime('%d %b %Y %H:%M') if r.last_accessed_at else '-' }}</td>
+          <td><a class="btn btn-outline btn-xs" href="{{ url_for('admin_detection_reports.detail', report_id=r.id) }}">Open</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="12" style="text-align:center;padding:24px">No detection reports{{ ' match these filters' if search or payment or status or date_from or date_to }}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-body" style="display:flex;gap:6px;justify-content:center">
+    {% for p in range(1, pages + 1) %}
+      <a class="btn btn-xs {{ 'btn-primary' if p == page_num else 'btn-outline' }}"
+         href="{{ url_for('admin_detection_reports.dashboard', page=p, search=search, payment=payment, status=status, **{'from': date_from, 'to': date_to}) }}">{{ p }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

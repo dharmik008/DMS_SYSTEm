@@ -44,10 +44,50 @@
     </div>
   </div>
 </div>
+
+{# Detection Report Pricing (detection_reports/) #}
+{% set drp = detection_report_pricing() %}
+<div class="card" id="detection-pricing" style="margin-top:16px">
+  <div class="card-header"><span class="card-title">Detection Report Pricing</span></div>
+  <div style="padding:20px;">
+    <p style="margin-bottom:14px">Current mode: <b id="drp-current">{{ drp.label }}</b>{% if drp.mode == 'paid' %} · {{ drp.price }} per report{% endif %}
+      {% if drp.updated_by %}<span style="color:var(--text-2);font-size:12px"> · last changed by {{ drp.updated_by }}</span>{% endif %}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:13px">
+      <label><input type="radio" name="drp_mode" value="demo" {{ 'checked' if drp.saved_mode == 'demo' }}>
+        <b>Demo mode</b> — admins see every report; dealers and users only get a locked preview.</label>
+      <label><input type="radio" name="drp_mode" value="paid" {{ 'checked' if drp.saved_mode == 'paid' }}>
+        <b>Paid reports</b> — dealers and users buy access through Razorpay.</label>
+      <label><input type="radio" name="drp_mode" value="disabled" {{ 'checked' if drp.saved_mode == 'disabled' }}>
+        <b>Disabled</b> — no new reports or purchases; existing access stays.</label>
+    </div>
+    <div class="form-group" style="margin-bottom:14px;max-width:260px">
+      <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:5px;">Report price (INR ₹)</label>
+      <input type="number" id="drp_price" min="1" max="100000" step="1" value="{{ drp.price_rupees }}" class="form-control"
+             style="padding:9px 12px;font-size:13px;" placeholder="Not set">
+    </div>
+    {% if not drp.razorpay_enabled %}<p style="font-size:12px;color:#b45309;margin-bottom:12px">Razorpay is not enabled (RAZORPAY_ENABLED in .env), so buyers cannot pay yet even in Paid mode.</p>{% endif %}
+    <div id="drp-msg" style="font-size:13px;margin-bottom:10px"></div>
+    <button onclick="saveDetectionPricing()" class="btn btn-primary btn-sm">Save pricing</button>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+function saveDetectionPricing() {
+  const mode = (document.querySelector('input[name="drp_mode"]:checked') || {}).value;
+  const msg = document.getElementById('drp-msg');
+  fetch("{{ url_for('admin_detection_reports.save_pricing') }}", {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ mode: mode, price: document.getElementById('drp_price').value })
+  }).then((r) => r.json().then((j) => {
+    msg.style.color = j.success ? '#15803d' : '#b91c1c';
+    msg.textContent = j.success ? ('Saved: ' + j.label + (j.mode === 'paid' ? ' at ' + j.price : '')) : (j.message || 'Could not save.');
+    if (j.success) document.getElementById('drp-current').textContent = j.label;
+  })).catch(() => { msg.style.color = '#b91c1c'; msg.textContent = 'Network error.'; });
+}
+
 function changePassword() {
   const current = document.getElementById('curr_pw').value;
   const newPw   = document.getElementById('new_pw').value;

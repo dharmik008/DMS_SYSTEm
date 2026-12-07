@@ -80,6 +80,18 @@
 </div>
 {% endif %}
 
+{# Detection Model report for this vehicle (detection_reports/) #}
+{% set dr = detection_report_card(vehicle.id) %}
+<div class="card" style="margin-bottom:16px">
+  <div class="card-header"><span class="card-title">Detection Report</span>
+    {% if dr.report %}<a class="btn btn-outline btn-sm" href="{{ url_for('admin_detection_reports.detail', report_id=dr.report.id) }}">Open report</a>{% endif %}
+  </div>
+  <div style="padding:16px 20px;font-size:13px">
+    {% if dr.report %}{{ dr.report.report_code }} · {{ dr.report.access_type }} · generated {{ dr.report.created_at.strftime('%d %b %Y') }} by {{ dr.report.generated_by_name }}
+    {% else %}No detection report for this vehicle yet.{% endif %}
+  </div>
+</div>
+
 <div style="display:grid;grid-template-columns:3fr 1fr;gap:16px;">
   <div class="card">
     <div class="card-header"><span class="card-title">Vehicle Details</span></div>

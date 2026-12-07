@@ -1,0 +1,63 @@
+{# Purchase Report button: <button data-dr-buy data-order-url data-verify-url data-failed-url data-msg="id">.
+   The browser only starts checkout; the server verifies the Razorpay signature before anything unlocks. #}
+<script>
+(function () {
+  'use strict';
+  if (window.drPurchaseReady) return;
+  window.drPurchaseReady = true;
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.success === false) throw new Error(j.error || j.message || ('Server error (' + r.status + ')'));
+        return j;
+      }); });
+  }
+  function loadCheckout() {
+    if (window.Razorpay) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Could not load the payment window. Check your connection.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest('[data-dr-buy]');
+    if (!btn) return;
+    event.preventDefault();
+    var msg = document.getElementById(btn.dataset.msg);
+    function say(text, isError) { if (msg) { msg.textContent = text; msg.className = 'drp-msg' + (isError ? ' drp-error' : ''); } }
+    btn.disabled = true;
+    say('Starting payment…');
+    post(btn.dataset.orderUrl).then(function (order) {
+      if (order.already_owned) { location.href = order.redirect_url; return; }
+      return loadCheckout().then(function () {
+        var rzp = new window.Razorpay({
+          key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
+          name: 'Caryanams', description: order.description, prefill: order.prefill || {},
+          handler: function (resp) {
+            say('Verifying payment…');
+            post(btn.dataset.verifyUrl, resp)
+              .then(function (j) { location.href = j.redirect_url; })
+              .catch(function (e) { say(e.message, true); btn.disabled = false; });
+          },
+          modal: { ondismiss: function () { say('Payment cancelled.'); btn.disabled = false; } }
+        });
+        rzp.on('payment.failed', function (resp) {
+          var reason = (resp && resp.error && resp.error.description) || 'Payment failed';
+          post(btn.dataset.failedUrl, { razorpay_order_id: order.order_id, reason: reason }).catch(function () {});
+          say(reason + ' The report was not unlocked.', true);
+          btn.disabled = false;
+        });
+        say('');
+        rzp.open();
+      });
+    }).catch(function (e) { say(e.message, true); btn.disabled = false; });
+  });
+})();
+</script>

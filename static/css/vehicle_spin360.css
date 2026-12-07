@@ -32,8 +32,6 @@
 .vspin-btn           { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #0f2444; cursor: pointer; font-size: 14px; }
 .vspin-btn:hover:not(:disabled) { background: #f3f4f6; }
 .vspin-btn:disabled  { opacity: .45; cursor: not-allowed; }
-.vspin-btn-primary   { background: #0f2444; border-color: #0f2444; color: #fff; }
-.vspin-btn-primary:hover:not(:disabled) { background: #1e3a5f; }
 .vspin-scrubber      { flex: 1; min-width: 80px; accent-color: #0f2444; }
 
 @media (max-width: 640px) {

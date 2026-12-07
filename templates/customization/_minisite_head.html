@@ -1,0 +1,59 @@
+{# Extra <head> content for customized mini-websites only. Basic sites get nothing from here. #}
+{% set site = site_settings(dealer) %}
+{% if site.customized %}
+  {% if site.seo.description %}<meta name="description" content="{{ site.seo.description }}" />{% endif %}
+  <meta property="og:title" content="{{ site.site_name }}" />
+  {% if site.seo.description %}<meta property="og:description" content="{{ site.seo.description }}" />{% endif %}
+  {% if site.seo.share_image_url %}<meta property="og:image" content="{{ request.url_root.rstrip('/') ~ site.seo.share_image_url }}" />{% endif %}
+  {% if site.seo.favicon_url %}<link rel="icon" type="image/png" href="{{ site.seo.favicon_url }}" />{% endif %}
+  {% if site.fonts %}
+  <link href="https://fonts.googleapis.com/css2?{% for font in site.fonts %}family={{ font | replace(' ', '+') }}:wght@400;500;600;700;800{% if not loop.last %}&{% endif %}{% endfor %}&display=swap" rel="stylesheet" />
+  {% endif %}
+  {% set t = site.theme %}{% set h = site.hero %}{% set hd = site.header %}{% set f = site.footer %}
+  {% set footer_columns = [f.show_brand, f.show_links, f.show_contact] | select | list | length %}
+  <style id="site-customization">
+    :root{--primary:{{ t.primary }};--primary-dark:{{ t.primary_dark }};--accent:{{ t.accent }};--dark:{{ t.dark }};--bg:{{ t.background }}}
+    body{font-family:'{{ t.font_body }}',sans-serif}
+    h1,h2,h3,.ms-footer-logo,.hero h1{font-family:'{{ t.font_heading }}',sans-serif}
+    .btn{border-radius:{{ {'rounded': '8px', 'pill': '999px', 'square': '2px'}[t.button_shape] }}}
+    .ms-nav{background:{{ hd.bg_color }}{% if not hd.sticky %};position:relative{% endif %}}
+    .ms-page-banner,.inv-hero,.ms-deals-banner,.cta-banner{background:linear-gradient(135deg,{{ t.banner_color1 }},{{ t.banner_color2 }})!important}
+    .ms-logo{color:{{ hd.brand_color }}}
+    .ms-nav-links a{color:{{ hd.text_color }}}
+    .ms-nav-links a:hover,.ms-nav-links a.active{background:{{ hd.active_bg }};color:var(--primary)}
+    .ms-hamburger{color:{{ hd.text_color }}}
+    .hero{text-align:{{ h.align }};color:{{ h.text_color }};
+      {%- if h.bg_type == 'image' and h.bg_image_url %}background:linear-gradient(rgba(0,0,0,{{ h.overlay / 100 }}),rgba(0,0,0,{{ h.overlay / 100 }})),url('{{ h.bg_image_url }}') center/cover no-repeat
+      {%- elif h.bg_type == 'color' %}background:{{ h.bg_color1 }}
+      {%- else %}background:linear-gradient(135deg,{{ h.bg_color1 }} 0%,{{ h.bg_color2 }} 60%,{{ h.bg_color3 }} 100%){% endif %}}
+    .hero h1{color:{{ h.text_color }}{% if h.align != 'center' %};margin-left:{{ '0' if h.align == 'left' else 'auto' }};margin-right:{{ '0' if h.align == 'right' else 'auto' }}{% endif %}}
+    .hero h1 span{color:{{ h.highlight_color }}}
+    .hero p{color:{{ h.description_color }}{% if h.align != 'center' %};margin-left:{{ '0' if h.align == 'left' else 'auto' }};margin-right:{{ '0' if h.align == 'right' else 'auto' }}{% endif %}}
+    {% if h.align != 'center' %}.hero{padding-left:max(24px,calc((100% - 1152px) / 2));padding-right:max(24px,calc((100% - 1152px) / 2))}{% endif %}
+    {% if h.pattern == 'none' %}.hero::before{display:none}
+    {%- elif h.pattern == 'dots' %}.hero::before{background:radial-gradient(rgba(255,255,255,.08) 1.5px,transparent 1.5px) 0 0/22px 22px}
+    {%- elif h.pattern == 'grid' %}.hero::before{background:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/40px 40px}
+    {%- elif h.pattern == 'diagonal' %}.hero::before{background:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0 2px,transparent 2px 18px)}
+    {%- endif %}
+    .hero-btns{justify-content:{{ {'left': 'flex-start', 'center': 'center', 'right': 'flex-end'}[h.align] }};position:relative}
+    .hero-btn{padding:14px 30px;font-size:15px}
+    .hero-btn-2{border-color:{{ h.text_color }};color:{{ h.text_color }}}
+    .hero-btn-2:hover{background:{{ h.text_color }};color:{{ h.bg_color1 }}}
+    /* Page styles that hardcode the Basic blue follow the theme colour */
+    .stat-num,.detail-price{color:var(--primary)}
+    .qf-btn.active,.qf-btn:hover{background:var(--primary);border-color:var(--primary)}
+    .search-bar button,.filter-apply,.inquiry-form button{background:var(--primary)}
+    .search-bar select:focus,.search-bar input:focus,.filter-group select:focus,.filter-group input:focus,.inquiry-form input:focus,.inquiry-form textarea:focus,.thumb.active{border-color:var(--primary)}
+    [style*="color:#1a73e8"]{color:var(--primary)!important}
+    .ms-footer{background:{{ f.bg_color }};color:{{ f.text_color }}}
+    .ms-footer p,.ms-footer a{color:{{ f.text_color }}}
+    .ms-footer h4,.ms-footer-logo,.ms-footer a:hover{color:{{ f.heading_color }}}
+    .ms-footer-bottom{color:{{ f.text_color }}}
+    .ms-footer-inner{grid-template-columns:repeat({{ [footer_columns, 1] | max }},1fr)}
+    .ms-footer-logo-img{max-height:48px;width:auto;margin-bottom:10px}
+    .ms-footer-social{display:flex;gap:10px;margin-top:12px}
+    .ms-footer-social a{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);line-height:1}
+    .ms-footer-social a:hover{background:var(--primary);color:#fff}
+    @media (max-width:768px){.ms-footer-inner{grid-template-columns:1fr}}
+  </style>
+{% endif %}

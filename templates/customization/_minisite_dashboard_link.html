@@ -1,0 +1,3 @@
+      <a href="{{ url_for('minisite.dashboard', dealer_name=dealer.name, website_name=website_name)  }}" class="{{ 'active' if request.endpoint == 'minisite.dashboard' else '' }}" style="background:#eff6ff;color:var(--primary)">
+        <i class="fas fa-chart-pie" style="font-size:12px"></i> Dashboard
+      </a>

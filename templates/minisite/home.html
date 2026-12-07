@@ -1,5 +1,5 @@
 {% extends 'minisite/base.html' %}
-{% block title %}{{ dealer.website_name or dealer.name }} — Buy Quality Used Cars{% endblock %}
+{% block title %}{{ site_settings(dealer).seo.home_title }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -34,16 +34,22 @@
 {% endblock %}
 
 {% block content %}
+{% set site = site_settings(dealer) %}
 <!-- HERO -->
+{% if site.hero.show %}
 <section class="hero">
-  <div class="hero-tag"><i class="fas fa-star"></i> Trusted Car Dealer</div>
-  <h1>Find Your <span>Dream Car</span> at {{ dealer.website_name or dealer.name }}</h1>
-  <p>Quality pre-owned vehicles with full transparency. Every car inspected, priced right.</p>
+  {% if site.hero.tag_show %}<div class="hero-tag"><i class="fas {{ site.hero.tag_icon }}"></i> {{ site.hero.tag_text }}</div>{% endif %}
+  <h1>{{ site.hero.heading_before }} <span>{{ site.hero.highlight }}</span> {{ site.hero.heading_after }}</h1>
+  <p>{{ site.hero.description }}</p>
   <div class="hero-btns">
-  
+    {% if site.hero.btn1_show %}<a href="{{ site.hero.btn1_url }}" class="btn btn-primary hero-btn">{{ site.hero.btn1_text }}</a>{% endif %}
+    {% if site.hero.btn2_show %}<a href="{{ site.hero.btn2_url }}" class="btn btn-outline hero-btn hero-btn-2">{{ site.hero.btn2_text }}</a>{% endif %}
+  </div>
 </section>
+{% endif %}
 
 <!-- STATS -->
+{% if site.home.show_stats %}
 <div class="stats-bar">
   <div class="stats-inner">
     <div class="stat-item">
@@ -66,13 +72,15 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <!-- FEATURED CARS -->
+{% if site.home.show_featured %}
 <section class="section" style="background:#fff">
   <div class="section-inner">
     <div class="section-header">
       <span class="section-tag">HANDPICKED FOR YOU</span>
-      <h2>Featured Cars</h2>
+      <h2>{{ site.home.featured_title }}</h2>
       <p>Top picks from our inventory — best condition, best price</p>
     </div>
 
@@ -127,16 +135,18 @@
     </div>
   </div>
 </section>
+{% endif %}
 
 <!-- CTA BANNER -->
+{% if site.home.show_cta %}
 <div class="cta-banner">
   <div>
-    <h2>Looking for a Specific Car?</h2>
-    <p>Tell us what you need — we'll help you find the perfect match.</p>
+    <h2>{{ site.home.cta_title }}</h2>
+    <p>{{ site.home.cta_text }}</p>
   </div>
   <div style="display:flex;gap:12px;flex-wrap:wrap">
-    {% if dealer.whatsapp_number %}
-    <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}?text=Hi! I'm looking for a car and found your listing on Caryanams." target="_blank" class="btn btn-whatsapp" style="padding:14px 28px">
+    {% if site_settings(dealer).info.whatsapp_number %}
+    <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}?text=Hi! I'm looking for a car and found your listing on Caryanams." target="_blank" class="btn btn-whatsapp" style="padding:14px 28px">
       <i class="fab fa-whatsapp"></i> WhatsApp Us
     </a>
     {% endif %}
@@ -145,15 +155,16 @@
     </a>
   </div>
 </div>
+{% endif %}
 
 <!-- GOOGLE MAP -->
-{% if dealer.google_maps_url %}
+{% if dealer.google_maps_url and site.home.show_map %}
 <div class="map-section" style="margin-top:70px">
   <div style="max-width:1200px;margin:0 auto">
     <div class="section-header">
       <span class="section-tag">FIND US</span>
       <h2>Our Location</h2>
-      <p>{{ dealer.address or dealer.city or '' }}</p>
+      <p>{{ site_settings(dealer).info.address or dealer.city or '' }}</p>
     </div>
     <iframe src="{{ dealer.google_maps_url }}" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
   </div>

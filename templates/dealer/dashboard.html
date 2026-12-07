@@ -4,7 +4,9 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
+{% set dash = panel_settings().dashboard %}
 <!-- Stats Row -->
+{% if dash.show_stats %}
 <div class="stats-grid">
   <div class="stat-card">
     <div class="stat-icon"><i class="fas fa-car-side"></i></div>
@@ -39,9 +41,10 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <!-- Inventory Profit Summary (v29.2) -->
-{% if profit_summary %}
+{% if profit_summary and dash.show_profit %}
 <div style="margin-bottom:24px;">
   <div style="font-size:13px;font-weight:700;color:#9ca3af;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">
     <i class="fas fa-chart-bar" style="color:var(--gold-accent);margin-right:6px;"></i> Inventory Profit Overview
@@ -100,9 +103,11 @@
 {% endif %}
 
 <!-- Pipeline + Charts Row -->
+{% if dash.show_pipeline or dash.show_quick_actions %}
 <div class="grid-2 mb-24">
   <!-- Lead Pipeline -->
-  <div class="card">
+  {% if dash.show_pipeline %}
+  <div class="card"{% if not dash.show_quick_actions %} style="grid-column:1/-1"{% endif %}>
     <div class="card-header">
       <div class="card-title"><i class="fas fa-filter" style="margin-right:8px;color:var(--gold-accent)"></i>Lead Pipeline</div>
       <a href="{{ url_for('dealer.leads') }}" class="btn btn-sm btn-outline">View All</a>
@@ -123,9 +128,11 @@
       <span id="leadData" style="display:none">{{ [lead_stages['new'], lead_stages['contacted'], lead_stages['interested'], lead_stages['test_drive'], lead_stages['negotiation'], lead_stages['converted']] | tojson }}</span>
     </div>
   </div>
+  {% endif %}
 
   <!-- Quick Actions -->
-  <div class="card">
+  {% if dash.show_quick_actions %}
+  <div class="card"{% if not dash.show_pipeline %} style="grid-column:1/-1"{% endif %}>
     <div class="card-header">
       <div class="card-title"><i class="fas fa-bolt" style="margin-right:8px;color:var(--gold-accent)"></i>Quick Actions</div>
     </div>
@@ -180,12 +187,16 @@
       </div>
     </div>
   </div>
+  {% endif %}
 </div>
+{% endif %}
 
 <!-- Recent Leads + Deals -->
+{% if dash.show_recent_leads or dash.show_recent_deals %}
 <div class="grid-2">
   <!-- Recent Leads -->
-  <div class="card">
+  {% if dash.show_recent_leads %}
+  <div class="card"{% if not dash.show_recent_deals %} style="grid-column:1/-1"{% endif %}>
     <div class="card-header">
       <div class="card-title">Recent Leads</div>
       <a href="{{ url_for('dealer.leads') }}" class="btn btn-sm btn-outline">View All</a>
@@ -215,9 +226,11 @@
       </table>
     </div>
   </div>
+  {% endif %}
 
   <!-- Recent Deals -->
-  <div class="card">
+  {% if dash.show_recent_deals %}
+  <div class="card"{% if not dash.show_recent_leads %} style="grid-column:1/-1"{% endif %}>
     <div class="card-header">
       <div class="card-title">Recent Deals</div>
       <a href="{{ url_for('dealer.deals') }}" class="btn btn-sm btn-outline">View All</a>
@@ -244,6 +257,8 @@
       </table>
     </div>
   </div>
+  {% endif %}
 </div>
+{% endif %}
 
 {% endblock %}

@@ -39,6 +39,11 @@
 .spin-message.is-error .spin-message-icon { color:var(--danger); }
 .spin-message .btn[hidden] { display:none; }  /* .btn's display would override [hidden] */
 
+/* Progress while the background of a 360° set is being blurred */
+.spin-progress        { width:min(260px, 80%); height:6px; border-radius:3px; background:var(--border); overflow:hidden; }
+.spin-progress[hidden] { display:none; }
+.spin-progress span   { display:block; width:0; height:100%; background:var(--navy); transition:width .3s; }
+
 /* Toolbar */
 .spin-toolbar         { display:flex; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid var(--border); background:var(--surface); flex-shrink:0; flex-wrap:wrap; }
 .spin-toolbar .btn    { justify-content:center; min-width:34px; }
@@ -55,7 +60,7 @@
 @media (max-width: 640px) {
   .spin-viewport      { min-height:240px; }
   .spin-toolbar-divider { display:none; }
-  /* Scrubber gets its own row so the six buttons fit on one line beneath it. */
+  /* Scrubber gets its own row so the buttons share one line beneath it. */
   .spin-scrubber      { order:-1; flex-basis:100%; }
   .spin-toolbar .btn  { flex:1; }
 }

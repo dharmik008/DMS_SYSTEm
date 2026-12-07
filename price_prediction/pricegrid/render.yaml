@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: caryanams-price-api
+    runtime: python
+    rootDir: website
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn price_api:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        value: caryanams

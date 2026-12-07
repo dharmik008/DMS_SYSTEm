@@ -1,0 +1,61 @@
+{% extends 'admin/base.html' %}
+{% block title %}Credit Report — Caryanams Admin{% endblock %}
+{% block page_title %}Credit Report{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('admin_credits.accounts') }}">&larr; Credit balances</a></p>
+<div class="card mb-16">
+  <div class="card-header"><span class="card-title">Usage by module{{ ' (filtered)' if module or txn_type or search or date_from or date_to }}</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>Module</th><th>Operations charged</th><th>Files</th><th>Credits charged</th><th>Credits refunded</th><th>Adjustments</th></tr></thead>
+      <tbody>
+      {% for key, e in totals.by_module.items() %}
+        <tr><td>{{ MODULE_LABELS.get(key, key) }}</td><td>{{ e.operations }}</td><td>{{ e.files }}</td><td>{{ e.deduction }}</td><td>{{ e.refund }}</td><td>{{ e.adjustment }}</td></tr>
+      {% else %}<tr><td colspan="6">No transactions.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-16">
+  <div class="card-body">
+    <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <div class="form-group" style="margin:0;min-width:220px;flex:1"><label>Search</label>
+        <input type="text" name="search" value="{{ search }}" placeholder="Name, email, phone or operation ID"></div>
+      <div class="form-group" style="margin:0"><label>Module</label>
+        <select name="module"><option value="">All</option>{% for key, label in MODULE_LABELS.items() %}<option value="{{ key }}" {{ 'selected' if module == key }}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="form-group" style="margin:0"><label>Type</label>
+        <select name="type"><option value="">All</option>{% for t in ['reservation', 'deduction', 'refund', 'adjustment'] %}<option value="{{ t }}" {{ 'selected' if txn_type == t }}>{{ t|title }}</option>{% endfor %}</select></div>
+      <div class="form-group" style="margin:0"><label>From</label><input type="date" name="from" value="{{ date_from }}"></div>
+      <div class="form-group" style="margin:0"><label>To</label><input type="date" name="to" value="{{ date_to }}"></div>
+      <button class="btn btn-primary btn-sm">Filter</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">{{ total }} transaction(s)</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>Date</th><th>Account</th><th>Module</th><th>Operation</th><th>Files</th><th>Credits</th><th>Type</th><th>Status</th><th>Balance after</th><th>Operation ID</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.created_at.strftime('%d %b %Y %H:%M:%S') }}</td><td>{{ r.user }} <small>#{{ r.user_id }}</small></td>
+          <td>{{ r.module }}</td><td>{{ r.operation }}{% if r.note %}<br><small>{{ r.note }}{% if r.actor %} ({{ r.actor }}){% endif %}</small>{% endif %}</td>
+          <td>{{ r.files }}</td><td><b>{{ r.signed }}</b></td><td>{{ r.type|title }}</td><td>{{ r.status|replace('_', ' ')|title }}</td>
+          <td>{{ r.balance_after if r.balance_after is not none else '-' }}</td><td><small>{{ r.operation_id }}</small></td>
+        </tr>
+      {% else %}<tr><td colspan="10" style="text-align:center;padding:24px">No transactions.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-body" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+    {% for p in range(1, pages + 1) %}<a class="btn btn-xs {{ 'btn-primary' if p == page_num else 'btn-outline' }}"
+       href="{{ url_for('admin_credits.transactions', page=p, module=module, type=txn_type, search=search, **{'from': date_from, 'to': date_to}) }}">{{ p }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

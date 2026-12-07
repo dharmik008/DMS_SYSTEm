@@ -1,0 +1,134 @@
+{% extends 'admin/base.html' %}
+{% block title %}{{ report.report_code }} — Detection Reports{% endblock %}
+{% block page_title %}Detection Report {{ report.report_code }}{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/detection_reports.css') }}">
+<div class="drp">
+  <p><a href="{{ url_for('admin_detection_reports.dashboard') }}">&larr; All detection reports</a></p>
+
+  <div class="drp-card">
+    <div class="drp-head">
+      <h3>Access and usage</h3>
+      <div class="drp-row">
+        <label>Report type
+          <select id="drAccessType">
+            {% for t in ['DEMO', 'PAID'] %}<option {{ 'selected' if report.access_type == t }}>{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        <input id="drAccessNote" placeholder="Reason (kept in history)" maxlength="200">
+        <button class="drp-btn" type="button" id="drAccessSave">Save type</button>
+      </div>
+    </div>
+    <div class="drp-stats">
+      <div class="drp-stat"><b>{{ stats.total }}</b><span>Total views</span></div>
+      <div class="drp-stat"><b>{{ stats.unique }}</b><span>Different viewers</span></div>
+      <div class="drp-stat"><b>{{ purchases|selectattr('status', 'equalto', 'paid')|list|length }}</b><span>Paid purchases</span></div>
+      <div class="drp-stat"><b>{{ format_inr(purchases|selectattr('status', 'equalto', 'paid')|sum(attribute='amount_paise')) }}</b><span>Revenue</span></div>
+      <div class="drp-stat"><b>{{ report.created_at.strftime('%d %b %Y') }}</b><span>Created</span></div>
+      <div class="drp-stat"><b>{{ report.last_accessed_at.strftime('%d %b %Y %H:%M') if report.last_accessed_at else '-' }}</b><span>Last access</span></div>
+    </div>
+    <p class="drp-msg" id="drAdminMsg" role="status" aria-live="polite"></p>
+  </div>
+
+  {% set pending_reqs = regenerations|selectattr('status', 'equalto', 'pending')|list %}
+  {% if regenerations %}
+  <div class="drp-card">
+    <h3>Regeneration requests</h3>
+    <table>
+      <tr><th>Requested</th><th>By</th><th>Inspection</th><th>Reason</th><th>Status</th><th></th></tr>
+      {% for q in regenerations %}
+      <tr>
+        <td>{{ q.created_at.strftime('%d %b %Y %H:%M') }}</td><td>{{ q.requested_by_name }}</td><td>{{ q.inspection_code }}</td>
+        <td>{{ q.reason or '-' }}</td>
+        <td>{{ q.status|title }}{% if q.decided_by %}<br><small>{{ q.decided_by }}, {{ q.decided_at.strftime('%d %b %Y') }}{% if q.resulting_version %} → v{{ q.resulting_version }}{% endif %}</small>{% endif %}</td>
+        <td>{% if q.status == 'pending' %}
+          <button class="drp-btn drp-btn-primary" type="button" data-regen="{{ url_for('admin_detection_reports.decide_regeneration', request_id=q.id, decision='approve') }}">Approve</button>
+          <button class="drp-btn" type="button" data-regen="{{ url_for('admin_detection_reports.decide_regeneration', request_id=q.id, decision='reject') }}">Reject</button>
+        {% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if pending_reqs %}<p class="drp-muted">Approving creates version {{ report.current_version + 1 }} from that inspection. Earlier versions and all history stay.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if versions|length > 1 %}
+  <div class="drp-card">
+    <h3>Versions</h3>
+    <div class="drp-row">
+      {% for ver in versions %}
+      <a class="drp-btn {{ 'drp-btn-primary' if ver.version_no == version.version_no }}" href="{{ url_for('admin_detection_reports.detail', report_id=report.id, version=ver.version_no) }}">
+        v{{ ver.version_no }} · {{ ver.created_at.strftime('%d %b %Y') }}{% if ver.approved_by %} · approved by {{ ver.approved_by }}{% endif %}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% include 'detection_reports/_body.html' %}
+
+  <div class="drp-card">
+    <h3>Purchases and payments</h3>
+    <table>
+      <tr><th>Date</th><th>Buyer</th><th>Amount</th><th>Order</th><th>Transaction</th><th>Status</th></tr>
+      {% for p in purchases %}
+      <tr><td>{{ p.created_at.strftime('%d %b %Y %H:%M') }}</td><td>{{ p.buyer_name }} <small>({{ p.buyer_role }})</small></td>
+          <td>{{ format_inr(p.amount_paise) }}</td><td><small>{{ p.razorpay_order_id }}</small></td>
+          <td><small>{{ p.razorpay_payment_id or '-' }}</small></td>
+          <td>{{ p.status|title }}{% if p.failure_reason %}<br><small>{{ p.failure_reason }}</small>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="6">No purchases yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="drp-card">
+    <h3>Who opened this report</h3>
+    <table>
+      <tr><th>Viewer</th><th>Type</th><th>Views</th><th>Last view</th></tr>
+      {% for key, name, vtype, count, last in viewers %}
+      <tr><td>{{ name }}</td><td>{{ vtype }}</td><td>{{ count }}</td><td>{{ last.strftime('%d %b %Y %H:%M') }}</td></tr>
+      {% else %}<tr><td colspan="4">No views yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="drp-card">
+    <h3>History</h3>
+    <table>
+      <tr><th>Date</th><th>Action</th><th>By</th><th>Amount</th><th>Transaction</th><th>Status change</th><th>Details</th></tr>
+      {% for h in history %}
+      <tr><td>{{ h.created_at.strftime('%d %b %Y %H:%M:%S') }}</td><td>{{ ACTIONS.get(h.action, h.action) }}</td>
+          <td>{{ h.actor_name }} <small>({{ h.actor_type }}{{ ' ' ~ h.actor_id if h.actor_id }})</small></td>
+          <td>{{ format_inr(h.amount_paise) if h.amount_paise else '-' }}</td><td><small>{{ h.transaction_id or '-' }}</small></td>
+          <td>{% if h.previous_status or h.new_status %}{{ h.previous_status or '-' }} → {{ h.new_status or '-' }}{% else %}-{% endif %}</td>
+          <td><small>{{ h.details or '' }}</small></td></tr>
+      {% endfor %}
+    </table>
+    <p><a href="{{ url_for('admin_detection_reports.history', search=report.report_code) }}">Full history for this report</a></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  const msg = document.getElementById('drAdminMsg');
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => r.json().catch(() => ({})).then((j) => { if (!r.ok || !j.success) throw new Error(j.message || 'Request failed'); return j; }));
+  }
+  function fail(e) { msg.textContent = e.message; msg.className = 'drp-msg drp-error'; }
+  document.getElementById('drAccessSave').addEventListener('click', () => {
+    post("{{ url_for('admin_detection_reports.set_access_type', report_id=report.id) }}",
+         { access_type: document.getElementById('drAccessType').value, note: document.getElementById('drAccessNote').value })
+      .then(() => location.reload()).catch(fail);
+  });
+  document.querySelectorAll('[data-regen]').forEach((btn) => btn.addEventListener('click', () => {
+    const note = prompt('Note for this decision (optional):', '');
+    if (note === null) return;
+    btn.disabled = true;
+    post(btn.dataset.regen, { note }).then(() => location.reload()).catch((e) => { btn.disabled = false; fail(e); });
+  }));
+})();
+</script>
+{% endblock %}

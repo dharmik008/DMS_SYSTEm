@@ -65,6 +65,16 @@
           <div class="form-group">
             <label>Asking Price (₹) *</label>
             <input type="number" name="price" min="0" step="1000" placeholder="e.g. 850000" value="{{ vehicle['price'] if vehicle else '' }}" required>
+            {% if action == 'Add' %}
+            {# Price Predictions: price grid range for the make, model, year and mileage above #}
+            <div class="pp-predict" id="ppPredict" data-api="{{ url_for('price_prediction.page') }}api/">
+              <div class="pp-predict-title"><i class="fas fa-tags"></i> Predicted Price</div>
+              <select id="ppPredictVariant" aria-label="Price grid variant" disabled>
+                <option value="">Enter make, model and year above</option>
+              </select>
+              <div id="ppPredictResult" aria-live="polite"></div>
+            </div>
+            {% endif %}
           </div>
           <!-- v29.2 Cost & Profit fields -->
           <div class="form-group">
@@ -454,7 +464,8 @@
               Walk once around the car, keeping it in the centre of the frame.<br>
               Exactly {{ duration_text }} ·
               {{ spin_video_rules.extensions | map('replace', '.', '') | map('upper') | join(' · ') }}
-              · up to {{ spin_video_rules.max_mb }} MB
+              · up to {{ spin_video_rules.max_mb }} MB<br>
+              <span class="cr-cost">{{ CREDIT_RATES.spin360_video.rate }} credits, charged only if the 360° view is created</span>
             </div>
           </div>
 
@@ -1052,4 +1063,256 @@ function handleExtraDrop(e)        { vphHandleDrop(e); }
 function uploadGalleryImages()     { vphUploadGallery(); }
 function deleteGalleryImage(v,f,b) { vphDeleteSaved(v,f,b); }
 </script>
+
+{% if action == 'Add' %}
+<script>
+/* ── Predicted Price (under Asking Price) ───────────────────────────────────
+   Uses the Price Predictions API (price_prediction/pricegrid/website/price_api.py):
+   the typed make and model are matched to the price grid's makes and models
+   (small typos allowed), the closest grid variant is picked, and the price comes
+   from /api/price with the form's year and mileage. The dealer's Asking Price is
+   shown next to it for comparison.
+──────────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  const box = document.getElementById('ppPredict');
+  if (!box) return;
+  const API = box.dataset.api;
+  const form = document.getElementById('vehicleForm');
+  const field = (name) => form.elements[name];
+  const variantSelect = document.getElementById('ppPredictVariant');
+  const result = document.getElementById('ppPredictResult');
+  const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  const rupees = (n) => '₹' + inr.format(n);
+  const COMPARE_CONDITION = 1;   // Good — the condition price_api's quote page shows first
+  const cache = {};
+  let modelKey = '';      // brandId|modelId whose variants are in the dropdown
+  let picked = '';        // how the dropdown's variant was chosen: 'text', 'closest' or 'user'
+  let lastPrice = null;   // last /api/price answer, re-drawn when the asking price changes
+  let requestNo = 0;      // ignore answers to superseded requests
+
+  async function get(path) {
+    if (!(path in cache)) {
+      cache[path] = fetch(API + path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(async (r) => {
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || j.message || ('Server error (' + r.status + ')'));
+          return j;
+        });
+      cache[path].catch(() => delete cache[path]);   // retry failures next time
+    }
+    return cache[path];
+  }
+
+  // ── Matching typed text to grid names ──
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const tokens = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+  function editDistance(a, b) {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = row;
+    }
+    return prev[b.length];
+  }
+
+  // Exact name, then prefix ("Maruti" → "Maruti Suzuki"), then contains, then a
+  // close spelling ("Toyata" → "Toyota", "Mercedez" → "Mercedes-Benz").
+  function bestMatch(items, text) {
+    const t = norm(text);
+    if (!t) return null;
+    const names = items.map((it) => norm(it.name));
+    let i = names.indexOf(t);
+    if (i < 0) i = names.findIndex((n) => n.startsWith(t) || t.startsWith(n));
+    if (i < 0) i = names.findIndex((n) => n.includes(t));
+    if (i < 0 && t.length >= 3) {
+      const allowed = t.length <= 5 ? 1 : 2;
+      let best = allowed + 1;
+      names.forEach((n, k) => {
+        const d = Math.min(editDistance(t, n), editDistance(t, n.slice(0, t.length)));
+        if (d < best) { best = d; i = k; }
+      });
+    }
+    return i < 0 ? null : items[i];
+  }
+
+  // Grid variants, closest first, for when the typed variant isn't one of them:
+  // year range covering the form's year, then transmission / fuel that fit the
+  // form, then words shared with the typed variant.
+  function closestVariants(variants) {
+    const year = parseInt(field('year').value, 10);
+    const transmission = (field('transmission').value || '').toLowerCase();
+    const fuel = (field('fuel_type').value || '').toLowerCase();
+    const wanted = new Set(tokens(field('variant').value));
+    const automatic = ['at', 'amt', 'cvt', 'dct', 'automatic'];
+    return variants.map((v, index) => {
+      const words = tokens(v.name);
+      let score = 0;
+      if (year && v.yearFrom && v.yearFrom <= year && year <= v.yearTo) score += 100;
+      if (transmission === 'manual' && words.includes('mt')) score += 10;
+      if (transmission && transmission !== 'manual' && words.some((w) => automatic.includes(w))) score += 10;
+      if (fuel && words.includes(fuel)) score += 10;
+      score += words.filter((w) => wanted.has(w)).length * 5;
+      return { v, score, index };
+    }).sort((a, b) => b.score - a.score || a.index - b.index).map((x) => x.v);
+  }
+
+  function show(text, isError) {
+    lastPrice = null;
+    result.className = isError ? 'pp-predict-msg pp-predict-error' : 'pp-predict-msg';
+    result.textContent = text;
+  }
+  function setVariants(variants, placeholder) {
+    variantSelect.replaceChildren(new Option(placeholder, ''));
+    // Same name can appear for different years ("2.5L AT" 2012-14 and 2015-26), so show the years.
+    variants.forEach((v) => variantSelect.add(new Option(
+      v.yearFrom ? v.name + ' (' + v.yearFrom + '–' + v.yearTo + ')' : v.name, v.variantId)));
+    variantSelect.disabled = variants.length === 0;
+  }
+  function clearModel(placeholder) {
+    modelKey = '';
+    picked = '';
+    setVariants([], placeholder);
+  }
+
+  let candidates = [];    // closest variants, best first, while picked === 'closest'
+
+  async function loadVariants() {
+    const make = field('make').value.trim(), model = field('model').value.trim();
+    if (!make || !model) return clearModel('Enter make, model and year above');
+    const brand = bestMatch(await get('makes'), make);
+    if (!brand) return clearModel('No price grid for make "' + make + '"');
+    const gridModel = bestMatch(await get('models?brandId=' + encodeURIComponent(brand.brandId)), model);
+    if (!gridModel) return clearModel('No price grid for ' + brand.name + ' "' + model + '"');
+    const key = brand.brandId + '|' + gridModel.modelId;
+    const variants = await get('variants?modelId=' + encodeURIComponent(gridModel.modelId));
+    if (key !== modelKey) {
+      modelKey = key;
+      picked = '';
+      setVariants(variants, 'Select variant (' + brand.name + ' ' + gridModel.name + ')');
+    }
+    if (!variantSelect.value && variants.length) {
+      const typed = bestMatch(variants, field('variant').value);
+      candidates = typed ? [] : closestVariants(variants);
+      variantSelect.value = (typed || candidates[0]).variantId;
+      picked = typed ? 'text' : 'closest';
+    }
+  }
+
+  async function update() {
+    const no = ++requestNo;
+    try {
+      await loadVariants();
+      if (no !== requestNo) return;
+      const year = parseInt(field('year').value, 10);
+      const km = parseInt(field('mileage').value, 10) || 0;
+      if (!variantSelect.value) return show(variantSelect.disabled ? '' : 'Choose the variant to see the price.');
+      if (!year) return show('Enter the year to see the price.');
+      show('Getting the price…');
+      const priceOf = (id) => get('price?variantId=' + encodeURIComponent(id) + '&year=' + year + '&km=' + km);
+      let p = await priceOf(variantSelect.value);
+      if (picked === 'closest' && p.year !== year) {
+        // A year range can have gaps; prefer a close variant with prices for this exact year.
+        for (const v of candidates.slice(0, 15)) {
+          const other = await priceOf(v.variantId);
+          if (no !== requestNo) return;
+          if (other.year === year) { p = other; variantSelect.value = v.variantId; break; }
+        }
+      }
+      if (no !== requestNo) return;
+      lastPrice = p;
+      render(p);
+    } catch (err) {
+      if (no === requestNo) show(err.message, true);
+    }
+  }
+
+  function line(className, label, value) {
+    const row = document.createElement('div');
+    row.className = className;
+    const name = document.createElement('span');
+    name.textContent = label;
+    const amount = document.createElement('b');
+    amount.textContent = value;
+    row.append(name, amount);
+    return row;
+  }
+
+  // The dealer's Asking Price against the predicted Good-condition range.
+  function comparison(p) {
+    const good = p.conditions[COMPARE_CONDITION];
+    const wrap = document.createElement('div');
+    wrap.className = 'pp-predict-compare';
+    const asking = parseInt(field('price').value, 10);
+    wrap.append(line('pp-predict-row', 'Your asking price', asking > 0 ? rupees(asking) : '—'));
+    wrap.append(line('pp-predict-row', 'Predicted price (' + good.name + ')', rupees(good.low) + ' – ' + rupees(good.high)));
+    const verdict = document.createElement('div');
+    if (!(asking > 0)) {
+      verdict.className = 'pp-predict-verdict';
+      verdict.textContent = 'Enter the Asking Price to compare.';
+    } else if (asking < good.low) {
+      verdict.className = 'pp-predict-verdict pp-below';
+      verdict.textContent = rupees(good.low - asking) + ' below the predicted ' + good.name + ' price';
+    } else if (asking > good.high) {
+      verdict.className = 'pp-predict-verdict pp-above';
+      verdict.textContent = rupees(asking - good.high) + ' above the predicted ' + good.name + ' price';
+    } else {
+      verdict.className = 'pp-predict-verdict pp-within';
+      verdict.textContent = 'Within the predicted ' + good.name + ' price';
+    }
+    wrap.append(verdict);
+    return wrap;
+  }
+
+  function render(p) {
+    const car = document.createElement('div');
+    car.className = 'pp-predict-car';
+    car.textContent = [p.brand, p.model, p.variant].filter(Boolean).join(' ');
+    const parts = [car, comparison(p)];
+    if (picked === 'closest') {
+      const hint = document.createElement('small');
+      hint.className = 'pp-predict-hint';
+      hint.textContent = field('variant').value.trim()
+        ? '"' + field('variant').value.trim() + '" is not in the price grid; showing the closest variant. Change it above if needed.'
+        : 'Closest variant for this year. Change it above if needed.';
+      parts.push(hint);
+    }
+    const title = document.createElement('div');
+    title.className = 'pp-predict-subtitle';
+    title.textContent = 'All conditions';
+    parts.push(title);
+    p.conditions.forEach((c) => parts.push(line('pp-predict-row', c.name, rupees(c.low) + ' – ' + rupees(c.high))));
+    const notes = [p.year + ' · ' + inr.format(p.km) + ' km' + (p.city ? ' · ' + p.city : '')];
+    if (p.year !== p.yearAsked) notes.push('No ' + p.yearAsked + ' prices, showing ' + p.year);
+    if (p.kmNote) notes.push(p.kmNote);
+    const note = document.createElement('small');
+    note.textContent = notes.join(' · ');
+    parts.push(note);
+    result.className = 'pp-predict-prices';
+    result.replaceChildren(...parts);
+  }
+
+  let timer = null;
+  function later() { clearTimeout(timer); timer = setTimeout(update, 400); }
+  ['make', 'model', 'variant'].forEach((name) => field(name).addEventListener('input', () => {
+    variantSelect.value = '';   // pick again from the new text
+    later();
+  }));
+  // A variant picked as "closest" depends on these too; one the dealer chose stays.
+  ['year', 'transmission', 'fuel_type'].forEach((name) => {
+    const repick = () => { if (picked === 'closest') variantSelect.value = ''; later(); };
+    field(name).addEventListener('input', repick);
+    field(name).addEventListener('change', repick);
+  });
+  field('mileage').addEventListener('input', later);
+  field('price').addEventListener('input', () => { if (lastPrice) render(lastPrice); });
+  variantSelect.addEventListener('change', () => { picked = 'user'; update(); });
+  update();
+})();
+</script>
+{% endif %}
 {% endblock %}

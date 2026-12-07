@@ -1,0 +1,13 @@
+{% extends base_template %}
+{% block title %}Detection Report {{ report.report_code }} — Caryanams{% endblock %}
+{% block page_title %}Detection Report{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/detection_reports.css') }}">{% endblock %}
+
+{% block content %}
+<div class="drp" style="max-width:1100px;{{ 'margin:24px auto;padding:0 16px' if base_template == 'user/base.html' }}">
+  <p class="drp-row">
+    <span class="drp-badge drp-open"><i class="fas fa-unlock"></i> {{ 'Your vehicle' if state.reason == 'owner' else 'Purchased' }}</span>
+  </p>
+  {% include 'detection_reports/_body.html' %}
+</div>
+{% endblock %}

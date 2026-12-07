@@ -1,0 +1,31 @@
+{% extends "detection/_layout.html" %}
+{% from "detection/_macros.html" import csrf with context %}
+{% block dm_title %}New inspection{% endblock %}
+
+{% block dm_content %}
+<div class="dm-page-h">
+  <h1>New inspection</h1>
+  <a href="{{ url_for('detection.dashboard') }}" class="dm-btn dm-ghost"><i class="fas fa-arrow-left"></i> All inspections</a>
+</div>
+<form class="dm-card dm-form-grid" method="post">
+  {{ csrf() }}
+  <label class="dm-full">Inventory vehicle (for the vehicle's Detection Report)
+    <select name="vehicle_id" onchange="if (this.value) location.href='{{ url_for('detection.new_inspection') }}?vehicle_id=' + this.value">
+      <option value="">Not linked to an inventory vehicle</option>
+      {% for v in vehicles %}<option value="{{ v.id }}" {{ 'selected' if form.vehicle_id|string == v.id|string }}>{{ v.year }} {{ v.make }} {{ v.model }}{{ ' ' ~ v.variant if v.variant }}{{ ' · ' ~ v.registration_number if v.registration_number }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Inspection title (optional)<input name="title" maxlength="120" value="{{ form.title or '' }}"></label>
+  <label>Brand<input name="brand" required maxlength="60" value="{{ form.brand or '' }}"></label>
+  <label>Model<input name="model" required maxlength="60" value="{{ form.model or '' }}"></label>
+  <label>Variant<input name="variant" maxlength="60" value="{{ form.variant or '' }}"></label>
+  <label>Manufacturing year<input type="number" name="year" required min="1950" max="2100" value="{{ form.year or '' }}"></label>
+  <label>Registration number (optional)<input name="registration_number" maxlength="20" value="{{ form.registration_number or '' }}"></label>
+  <label>Odometer (km)<input type="number" name="odometer" required min="0" step="any" value="{{ form.odometer or '' }}"></label>
+  <label>Fuel type<select name="fuel_type">{% for x in FUELS %}<option {{ 'selected' if form.fuel_type == x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Transmission<select name="transmission">{% for x in TRANSMISSIONS %}<option {{ 'selected' if form.transmission == x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>Colour<input name="color" required maxlength="40" value="{{ form.color or '' }}"></label>
+  <label class="dm-full">Additional notes<textarea name="notes" rows="3" maxlength="2000">{{ form.notes or '' }}</textarea></label>
+  <div class="dm-full"><button class="dm-btn dm-primary">Create and add photos</button></div>
+</form>
+{% endblock %}

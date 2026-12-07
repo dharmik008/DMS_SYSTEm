@@ -1,5 +1,5 @@
 {% extends 'minisite/base.html' %}
-{% block title %}Inventory — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block title %}Inventory — {{ site_settings(dealer).site_name }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -27,8 +27,9 @@
 
 {% block content %}
 <div class="inv-hero">
-  <h1><i class="fas fa-car-side"></i> Browse Inventory</h1>
-  <p>{{ vehicles | length }} cars available from {{ dealer.website_name or dealer.name }}</p>
+  {% set listing = site_settings(dealer).listing %}
+  <h1><i class="fas fa-car-side"></i> {{ listing.inventory_heading }}</h1>
+  <p>{% if listing.inventory_subheading %}{{ listing.inventory_subheading }}{% else %}{{ vehicles | length }} cars available from {{ dealer.website_name or dealer.name }}{% endif %}</p>
 </div>
 
 <div class="ms-page">

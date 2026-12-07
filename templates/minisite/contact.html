@@ -1,9 +1,10 @@
 {% extends 'minisite/base.html' %}
-{% block title %}Contact — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block title %}Contact — {{ site_settings(dealer).site_name }}{% endblock %}
 {% block content %}
-<div style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
-  <h1 style="font-size:38px;font-weight:800">Contact Us</h1>
-  <p style="color:#94a3b8;margin-top:8px">We're here to help you find the right car</p>
+{% set site = site_settings(dealer) %}
+<div class="ms-page-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
+  <h1 style="font-size:38px;font-weight:800">{{ site.contact.heading }}</h1>
+  <p style="color:#94a3b8;margin-top:8px">{{ site.contact.subheading }}</p>
 </div>
 
 <div class="ms-page">
@@ -15,7 +16,7 @@
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:12px">
     <!-- FORM -->
     <div style="background:#fff;border-radius:16px;padding:32px;box-shadow:0 4px 20px rgba(0,0,0,.07)">
-      <h2 style="font-size:22px;font-weight:800;margin-bottom:24px">Send a Message</h2>
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:24px">{{ site.contact.form_title }}</h2>
       <form method="POST">
         <div style="margin-bottom:16px">
           <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">Your Name *</label>
@@ -43,52 +44,52 @@
     <div>
       <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.07);margin-bottom:20px">
         <h3 style="font-size:18px;font-weight:700;margin-bottom:20px">Get In Touch</h3>
-        {% if dealer.phone %}
+        {% if site_settings(dealer).info.phone %}
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
           <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-phone"></i></div>
           <div>
             <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Call Us</div>
-            <a href="tel:{{ dealer.phone }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ dealer.phone }}</a>
+            <a href="tel:{{ site_settings(dealer).info.phone }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ site_settings(dealer).info.phone }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if dealer.whatsapp_number %}
+        {% if site_settings(dealer).info.whatsapp_number %}
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
           <div style="width:48px;height:48px;background:#dcfce7;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#16a34a;font-size:18px;flex-shrink:0"><i class="fab fa-whatsapp"></i></div>
           <div>
             <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">WhatsApp</div>
-            <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" style="font-size:16px;font-weight:700;color:#16a34a">{{ dealer.whatsapp_number }}</a>
+            <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" style="font-size:16px;font-weight:700;color:#16a34a">{{ site_settings(dealer).info.whatsapp_number }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if dealer.email %}
+        {% if site_settings(dealer).info.email %}
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
           <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-envelope"></i></div>
           <div>
             <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Email</div>
-            <a href="mailto:{{ dealer.email }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ dealer.email }}</a>
+            <a href="mailto:{{ site_settings(dealer).info.email }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ site_settings(dealer).info.email }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if dealer.address %}
+        {% if site_settings(dealer).info.address %}
         <div style="display:flex;align-items:start;gap:14px;margin-bottom:18px">
           <div style="width:48px;height:48px;background:#fef3c7;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#d97706;font-size:18px;flex-shrink:0"><i class="fas fa-map-marker-alt"></i></div>
           <div>
             <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Address</div>
-            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.address }}</div>
+            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.address }}</div>
           </div>
         </div>
         {% endif %}
 
-        {% if dealer.business_hours %}
+        {% if site_settings(dealer).info.business_hours %}
         <div style="display:flex;align-items:center;gap:14px">
           <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-clock"></i></div>
           <div>
             <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Business Hours</div>
-            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.business_hours }}</div>
+            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.business_hours }}</div>
           </div>
         </div>
         {% endif %}

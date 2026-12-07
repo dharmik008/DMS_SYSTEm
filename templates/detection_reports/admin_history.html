@@ -1,0 +1,63 @@
+{% extends 'admin/base.html' %}
+{% block title %}Detection Report History — Caryanams Admin{% endblock %}
+{% block page_title %}Detection Report History{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('admin_detection_reports.dashboard') }}">&larr; Detection Reports</a>
+   · These events also appear in <a href="{{ url_for('admin.activity', module='Detection Reports') }}">Activity Logs</a>.</p>
+
+<div class="card mb-16">
+  <div class="card-body">
+    <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <div class="form-group" style="margin:0;min-width:220px;flex:1">
+        <label>Search</label>
+        <input type="text" name="search" value="{{ search }}" placeholder="Report code, registration, user/dealer, transaction ID">
+      </div>
+      <div class="form-group" style="margin:0">
+        <label>Action</label>
+        <select name="action"><option value="">All</option>
+          {% for key, label in ACTIONS.items() %}<option value="{{ key }}" {{ 'selected' if action == key }}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0"><label>From</label><input type="date" name="from" value="{{ date_from }}"></div>
+      <div class="form-group" style="margin:0"><label>To</label><input type="date" name="to" value="{{ date_to }}"></div>
+      <button class="btn btn-primary btn-sm" type="submit">Filter</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">{{ total }} event(s)</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>Date &amp; time</th><th>Action</th><th>Report</th><th>Vehicle</th><th>User / dealer</th>
+                 <th>Amount</th><th>Transaction</th><th>Status change</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for h in entries %}
+        <tr>
+          <td>{{ h.created_at.strftime('%d %b %Y %H:%M:%S') }}</td>
+          <td>{{ ACTIONS.get(h.action, h.action) }}</td>
+          <td><a href="{{ url_for('admin_detection_reports.detail', report_id=h.report_id) }}">{{ codes.get(h.report_id, h.report_id) }}</a></td>
+          <td>{{ h.registration_number or '-' }}<br><small>ID {{ h.vehicle_id or '-' }}</small></td>
+          <td>{{ h.actor_name }}<br><small>{{ h.actor_type }}{{ ' #' ~ h.actor_id if h.actor_id }}</small></td>
+          <td>{{ format_inr(h.amount_paise) if h.amount_paise else '-' }}</td>
+          <td><small>{{ h.transaction_id or '-' }}</small></td>
+          <td>{% if h.previous_status or h.new_status %}{{ h.previous_status or '-' }} → {{ h.new_status or '-' }}{% else %}-{% endif %}</td>
+          <td><small>{{ h.details or '' }}</small></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" style="text-align:center;padding:24px">No events.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-body" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+    {% for p in range(1, pages + 1) %}
+      <a class="btn btn-xs {{ 'btn-primary' if p == page_num else 'btn-outline' }}"
+         href="{{ url_for('admin_detection_reports.history', page=p, action=action, search=search, **{'from': date_from, 'to': date_to}) }}">{{ p }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

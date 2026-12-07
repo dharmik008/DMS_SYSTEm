@@ -1,0 +1,21 @@
+{% extends "dealer/base.html" %}
+{% block title %}Engine — Caryanams DMS{% endblock %}
+{% block page_title %}Engine{% endblock %}
+
+{% block content %}
+<div class="cr-strip">
+  <span><i class="fas fa-coins"></i> Balance: <b id="engineBalance">{{ balance }}</b> credits</span>
+  {% for r in rates %}<span>{{ r.label }}: <b>{{ r.rate }}</b></span>{% endfor %}
+  <span style="color:#64748b">Charged only when an analysis or report succeeds; failures are refunded.</span>
+</div>
+{% if frame_url %}
+  <iframe src="{{ frame_url }}" title="Engine" style="width:100%;height:calc(100vh - 210px);min-height:600px;border:1px solid #e2e8f0;border-radius:12px;background:#fff"
+          allow="microphone; camera; clipboard-write" referrerpolicy="no-referrer"></iframe>
+  <p style="font-size:13px;color:#64748b;margin-top:8px">If the Engine does not load here, <a href="{{ frame_url }}" target="_blank" rel="noopener">open it in a new tab</a>.</p>
+{% else %}
+  <div class="card"><div class="card-body">
+    <h3 style="margin-bottom:8px">Engine is not connected yet</h3>
+    <p>Set <code>ENGINE_APP_URL</code> (the Engine web app link) and <code>ENGINE_API_KEY</code> (a shared secret) in <code>.env</code>, then restart the DMS.</p>
+  </div></div>
+{% endif %}
+{% endblock %}

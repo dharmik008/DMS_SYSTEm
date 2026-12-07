@@ -1,0 +1,54 @@
+{% extends "dealer/base.html" %}
+{% block title %}Credits — Caryanams DMS{% endblock %}
+{% block page_title %}Credits{% endblock %}
+
+{% block content %}
+<div class="stats-grid" style="margin-bottom:20px">
+  <div class="stat-card"><div class="stat-info"><div class="stat-value">{{ balance }}</div><div class="stat-label">Available credits</div></div></div>
+  <div class="stat-card"><div class="stat-info"><div class="stat-value">{{ reserved }}</div><div class="stat-label">Reserved for running operations</div></div></div>
+</div>
+
+<div class="card mb-16">
+  <div class="card-header"><div class="card-title"><i class="fas fa-tags" style="color:var(--gold-accent);margin-right:8px"></i>Credit rates</div></div>
+  <div class="card-body" style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px">
+    {% for r in rates %}<span>{{ r.label }}: <b>{{ r.rate }}</b> credit{{ 's' if r.rate != 1 }}{{ ' per file' if r.key not in ('inspection_report', 'engine_report') }}</span>{% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+    <div class="card-title"><i class="fas fa-history" style="color:var(--gold-accent);margin-right:8px"></i>Credit history</div>
+    <form method="GET">
+      <select name="module" onchange="this.form.submit()">
+        <option value="">All modules</option>
+        {% for key, label in MODULE_LABELS.items() %}<option value="{{ key }}" {{ 'selected' if module == key }}>{{ label }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="card-body" style="padding:0;overflow-x:auto">
+    <table class="table" style="width:100%">
+      <thead><tr><th>Date</th><th>Module</th><th>Operation</th><th>Files</th><th>Credits</th><th>Type</th><th>Status</th><th>Balance after</th><th>Operation ID</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.created_at.strftime('%d %b %Y %H:%M:%S') }}</td><td>{{ r.module }}</td>
+          <td>{{ r.operation }}{% if r.note %}<br><small style="color:#64748b">{{ r.note }}</small>{% endif %}</td>
+          <td>{{ r.files }}</td>
+          <td style="font-weight:700;color:{{ '#15803d' if r.signed.startswith('+') else ('#b91c1c' if r.type == 'deduction' or r.signed.startswith('−') else '#334155') }}">{{ r.signed }}</td>
+          <td>{{ r.type|title }}</td><td>{{ r.status|replace('_', ' ')|title }}</td><td>{{ r.balance_after if r.balance_after is not none else '-' }}</td>
+          <td><small>{{ r.operation_id }}</small></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" style="text-align:center;padding:24px">No credit transactions yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-body" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+    {% for p in range(1, pages + 1) %}<a class="btn btn-sm {{ 'btn-primary' if p == page_num else 'btn-outline' }}" href="{{ url_for('credits.history', page=p, module=module) }}">{{ p }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+<p style="color:#64748b;font-size:13px;margin-top:10px">A reservation holds credits while an operation runs. It ends as a deduction when the operation succeeds, or a refund when it fails.</p>
+{% endblock %}

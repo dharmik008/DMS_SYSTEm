@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sell Used Car - Get The Quote | Caryanams</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Website me lagana ho to: API = apne server ka address (khali = isi server se) */
+  :root { --navy:#1E4E9A; --ink:#14213D; --text:#1A2233; --muted:#5A6478; --line:#D5DAE3;
+          --gold:#D9B648; --goldDark:#8A6A00; --goldBar:#C49A1A; --soft:#E8EEF8; --bg:#F4F5F7; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); font-family: Outfit, system-ui, sans-serif; color:var(--text); }
+  a { color:var(--navy); }
+  .wrap { max-width:1200px; margin:0 auto; padding:32px 20px 64px; display:flex; flex-direction:column; gap:28px; }
+  .card { background:#fff; border-radius:10px; padding:26px; box-shadow:0 1px 3px rgba(20,33,61,.08); }
+  h1 { margin:0; font-size:32px; color:var(--ink); }
+  h2 { margin:0; font-size:24px; color:var(--ink); }
+  .muted { color:var(--muted); font-size:14px; }
+  .top { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  form.card { flex:1 1 320px; max-width:380px; display:flex; flex-direction:column; gap:16px; }
+  label { display:flex; flex-direction:column; gap:6px; font-size:14px; color:#3D4659; }
+  select, input { font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:6px; background:#F7F8FA; color:var(--text); }
+  select:disabled { opacity:.6; }
+  .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .btn { font:inherit; font-weight:600; font-size:17px; border:0; border-radius:4px; padding:14px 28px; background:var(--gold); color:#2B2206; cursor:pointer; }
+  .btn:disabled { opacity:.6; cursor:default; }
+  #result { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:22px; }
+  .head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:baseline; }
+  .badge { font-size:13px; font-weight:600; color:var(--navy); background:var(--soft); padding:6px 12px; border-radius:20px; }
+  .big { font-size:42px; font-weight:700; color:var(--ink); letter-spacing:-1px; }
+  .conds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .cond, .chip { font:inherit; cursor:pointer; text-align:left; border:1px solid var(--line); background:#fff; border-radius:8px; display:flex; flex-direction:column; gap:4px; }
+  .cond { padding:14px; min-height:76px; }
+  .cond b { font-size:14px; color:var(--ink); } .cond span { font-size:14px; color:#3D4659; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { padding:8px 12px; min-height:44px; border-radius:6px; }
+  .chip small { font-size:12px; color:var(--muted); } .chip b { font-size:14px; color:var(--ink); }
+  .on { border:2px solid var(--navy) !important; background:var(--soft) !important; }
+  .cmp { display:flex; flex-wrap:wrap; gap:16px; }
+  .yr { flex:1 1 260px; border-radius:10px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+  .yr label { flex-direction:row; align-items:center; gap:10px; }
+  .yr select { padding:8px 10px; }
+  .diff { flex:0 1 220px; border-radius:10px; background:#F7F8FA; padding:20px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; text-align:center; }
+  .price30 { font-size:28px; font-weight:700; }
+  .chart { overflow-x:auto; }
+  .bars, .years { display:flex; gap:10px; min-width:640px; }
+  .bars { align-items:flex-end; height:230px; padding-top:10px; border-bottom:1px solid var(--line); }
+  .bar { font:inherit; flex:1 1 0; min-width:40px; border:0; background:transparent; padding:0; height:100%; cursor:pointer;
+         display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px; }
+  .bar small { font-size:11px; color:#3D4659; white-space:nowrap; }
+  .bar i { display:block; width:100%; border-radius:4px 4px 0 0; background:#CBD2DE; }
+  .years span { flex:1 1 0; min-width:40px; text-align:center; font-size:13px; color:var(--muted); }
+  .legend { display:flex; flex-wrap:wrap; gap:18px; font-size:13px; color:#3D4659; }
+  .legend span { display:flex; align-items:center; gap:6px; }
+  .sq { width:12px; height:12px; border-radius:2px; display:inline-block; }
+  .err { color:#B42318; font-size:15px; }
+  .hide { display:none !important; }
+  @media (max-width:700px) { .conds { grid-template-columns:repeat(2,minmax(0,1fr)); } .big { font-size:32px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="muted">Sell Car › Get The Quote</div>
+    <h1>Your car's estimated price</h1>
+  </div>
+
+  <section class="top">
+    <form class="card" id="f">
+      <div style="font-size:18px;font-weight:600">Car details</div>
+      <label>Make <select id="make" required><option value="">Select Make</option></select></label>
+      <label>Model <select id="model" required disabled><option value="">Select Model</option></select></label>
+      <label>Variant <select id="variant" required disabled><option value="">Select Variant</option></select></label>
+      <div class="two">
+        <label>Year <select id="year" required disabled><option value="">Select Year</option></select></label>
+        <label>Kilometer <input id="km" type="text" inputmode="numeric" placeholder="Kilometer Driven" required></label>
+      </div>
+      <button class="btn" id="go" type="submit">Get The Quote →</button>
+      <div class="err" id="err"></div>
+    </form>
+
+    <div class="card hide" id="result">
+      <div class="head">
+        <div id="carLine" style="font-size:16px;color:#3D4659"></div>
+        <div class="badge" id="src"></div>
+      </div>
+      <div>
+        <div class="muted" id="condName"></div>
+        <div class="big" id="mainRange"></div>
+        <div class="muted" id="exLine"></div>
+      </div>
+      <div class="conds" id="conds"></div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:15px;font-weight:600" id="kmTitle"></div>
+        <div class="chips" id="kmChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card hide" id="cmpCard" style="display:flex;flex-direction:column;gap:22px">
+    <div>
+      <h2>Compare by year</h2>
+      <div class="muted" id="cmpSub"></div>
+    </div>
+    <div class="cmp">
+      <div class="yr" style="border:2px solid var(--navy)">
+        <label>Year A <select id="yA"></select></label>
+        <div class="price30" style="color:var(--navy)" id="aRange"></div>
+        <div class="muted" id="aEx"></div>
+      </div>
+      <div class="diff">
+        <div class="muted" id="diffTitle"></div>
+        <div class="price30" style="color:var(--ink)" id="diffAmt"></div>
+        <div style="font-size:15px;font-weight:600;color:var(--goldDark)" id="diffPct"></div>
+      </div>
+      <div class="yr" style="border:2px solid var(--goldBar)">
+        <label>Year B <select id="yB"></select></label>
+        <div class="price30" style="color:var(--goldDark)" id="bRange"></div>
+        <div class="muted" id="bEx"></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:15px;font-weight:600" id="chartTitle"></div>
+      <div class="chart"><div class="bars" id="bars"></div><div class="years" id="years"></div></div>
+      <div class="legend">
+        <span><i class="sq" style="background:var(--navy)"></i>Year A</span>
+        <span><i class="sq" style="background:var(--goldBar)"></i>Year B</span>
+        <span>Click any bar to set it as Year B</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const API = "";   // alag server ho to:  "https://api.caryanams.in"
+const $ = (id) => document.getElementById(id);
+const L = (n) => "₹" + (n / 1e5).toFixed(2) + " L";
+const INR = (n) => n == null ? "-" : "₹" + Math.round(n).toLocaleString("en-IN");
+const R = (c) => L(c.low) + " – " + L(c.high);
+let DATA = null, VARS = [], S = { cond: 1, a: null, b: null };
+
+async function get(path) {
+  const r = await fetch(API + path);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+function fill(sel, items, ph, val, txt) {
+  sel.innerHTML = "";
+  const o = document.createElement("option"); o.value = ""; o.textContent = ph; sel.appendChild(o);
+  items.forEach((it) => { const op = document.createElement("option"); op.value = val(it); op.textContent = txt(it); sel.appendChild(op); });
+  sel.disabled = items.length === 0;
+}
+
+$("make").onchange = async () => {
+  fill($("model"), [], "Select Model"); fill($("variant"), [], "Select Variant"); fill($("year"), [], "Select Year");
+  if (!$("make").value) return;
+  const m = await get("/api/models?brandId=" + encodeURIComponent($("make").value));
+  fill($("model"), m, "Select Model", (x) => x.modelId, (x) => x.name);
+};
+$("model").onchange = async () => {
+  fill($("variant"), [], "Select Variant"); fill($("year"), [], "Select Year");
+  if (!$("model").value) return;
+  VARS = await get("/api/variants?modelId=" + encodeURIComponent($("model").value));
+  fill($("variant"), VARS, "Select Variant", (x) => x.variantId, (x) => x.name);
+};
+$("variant").onchange = () => {
+  const v = VARS.find((x) => x.variantId === $("variant").value);
+  const ys = [];
+  if (v && v.yearFrom) for (let y = v.yearTo; y >= v.yearFrom; y--) ys.push(y);
+  fill($("year"), ys, "Select Year", (y) => y, (y) => y);
+};
+
+$("f").onsubmit = async (e) => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const km = parseInt($("km").value.replace(/[^0-9]/g, ""), 10);
+  if (!km && km !== 0) { $("err").textContent = "Kilometer number me likho (jaise 45000)"; return; }
+  $("go").disabled = true;
+  try {
+    DATA = await get(`/api/price?variantId=${encodeURIComponent($("variant").value)}&year=${$("year").value}&km=${km}`);
+    const ys = DATA.byYear.map((x) => x.year);
+    S.a = DATA.year;
+    S.b = ys.includes(DATA.year + 5) ? DATA.year + 5 : ys[ys.length - 1];
+    if (S.b === S.a && ys.length > 1) S.b = ys[0];
+    [$("yA"), $("yB")].forEach((s) => fill(s, ys, "Year", (y) => y, (y) => y));
+    render();
+  } catch (x) { $("err").textContent = x.message; }
+  $("go").disabled = false;
+};
+$("yA").onchange = () => { S.a = +$("yA").value || S.a; render(); };
+$("yB").onchange = () => { S.b = +$("yB").value || S.b; render(); };
+
+async function setKm(km) {
+  DATA = await get(`/api/price?variantId=${encodeURIComponent(DATA.variantId)}&year=${DATA.year}&km=${km}`);
+  $("km").value = km;
+  render();
+}
+
+function render() {
+  const d = DATA, ci = S.cond, c = d.conditions[ci], kmTxt = d.km.toLocaleString("en-IN") + " km";
+  $("result").classList.remove("hide"); $("cmpCard").classList.remove("hide");
+  $("carLine").textContent = `${d.brand} ${d.model} ${d.variant} · ${d.year} · ${kmTxt}`;
+  $("src").textContent = d.source === "price-grid-excel" ? "Price grid (Excel data)" : "New car formula (CarWale price)";
+  $("condName").textContent = c.name + " condition";
+  $("mainRange").textContent = R(c);
+  $("exLine").textContent = `${d.city || "Ahmedabad"} · Ex-showroom (${d.year}): ${INR(d.exShowroom)}` +
+    (d.year !== d.yearAsked ? ` · ${d.yearAsked} ka data nahi, ${d.year} dikhaya` : "") +
+    (d.kmNote ? " · " + d.kmNote : "");
+
+  $("conds").innerHTML = "";
+  d.conditions.forEach((x, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "cond" + (i === ci ? " on" : "");
+    b.innerHTML = `<b>${x.name}</b><span>${R(x)}</span>`;
+    b.onclick = () => { S.cond = i; render(); };
+    $("conds").appendChild(b);
+  });
+
+  $("kmTitle").textContent = `Price by kilometer (${d.year}, ${c.name})`;
+  $("kmChips").innerHTML = "";
+  // user ka apna km (jaise 15,200) bhi chips me, sahi jagah par - grid ke beech ka andaaz
+  const rows = d.byKm.map((r) => ({ km: r.km, mid: r.conditions[ci].mid }));
+  if (!rows.some((r) => r.km === d.km)) {
+    rows.push({ km: d.km, mid: c.mid, mine: true });
+    rows.sort((a, b) => a.km - b.km);
+  }
+  rows.forEach((r) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (r.km === d.km ? " on" : "");
+    b.innerHTML = `<small>${r.mine ? "Aapki car · " + r.km.toLocaleString("en-IN") + " km" : r.km / 1000 + "k km"}</small><b>${L(r.mid)}</b>`;
+    b.onclick = () => setKm(r.km);
+    $("kmChips").appendChild(b);
+  });
+
+  const A = d.byYear.find((x) => x.year === S.a), B = d.byYear.find((x) => x.year === S.b);
+  $("yA").value = S.a; $("yB").value = S.b;
+  $("cmpSub").textContent = `Same variant, same kilometers (${kmTxt}), ${c.name} condition. Pick any two years.`;
+  $("aRange").textContent = R(A.conditions[ci]); $("aEx").textContent = "Ex-showroom then: " + INR(A.exShowroom);
+  $("bRange").textContent = R(B.conditions[ci]); $("bEx").textContent = "Ex-showroom then: " + INR(B.exShowroom);
+  const diff = B.conditions[ci].mid - A.conditions[ci].mid;
+  $("diffTitle").textContent = `Difference (${S.b} vs ${S.a})`;
+  $("diffAmt").textContent = (diff >= 0 ? "+ " : "− ") + L(Math.abs(diff));
+  $("diffPct").textContent = (diff >= 0 ? "+" : "−") + Math.abs(diff / A.conditions[ci].mid * 100).toFixed(1) + "% for " + S.b;
+
+  $("chartTitle").textContent = `Every year at ${kmTxt} (mid price)`;
+  const max = Math.max(...d.byYear.map((x) => x.conditions[ci].mid));
+  $("bars").innerHTML = ""; $("years").innerHTML = "";
+  d.byYear.forEach((x) => {
+    const v = x.conditions[ci].mid, col = x.year === S.a ? "var(--navy)" : x.year === S.b ? "var(--goldBar)" : "#CBD2DE";
+    const b = document.createElement("button"); b.type = "button"; b.className = "bar";
+    b.setAttribute("aria-label", `${x.year}: ${L(v)}`);
+    b.innerHTML = `<small>${L(v)}</small><i style="height:${Math.round(v / max * 170)}px;background:${col}"></i>`;
+    b.onclick = () => { S.b = x.year; render(); };
+    $("bars").appendChild(b);
+    const s = document.createElement("span"); s.textContent = x.year;
+    if (x.year === S.a || x.year === S.b) { s.style.fontWeight = "700"; s.style.color = x.year === S.a ? "var(--navy)" : "var(--goldDark)"; }
+    $("years").appendChild(s);
+  });
+}
+
+get("/api/makes").then((m) => fill($("make"), m, "Select Make", (x) => x.brandId, (x) => x.name))
+  .catch((x) => { $("err").textContent = "API se connect nahi hua: " + x.message; });
+</script>
+</body>
+</html>

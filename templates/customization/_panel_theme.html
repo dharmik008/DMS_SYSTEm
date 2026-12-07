@@ -1,0 +1,14 @@
+{# Dealer panel theme for every page built on dealer/base.html. Basic dealers get nothing from here. #}
+{% set czp = cz if cz is defined else panel_settings() %}
+{% if czp.customized %}
+  {% set p = czp.panel %}
+  {% if czp.panel_fonts %}
+    <link href="https://fonts.googleapis.com/css2?{% for font in czp.panel_fonts %}family={{ font | replace(' ', '+') }}:wght@400;500;600;700;800{% if not loop.last %}&{% endif %}{% endfor %}&display=swap" rel="stylesheet" />
+  {% endif %}
+    <style id="panel-customization">
+      :root{--navy:{{ p.primary }};--navy-dark:{{ p.primary_dark }};--navy-mid:{{ p.primary_mid }};--gold:{{ p.accent }};--gold-dark:{{ p.accent }};--gold-accent:{{ p.accent_dark }};--bg:{{ p.background }};--text-primary:{{ p.text }};--radius:{{ p.radius }}px;--radius-lg:{{ p.radius + 4 }}px;--font-body:'{{ p.font_body }}',sans-serif;--font-ui:'{{ p.font_body }}',sans-serif;--font-heading:'{{ p.font_heading }}',sans-serif}
+      body{background:var(--bg)}
+      .topbar{background:{{ p.topbar_bg }}}
+      .topbar-title{font-family:var(--font-heading);color:{{ p.topbar_title or p.primary }}}
+    </style>
+{% endif %}

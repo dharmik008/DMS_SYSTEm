@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Sidebar preview</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dms.css') }}" />
+    <style>
+      .nav-item-locked { opacity: 0.55; position: relative; }
+      .nav-lock-icon { margin-left: auto; font-size: 11px; opacity: 0.85; }
+      /* Preview only: links are not clickable and the sidebar is always shown */
+      .sidebar a { pointer-events: none; }
+      .sidebar { transform: none !important; left: 0 !important; }
+      .cz-preview-main { margin-left: 260px; padding: 32px; font-family: var(--font-body); color: #475569; }
+      .cz-preview-main h2 { color: #0f172a; font-size: 18px; margin: 0 0 8px; }
+      @media (max-width: 600px) { .cz-preview-main { display: none; } }
+      .cz-preview-main .topbar { margin: -32px -32px 24px; }
+      .cz-preview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 20px 0; }
+    </style>
+    {% include 'customization/_panel_theme.html' %}
+  </head>
+  <body>
+    {% include 'dealer/_sidebar.html' %}
+    <div class="cz-preview-main">
+      <header class="topbar"><div class="topbar-title">Dashboard</div></header>
+      <h2>Dealer panel preview</h2>
+      <p>This is how the sidebar and the dealer panel pages will look for this dealer after publishing. Padlocks follow the dealer's current plan.</p>
+      <div class="cz-preview-cards">
+        <div class="stat-card"><div class="stat-icon"><i class="fas fa-car-side"></i></div><div class="stat-info"><div class="stat-value">24</div><div class="stat-label">Total Inventory</div></div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="fas fa-user-tag"></i></div><div class="stat-info"><div class="stat-value">11</div><div class="stat-label">Total Leads</div></div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="fas fa-handshake"></i></div><div class="stat-info"><div class="stat-value">5</div><div class="stat-label">Deals this month</div></div></div>
+      </div>
+      <div class="card" style="padding:20px">
+        <h3 style="margin-bottom:12px">Sample card</h3>
+        <button class="btn btn-primary" type="button">Primary button</button>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,9 +1,10 @@
 {% extends 'minisite/base.html' %}
-{% block title %}About Us — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block title %}About Us — {{ site_settings(dealer).site_name }}{% endblock %}
 {% block content %}
-<div style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
-  <h1 style="font-size:38px;font-weight:800">About {{ dealer.website_name or dealer.name }}</h1>
-  <p style="color:#94a3b8;margin-top:10px">Trusted dealer, quality cars</p>
+{% set site = site_settings(dealer) %}
+<div class="ms-page-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
+  <h1 style="font-size:38px;font-weight:800">{{ site.about.heading }}</h1>
+  <p style="color:#94a3b8;margin-top:10px">{{ site.about.subheading }}</p>
 </div>
 
 <div class="ms-page">
@@ -29,9 +30,12 @@
       </div>
 
       <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.07)">
-        <h3 style="font-size:20px;font-weight:700;margin-bottom:16px">Our Story</h3>
+        <h3 style="font-size:20px;font-weight:700;margin-bottom:16px">{{ site.about.story_title }}</h3>
+        {% if site.about.story %}
+        <p style="color:#64748b;line-height:1.9;font-size:15px;white-space:pre-line">{{ site.about.story }}</p>
+        {% else %}
         <p style="color:#64748b;line-height:1.9;font-size:15px">
-          Welcome to {{ dealer.website_name or dealer.name }}! We are a trusted pre-owned car dealer
+          Welcome to {{ site.site_name }}! We are a trusted pre-owned car dealer
           {% if dealer.city %}based in {{ dealer.city }}{% endif %}
           {% if dealer.years_in_business %}, with over {{ dealer.years_in_business }} years of experience{% endif %}
           in helping customers find their perfect car at the right price.
@@ -39,9 +43,11 @@
           Every vehicle in our inventory goes through a rigorous inspection process to ensure quality and reliability.
           We believe in complete transparency — from pricing to documentation.
         </p>
+        {% endif %}
       </div>
 
       <!-- Stats -->
+      {% if site.about.show_stats %}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px">
         <div style="background:#eff6ff;border-radius:12px;padding:20px;text-align:center">
           <div style="font-size:32px;font-weight:800;color:#1a73e8">{{ total_vehicles }}+</div>
@@ -54,6 +60,7 @@
         </div>
         {% endif %}
       </div>
+      {% endif %}
     </div>
 
     <!-- Right: Contact Info + Map -->
@@ -62,34 +69,34 @@
         <h3 style="font-size:18px;font-weight:700;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid #e2e8f0">
           <i class="fas fa-address-card" style="color:#1a73e8;margin-right:8px"></i>Contact Details
         </h3>
-        {% if dealer.phone %}
+        {% if site_settings(dealer).info.phone %}
         <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
           <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-phone"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Phone</div><a href="tel:{{ dealer.phone }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.phone }}</a></div>
+          <div><div style="font-size:12px;color:#94a3b8">Phone</div><a href="tel:{{ site_settings(dealer).info.phone }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.phone }}</a></div>
         </div>
         {% endif %}
-        {% if dealer.email %}
+        {% if site_settings(dealer).info.email %}
         <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
           <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-envelope"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Email</div><a href="mailto:{{ dealer.email }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.email }}</a></div>
+          <div><div style="font-size:12px;color:#94a3b8">Email</div><a href="mailto:{{ site_settings(dealer).info.email }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.email }}</a></div>
         </div>
         {% endif %}
-        {% if dealer.address %}
+        {% if site_settings(dealer).info.address %}
         <div style="display:flex;align-items:start;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
           <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8;flex-shrink:0"><i class="fas fa-map-marker-alt"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Address</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.address }}</div></div>
+          <div><div style="font-size:12px;color:#94a3b8">Address</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.address }}</div></div>
         </div>
         {% endif %}
-        {% if dealer.business_hours %}
+        {% if site_settings(dealer).info.business_hours %}
         <div style="display:flex;align-items:center;gap:12px;padding:12px 0">
           <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-clock"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Business Hours</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ dealer.business_hours }}</div></div>
+          <div><div style="font-size:12px;color:#94a3b8">Business Hours</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.business_hours }}</div></div>
         </div>
         {% endif %}
 
         <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
-          {% if dealer.whatsapp_number %}
-          <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="flex:1;justify-content:center">
+          {% if site_settings(dealer).info.whatsapp_number %}
+          <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="flex:1;justify-content:center">
             <i class="fab fa-whatsapp"></i> WhatsApp
           </a>
           {% endif %}
@@ -119,7 +126,7 @@
         </div>
         <div style="margin-top:14px;padding:10px 14px;background:#f0fdf4;border-radius:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:#166534">
           <i class="fas fa-info-circle"></i>
-          {% if dealer.business_hours %}{{ dealer.business_hours }}{% else %}Walk-ins welcome during business hours. Call ahead for test drives.{% endif %}
+          {% if site_settings(dealer).info.business_hours %}{{ site_settings(dealer).info.business_hours }}{% else %}Walk-ins welcome during business hours. Call ahead for test drives.{% endif %}
         </div>
         <script>
           (function(){

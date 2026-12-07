@@ -27,11 +27,11 @@
 <div class="spin-stage" id="spinStage">
   <div class="spin-viewport" id="spinViewport" tabindex="0" role="group"
        aria-roledescription="360° viewer"
-       aria-label="360° view of the car. Drag or use the left and right arrow keys to rotate, space to play or pause.">
+       aria-label="360° view of the car. Drag left or right to turn it, or use the left and right arrow keys.">
     <canvas></canvas>
     <span class="preview-label"><i class="fas fa-sync-alt"></i> 360° View</span>
     <span class="view-angle-badge" id="spinFrameBadge">—</span>
-    <span class="spin-hint" id="spinHint"><i class="fas fa-arrows-alt-h"></i> Drag to rotate</span>
+    <span class="spin-hint" id="spinHint"><i class="fas fa-arrows-alt-h"></i> Drag left or right to rotate</span>
   </div>
 
   <div class="spin-message" id="spinMessage" role="status">
@@ -39,21 +39,13 @@
     <div class="proc-spinner" id="spinSpinner" hidden></div>
     <div class="spin-message-title" id="spinMessageTitle"></div>
     <div id="spinMessageText"></div>
+    <div class="spin-progress" id="spinProgress" hidden aria-hidden="true"><span id="spinProgressBar"></span></div>
     <button type="button" class="btn btn-primary btn-sm" id="spinMessageAction" data-spin-video-upload hidden>
       <i class="fas fa-video"></i> Upload Walkaround Video
     </button>
   </div>
 
   <div class="spin-toolbar">
-    <button type="button" class="btn btn-outline btn-sm" id="spinPrev" title="Previous frame (←)" aria-label="Previous frame">
-      <i class="fas fa-step-backward"></i>
-    </button>
-    <button type="button" class="btn btn-primary btn-sm" id="spinPlay" title="Play (Space)" aria-label="Play">
-      <i class="fas fa-play"></i>
-    </button>
-    <button type="button" class="btn btn-outline btn-sm" id="spinNext" title="Next frame (→)" aria-label="Next frame">
-      <i class="fas fa-step-forward"></i>
-    </button>
     <input type="range" class="spin-scrubber" id="spinScrubber" min="0" max="0" value="0" aria-label="Frame">
     <span class="spin-toolbar-divider"></span>
     <button type="button" class="btn btn-outline btn-sm" id="spinZoomOut" title="Zoom out (−)" aria-label="Zoom out">
@@ -80,28 +72,30 @@
   </div>
   <div class="panel-section-body">
     <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">
-      Rotate through every photo in the current set. Upload photos taken around the car together, or build a set from a walkaround video.
+      Drag the car left or right to turn it; it never turns by itself. Upload photos taken around the car together, or build a set from a walkaround video.
     </div>
 
-    <div class="slider-group">
-      <div class="slider-label">
-        <span>Time per Turn</span><span id="spinSpeedVal">6s</span>
-      </div>
-      <input type="range" id="spinSpeed" min="3" max="15" step="1" value="6">
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Auto-rotate</span>
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-        <input type="checkbox" id="spinAutoRotate" checked style="width:16px;height:16px;accent-color:var(--navy)">
-        <span style="font-size:12px;font-weight:600;color:var(--navy)">On open</span>
-      </label>
-    </div>
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Direction</span>
+      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Drag direction</span>
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
         <input type="checkbox" id="spinReverse" style="width:16px;height:16px;accent-color:var(--navy)">
         <span style="font-size:12px;font-weight:600;color:var(--navy)">Reverse</span>
       </label>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">BACKGROUND</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Blur behind the car</span>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="spinBlurBg" checked style="width:16px;height:16px;accent-color:var(--navy)">
+        <span style="font-size:12px;font-weight:600;color:var(--navy)">After video upload</span>
+      </label>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" id="btnSpinBlur" style="width:100%">
+      <i class="fas fa-adjust"></i> Blur Background of This Set
+    </button>
+    <div style="font-size:11px;color:var(--text-secondary);margin:6px 0 12px">
+      Keeps the car sharp and blurs everything around it, parked cars included. Takes a few seconds per frame.
     </div>
 
     <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">FROM VIDEO</div>
@@ -144,52 +138,51 @@
 // ─── 360° Spin View ───────────────────────────────────────────────────────────
 // Glue between Spin360Viewer and the Studio page state (images / activeIdx).
 window.studio360 = (function () {
+  // Frames whose background is blurred at the same time. Each one is an AI
+  // cut-out of a couple of seconds; a few at once keeps the server busy
+  // without swamping it.
+  const BLUR_CONCURRENCY = 3;
+
   const canvasBody  = document.getElementById('canvasBody');
   const stage       = document.getElementById('spinStage');
   const viewport    = document.getElementById('spinViewport');
   const badge       = document.getElementById('spinFrameBadge');
   const hint        = document.getElementById('spinHint');
   const scrubber    = document.getElementById('spinScrubber');
-  const playBtn     = document.getElementById('spinPlay');
   const zoomInBtn   = document.getElementById('spinZoomIn');
   const zoomOutBtn  = document.getElementById('spinZoomOut');
   const fullBtn     = document.getElementById('spinFullscreen');
   const status      = document.getElementById('spinStatus');
-  const speedInput  = document.getElementById('spinSpeed');
-  const autoRotate  = document.getElementById('spinAutoRotate');
   const reverse     = document.getElementById('spinReverse');
+  const blurAfterUpload = document.getElementById('spinBlurBg');
+  const blurBtn     = document.getElementById('btnSpinBlur');
   const videoInput  = document.getElementById('spinVideoInput');
   const frameCount  = document.getElementById('spinFrameCount');
   const modeButtons = document.querySelectorAll('[data-studio-mode]');
   const toolbarControls = stage.querySelectorAll('.spin-toolbar button, .spin-toolbar input');
 
   const message = {
-    box:     document.getElementById('spinMessage'),
-    icon:    document.getElementById('spinMessageIcon'),
-    spinner: document.getElementById('spinSpinner'),
-    title:   document.getElementById('spinMessageTitle'),
-    text:    document.getElementById('spinMessageText'),
-    action:  document.getElementById('spinMessageAction'),
+    box:      document.getElementById('spinMessage'),
+    icon:     document.getElementById('spinMessageIcon'),
+    spinner:  document.getElementById('spinSpinner'),
+    title:    document.getElementById('spinMessageTitle'),
+    text:     document.getElementById('spinMessageText'),
+    progress: document.getElementById('spinProgress'),
+    bar:      document.getElementById('spinProgressBar'),
+    action:   document.getElementById('spinMessageAction'),
   };
-
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let mode = 'preview';
   let spinImageIds = [];  // Studio image ids, in the order the viewer shows them
   let requestToken = 0;
+  let blurRun = null;     // { cancelled } while a set's background is being blurred
 
   const viewer = new Spin360Viewer(viewport, {
     fullscreenTarget: stage,
-    secondsPerTurn: Number(speedInput.value),
     onFrameChange(index, count) {
       badge.textContent = `${index + 1} / ${count}`;
       scrubber.max = String(count - 1);
       scrubber.value = String(index);
-    },
-    onPlayStateChange(playing) {
-      playBtn.innerHTML = playing ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
-      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-      playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
     },
     onZoomChange(zoom) {
       zoomOutBtn.disabled = zoom <= Spin360Viewer.MIN_ZOOM;
@@ -206,16 +199,20 @@ window.studio360 = (function () {
     if (idx >= 0 && idx !== activeIdx) selectImage(idx);
   }
 
+  function blurInProgress() {
+    return blurRun !== null && !blurRun.cancelled;
+  }
+
   // ── Mode ─────────────────────────────────────────────────────────────────
   function setMode(next) {
     mode = next;
     canvasBody.classList.toggle('spin-mode', next === 'spin');
     modeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.studioMode === next)));
     if (next === 'spin') {
-      loadSpin();
-    } else {
-      viewer.pause();
-      if (document.fullscreenElement === stage) document.exitFullscreen();
+      // A blur in progress shows its progress here and reloads the view when done.
+      if (!blurInProgress()) loadSpin();
+    } else if (document.fullscreenElement === stage) {
+      document.exitFullscreen();
     }
   }
 
@@ -229,10 +226,17 @@ window.studio360 = (function () {
       (kind === 'error' ? 'fa-exclamation-circle' : 'fa-sync-alt');
     message.title.textContent = title;
     message.text.textContent = text;
+    message.progress.hidden = true;
     message.action.hidden = kind !== 'empty';
     toolbarControls.forEach(el => { el.disabled = true; });
     badge.textContent = '—';
     status.textContent = '';
+  }
+
+  function showProgress(done, total) {
+    message.text.textContent = `${done} of ${total} frames`;
+    message.progress.hidden = false;
+    message.bar.style.width = `${Math.round((done / total) * 100)}%`;
   }
 
   function hideMessage() {
@@ -279,10 +283,19 @@ window.studio360 = (function () {
       hideMessage();
       const startFrame = spinImageIds.indexOf(current.id);
       viewer.setFrame(startFrame >= 0 ? startFrame : 0);
+
+      const notes = [];
       if (result.failed) {
-        status.textContent = `${result.failed} of ${urls.length} frames could not be loaded and were skipped.`;
+        notes.push(`${result.failed} of ${urls.length} frames could not be loaded and were skipped.`);
       }
-      if (autoRotate.checked && !prefersReducedMotion) viewer.play();
+      // Frames shown as shot; a studio background or a plain cut-out is the dealer's choice.
+      const asShot = data.frames.filter(frame => !frame.blurred && frame.status === 'uploaded').length;
+      if (asShot === data.frames.length) {
+        notes.push('The background is not blurred yet: use “Blur Background of This Set” in the 360° panel.');
+      } else if (asShot) {
+        notes.push(`${asShot} of ${data.frames.length} frames still show a sharp background.`);
+      }
+      status.textContent = notes.join(' ');
     } catch (e) {
       if (token !== requestToken) return;
       console.error('[360]', e);
@@ -291,22 +304,127 @@ window.studio360 = (function () {
     }
   }
 
+  // ── Background blur ──────────────────────────────────────────────────────
+  // Blurs everything but the car in each frame of a set, on the server, a few
+  // frames at a time so the dealer sees progress. Resolves to
+  // { blurred, failed }, or null when a newer image set replaced this one.
+  async function blurFrames(ids) {
+    if (blurRun) blurRun.cancelled = true;
+    const run = { cancelled: false };
+    blurRun = run;
+    blurBtn.disabled = true;
+    const token = ++requestToken;  // a load already under way would show the frames unblurred
+    const queue = [...ids];
+    let finished = 0;
+    let blurred = 0;
+    let failed = 0;
+    const stamp = Date.now();
+    showMessage('loading', 'Blurring the background…');
+    showProgress(0, ids.length);
+
+    async function worker() {
+      while (queue.length && !run.cancelled) {
+        const id = queue.shift();
+        try {
+          const data = await safeFetchJSON(`/studio/api/blur-360/${encodeURIComponent(id)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quality: selectedQuality, engine: selectedEngine }),
+          });
+          if (data.blurred) {
+            blurred += 1;
+            const img = images.find(i => i.id === id);
+            if (img) {
+              img.processed_url = `${data.processed_url}?v=${stamp}`;
+              if (data.nobg_url) {
+                img.nobg_url = data.nobg_url;
+                img.bg_removed = true;
+              }
+            }
+          } else {
+            failed += 1;
+          }
+        } catch (e) {
+          console.error('[360 blur]', id, e);
+          failed += 1;
+        }
+        finished += 1;
+        if (!run.cancelled && token === requestToken) showProgress(finished, ids.length);
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(BLUR_CONCURRENCY, ids.length) }, worker));
+    if (blurRun === run) {
+      blurRun = null;
+      blurBtn.disabled = false;
+    }
+    if (run.cancelled) return null;
+
+    renderThumbs();
+    if (images[activeIdx]) selectImage(activeIdx);
+    if (mode === 'spin') loadSpin();
+    return { blurred, failed };
+  }
+
+  function reportBlur({ blurred, failed }, total) {
+    if (!failed) {
+      flashSuccess(`360° set ready: background blurred in all ${total} frames`);
+    } else if (blurred) {
+      flashSuccess(`360° set ready: background blurred in ${blurred} of ${total} frames. ` +
+        'The car could not be picked out in the others, so they are shown as shot.');
+    } else {
+      alert('The background could not be blurred: the car could not be picked out in these frames.');
+    }
+  }
+
+  async function blurCurrentSet() {
+    const current = images[activeIdx];
+    if (!current) {
+      alert('Open a 360° set first: upload photos taken around the car together, or a walkaround video.');
+      return;
+    }
+    blurBtn.disabled = true;
+    let frames;
+    try {
+      frames = (await safeFetchJSON(`/studio/api/car-360/${encodeURIComponent(current.id)}`)).frames;
+    } catch (e) {
+      blurBtn.disabled = false;
+      alert('Couldn’t read the 360° set: ' + e.message);
+      return;
+    }
+    const run = blurFrames(frames.map(frame => frame.id));
+    if (mode !== 'spin') setMode('spin');
+    const outcome = await run;
+    if (outcome) reportBlur(outcome, frames.length);
+  }
+
   // ── Walkaround video ─────────────────────────────────────────────────────
   async function uploadVideo(file) {
     const fd = new FormData();
     fd.append('video', file);
     fd.append('frame_count', frameCount.value);
     showOverlay('Building 360° set…', 'Extracting frames from your video — this can take a minute');
+    let frames;
     try {
-      const frames = await safeFetchJSON('/studio/api/upload-360-video', { method: 'POST', body: fd });
-      showUploadedImages(frames);
-      if (mode !== 'spin') setMode('spin');
-      flashSuccess(`360° set ready: ${frames.length} frames`);
+      frames = await safeFetchJSON('/studio/api/upload-360-video', { method: 'POST', body: fd });
     } catch (e) {
+      hideOverlay();
       alert('Video upload failed: ' + e.message);
       console.error('[360 video]', e);
+      return;
     }
     hideOverlay();
+    showUploadedImages(frames);
+    if (!blurAfterUpload.checked) {
+      if (mode !== 'spin') setMode('spin');
+      flashSuccess(`360° set ready: ${frames.length} frames`);
+      return;
+    }
+    // Progress shows in the 360° view, which reloads with the blurred frames.
+    const run = blurFrames(frames.map(frame => frame.id));
+    if (mode !== 'spin') setMode('spin');
+    const outcome = await run;
+    if (outcome) reportBlur(outcome, frames.length);
   }
 
   // ── Wiring ───────────────────────────────────────────────────────────────
@@ -329,17 +447,16 @@ window.studio360 = (function () {
     if (file) uploadVideo(file);
   });
 
+  blurBtn.addEventListener('click', blurCurrentSet);
+
   // Thumbnail clicks run the page's own selectImage first; follow along here.
   document.getElementById('thumbStrip').addEventListener('click', () => {
-    if (mode !== 'spin' || !images[activeIdx]) return;
+    if (mode !== 'spin' || blurInProgress() || !images[activeIdx]) return;
     const frame = spinImageIds.indexOf(images[activeIdx].id);
     if (frame >= 0) viewer.setFrame(frame);
     else loadSpin();
   });
 
-  document.getElementById('spinPrev').addEventListener('click', () => viewer.step(-1));
-  document.getElementById('spinNext').addEventListener('click', () => viewer.step(1));
-  playBtn.addEventListener('click', () => viewer.togglePlay());
   zoomInBtn.addEventListener('click', () => viewer.zoomIn());
   zoomOutBtn.addEventListener('click', () => viewer.zoomOut());
   fullBtn.addEventListener('click', () => viewer.toggleFullscreen());
@@ -347,16 +464,7 @@ window.studio360 = (function () {
   scrubber.addEventListener('input', () => viewer.setFrame(Number(scrubber.value)));
   scrubber.addEventListener('change', () => selectSpinFrame(Number(scrubber.value)));
 
-  speedInput.addEventListener('input', () => {
-    document.getElementById('spinSpeedVal').textContent = speedInput.value + 's';
-    viewer.setSpeed(Number(speedInput.value));
-  });
   reverse.addEventListener('change', () => viewer.setReversed(reverse.checked));
-  autoRotate.addEventListener('change', () => {
-    if (mode !== 'spin') return;
-    if (autoRotate.checked) viewer.play();
-    else viewer.pause();
-  });
 
   const hideHint = () => hint.classList.add('hidden');
   viewport.addEventListener('pointerdown', hideHint, { once: true });
@@ -413,6 +521,8 @@ window.studio360 = (function () {
   return {
     /** Called by the page whenever the image set is replaced or cleared. */
     imagesChanged() {
+      // A blur still running belongs to the set being replaced.
+      if (blurRun) blurRun.cancelled = true;
       if (mode === 'spin') loadSpin();
     },
   };

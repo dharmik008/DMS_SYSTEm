@@ -2,20 +2,18 @@
  * Spin360Viewer — drag-to-rotate viewer for an ordered set of frames shot
  * around a vehicle.
  *
- * Renders to a <canvas> so swapping frames never flashes, and supports
- * auto-rotate, drag with inertia, zoom + pan, keyboard control and fullscreen.
- * No dependencies; the host page owns all markup and styling.
+ * The car turns only while it is dragged left or right (or with the arrow
+ * keys): it never turns by itself and stops the moment the drag ends.
+ * Renders to a <canvas> so swapping frames never flashes, and supports zoom +
+ * pan, keyboard control and fullscreen. No dependencies; the host page owns
+ * all markup and styling.
  *
  *   const viewer = new Spin360Viewer(viewportEl, { onFrameChange(i, n) {} });
  *   await viewer.load(urls);
- *   viewer.play();
  */
 (function (global) {
   'use strict';
 
-  const INERTIA_DECAY_PER_60FPS_FRAME = 0.92;
-  const INERTIA_MIN_SPEED = 0.002;   // frames per ms
-  const MAX_FRAME_DT = 100;          // ms; avoids a jump after a background tab resumes
   const MIN_ZOOM = 1;
   const MAX_ZOOM = 3;
   const ZOOM_STEP = 1.5;
@@ -38,28 +36,21 @@
       this.fullscreenTarget = options.fullscreenTarget || viewport;
 
       this.onFrameChange = options.onFrameChange || noop;  // (index, count)
-      this.onPlayStateChange = options.onPlayStateChange || noop;  // (playing)
       this.onZoomChange = options.onZoomChange || noop;  // (zoom)
       this.onSettle = options.onSettle || noop;  // (index) user stopped on a frame
 
       this.frames = [];
-      this.position = 0;  // fractional frame index; rounded for display
-      this.secondsPerTurn = options.secondsPerTurn || 6;
+      this.position = 0;  // fractional frame index while dragging; rounded for display
       this.direction = 1;
-      this.playing = false;
       this.zoom = MIN_ZOOM;
       this.panX = 0;
       this.panY = 0;
 
-      this._velocity = 0;
-      this._raf = null;
-      this._lastTick = 0;
       this._drag = null;
       this._loadToken = 0;
       this._drawn = null;
       this._lastReportedIndex = null;
 
-      this._tick = this._tick.bind(this);
       this._listeners = [
         ['pointerdown', this._onPointerDown.bind(this)],
         ['pointermove', this._onPointerMove.bind(this)],
@@ -86,7 +77,7 @@
     }
 
     /**
-     * Preload and decode every frame before showing any, so the first spin is
+     * Preload and decode every frame before showing any, so the first drag is
      * smooth. Frames that fail to load are skipped.
      *
      * Resolves to {loadedIndexes, failed} — the positions in `urls` that are now
@@ -94,8 +85,6 @@
      */
     async load(urls, onProgress = noop) {
       const token = ++this._loadToken;
-      this._stopPlaying();
-      this._velocity = 0;
 
       let settled = 0;
       const track = (img) => {
@@ -124,18 +113,14 @@
 
     clear() {
       this._loadToken += 1;
-      this._stopPlaying();
       this.frames = [];
-      this._velocity = 0;
       this._lastReportedIndex = null;
       this._render(true);
     }
 
-    /** Jump to a frame. Stops auto-rotate; does not report a settled frame. */
+    /** Jump to a frame. Does not report a settled frame. */
     setFrame(index) {
       if (!this.frameCount) return;
-      this._stopPlaying();
-      this._velocity = 0;
       this.position = index;
       this._wrap();
       this._render();
@@ -143,32 +128,11 @@
 
     step(delta) {
       if (!this.frameCount) return;
-      this._stopPlaying();
       this.setFrame(Math.round(this.position) + delta);
       this.onSettle(this.frameIndex);
     }
 
-    play() {
-      if (this.playing || this.frameCount < 2) return;
-      this.playing = true;
-      this._velocity = 0;
-      this.onPlayStateChange(true);
-      this._startLoop();
-    }
-
-    pause() {
-      if (this._stopPlaying()) this.onSettle(this.frameIndex);
-    }
-
-    togglePlay() {
-      if (this.playing) this.pause();
-      else this.play();
-    }
-
-    setSpeed(secondsPerTurn) {
-      this.secondsPerTurn = secondsPerTurn;
-    }
-
+    /** Swap which way a drag turns the car, for walkarounds filmed the other way round. */
     setReversed(reversed) {
       this.direction = reversed ? -1 : 1;
     }
@@ -199,56 +163,6 @@
       const { query, onChange } = this._pixelRatioWatch;
       query.removeEventListener('change', onChange);
       this._listeners.forEach(([type, fn]) => this.viewport.removeEventListener(type, fn));
-    }
-
-    // ── Animation ────────────────────────────────────────────────────────────
-
-    /** Stops auto-rotate without reporting a settled frame. Returns whether it was playing. */
-    _stopPlaying() {
-      if (!this.playing) return false;
-      this.playing = false;
-      this.position = Math.round(this.position);
-      this._render();
-      this.onPlayStateChange(false);
-      return true;
-    }
-
-    _startLoop() {
-      if (this._raf) return;
-      this._lastTick = 0;
-      this._raf = requestAnimationFrame(this._tick);
-    }
-
-    _tick(now) {
-      const dt = this._lastTick ? Math.min(now - this._lastTick, MAX_FRAME_DT) : 0;
-      this._lastTick = now;
-      let keepRunning = false;
-
-      if (this.playing) {
-        const framesPerMs = this.frameCount / (this.secondsPerTurn * 1000);
-        this.position += this.direction * framesPerMs * dt;
-        keepRunning = true;
-      } else if (Math.abs(this._velocity) > INERTIA_MIN_SPEED) {
-        this.position += this._velocity * dt;
-        this._velocity *= Math.pow(INERTIA_DECAY_PER_60FPS_FRAME, dt / (1000 / 60));
-        keepRunning = true;
-      }
-
-      this._wrap();
-      this._render();
-
-      if (keepRunning) {
-        this._raf = requestAnimationFrame(this._tick);
-        return;
-      }
-      this._raf = null;
-      if (this._velocity) {
-        // Inertia just ran out: snap to a whole frame and report where we stopped.
-        this._velocity = 0;
-        this.position = Math.round(this.position);
-        this._render();
-        this.onSettle(this.frameIndex);
-      }
     }
 
     _wrap() {
@@ -348,8 +262,6 @@
     _onPointerDown(event) {
       if (!this.frameCount || event.button !== 0) return;
       this.viewport.setPointerCapture(event.pointerId);
-      this._stopPlaying();  // the drag's own pointerup reports where it settles
-      this._velocity = 0;
       this._drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -357,9 +269,6 @@
         startPosition: this.position,
         startPanX: this.panX,
         startPanY: this.panY,
-        lastPosition: this.position,
-        lastTime: event.timeStamp,
-        velocity: 0,
       };
       this.viewport.classList.add('dragging');
     }
@@ -377,18 +286,10 @@
         return;
       }
 
-      // Dragging across the full width turns the car once; dragging left
-      // turns it the same way as auto-rotate.
+      // Only the sideways movement turns the car: dragging across the full
+      // width turns it once, and dragging left steps forward through the frames.
       const pixelsPerFrame = this.viewport.clientWidth / this.frameCount;
       this.position = drag.startPosition - (dx / pixelsPerFrame) * this.direction;
-
-      const dt = event.timeStamp - drag.lastTime;
-      if (dt > 0) {
-        const instant = (this.position - drag.lastPosition) / dt;
-        drag.velocity = 0.8 * instant + 0.2 * drag.velocity;
-        drag.lastPosition = this.position;
-        drag.lastTime = event.timeStamp;
-      }
       this._wrap();
       this._render();
     }
@@ -399,13 +300,7 @@
       this._drag = null;
       this.viewport.classList.remove('dragging');
 
-      // A pause before letting go means the user meant to stop there.
-      const heldStill = event.timeStamp - drag.lastTime > 80;
-      if (this.zoom === MIN_ZOOM && !heldStill && Math.abs(drag.velocity) > INERTIA_MIN_SPEED) {
-        this._velocity = drag.velocity;
-        this._startLoop();
-        return;
-      }
+      // Stop on the frame under the pointer: the car keeps no momentum.
       this.position = Math.round(this.position);
       this._wrap();
       this._render();
@@ -423,7 +318,6 @@
       const actions = {
         ArrowLeft: () => this.step(-1),
         ArrowRight: () => this.step(1),
-        ' ': () => this.togglePlay(),
         '+': () => this.zoomIn(),
         '=': () => this.zoomIn(),
         '-': () => this.zoomOut(),

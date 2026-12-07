@@ -1,0 +1,174 @@
+{# Dealer panel sidebar. Item order, labels, icons and visibility come from
+   panel_settings() (the Basic sidebar unless the dealer's plan includes
+   `customization`). Hiding an item only hides the link: plan locks and page
+   access are unchanged. #}
+{% set cz = cz if cz is defined else panel_settings() %}
+
+{% macro nav_dashboard(label, icon) %}
+        <a
+          href="{{ url_for('dealer.dashboard') }}"
+          class="nav-item {% if request.endpoint == 'dealer.dashboard' %}active{% endif %}"
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+        </a>
+{% endmacro %}
+{% macro nav_inventory(label, icon) %}
+        <a
+          href="{{ url_for('dealer.inventory') }}"
+          class="nav-item {% if 'inventory' in request.endpoint %}active{% endif %}"
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+        </a>
+{% endmacro %}
+{% macro nav_agents(label, icon) %}
+        <a
+          href="{{ url_for('dealer.agents') }}"
+          class="nav-item {% if 'agent' in request.endpoint %}active{% endif %}"
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+        </a>
+{% endmacro %}
+{% macro nav_leads(label, icon) %}
+        <a
+          href="{{ url_for('dealer.leads') }}"
+          class="nav-item {% if 'lead' in request.endpoint %}active{% endif %}"
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+        </a>
+{% endmacro %}
+{% macro nav_deals(label, icon) %}
+        <a
+          href="{{ url_for('dealer.deals') }}"
+          class="nav-item {% if request.endpoint == 'dealer.deals' %}active{% endif %}"
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+        </a>
+{% endmacro %}
+{% macro nav_finance(label, icon) %}
+        <a
+          href="{{ url_for('dealer.finance') }}"
+          class="nav-item {% if request.endpoint == 'dealer.finance' %}active{% endif %}{% if not feature_allowed('finance') %} nav-item-locked{% endif %}"
+          {% if not feature_allowed('finance') %}onclick="return handleLockedFeature(event, 'Finance')"{% endif %}
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+          {% if not feature_allowed('finance') %}<i class="fas fa-lock nav-lock-icon"></i>{% endif %}
+        </a>
+{% endmacro %}
+{% macro nav_reports(label, icon) %}
+        <a
+          href="{{ url_for('dealer.reports') }}"
+          class="nav-item {% if request.endpoint == 'dealer.reports' %}active{% endif %}{% if not feature_allowed('reports') %} nav-item-locked{% endif %}"
+          {% if not feature_allowed('reports') %}onclick="return handleLockedFeature(event, 'Reports')"{% endif %}
+        >
+          <i class="fas {{ icon }}"></i><span>{{ label }}</span>
+          {% if not feature_allowed('reports') %}<i class="fas fa-lock nav-lock-icon"></i>{% endif %}
+        </a>
+{% endmacro %}
+{% macro nav_studio(label, icon) %}
+        <a
+          href="{{ url_for('background.background_removal') }}"
+          class="nav-item {% if request.endpoint and 'background' in request.endpoint %}active{% endif %}{% if not feature_allowed('studio') %} nav-item-locked{% endif %}"
+          {% if not feature_allowed('studio') %}onclick="return handleLockedFeature(event, 'Caryanams Studio')"{% endif %}
+          style="
+            background: linear-gradient(135deg, #0f2444, #1e3a5f);
+            margin: 4px 0;
+            border-radius: 8px;
+          "
+        >
+          <i class="fas {{ icon }}" style="color: gold"></i
+          ><span style="color: #fff; font-weight: 700">{{ label }}</span>
+          {% if not feature_allowed('studio') %}<i class="fas fa-lock nav-lock-icon" style="color:#fff"></i>{% endif %}
+        </a>
+{% endmacro %}
+{% macro nav_detection(label, icon) %}
+        <a
+          href="{{ url_for('detection.dashboard') }}"
+          class="nav-item {% if request.endpoint and request.endpoint.startswith('detection.') %}active{% endif %}"
+          style="background:linear-gradient(135deg,#5f1313,#7f1d1d);margin:4px 0;border-radius:8px;"
+        >
+          <i class="fas {{ icon }}" style="color:#fca5a5"></i><span style="color:#fff;font-weight:700">{{ label }}</span>
+        </a>
+        {# Engine (audio / video analysis) sits right under Detection Model — credits/routes.py #}
+        <a
+          href="{{ url_for('engine.page') }}"
+          class="nav-item {% if request.endpoint and request.endpoint.startswith('engine.') %}active{% endif %}"
+          style="background:linear-gradient(135deg,#1e3a5f,#1e40af);margin:4px 0;border-radius:8px;"
+        >
+          <i class="fas fa-cogs" style="color:#93c5fd"></i><span style="color:#fff;font-weight:700">Engine</span>
+        </a>
+{% endmacro %}
+{% macro nav_website(label, icon) %}
+        <a
+          href="{{ url_for('dealer.website_settings') }}"
+          class="nav-item {% if request.endpoint == 'dealer.website_settings' %}active{% endif %}{% if not feature_allowed('mini_website') %} nav-item-locked{% endif %}"
+          {% if not feature_allowed('mini_website') %}onclick="return handleLockedFeature(event, 'Mini Website')"{% endif %}
+          style="background:linear-gradient(135deg,#064e3b,#065f46);margin:4px 0;border-radius:8px;"
+        >
+          <i class="fas {{ icon }}" style="color:#34d399"></i><span style="color:#fff;font-weight:700">{{ label }}</span>
+          {% if not feature_allowed('mini_website') %}<i class="fas fa-lock nav-lock-icon" style="color:#fff"></i>{% endif %}
+        </a>
+{% endmacro %}
+{% macro nav_custom(item) %}
+        <a href="{{ item.url }}" class="nav-item"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>
+          <i class="fas {{ item.icon }}"></i><span>{{ item.label }}</span>
+        </a>
+{% endmacro %}
+{% set nav_items = {'dashboard': nav_dashboard, 'inventory': nav_inventory, 'agents': nav_agents, 'leads': nav_leads,
+                    'deals': nav_deals, 'finance': nav_finance, 'reports': nav_reports, 'studio': nav_studio,
+                    'detection': nav_detection, 'website': nav_website} %}
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">
+          <img
+            src="{{ cz.sidebar.logo_url or url_for('static', filename='images/logo.png') }}"
+            alt="{{ cz.sidebar.brand_name }}"
+            class="logo-sidebar"
+          />
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">{{ cz.sidebar.brand_name }}</span>
+          <span class="brand-tag">{{ cz.sidebar.brand_tag }}</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        {% for item in cz.sidebar['items'] if item.visible %}
+        {% if item.key == 'custom' %}{{ nav_custom(item) }}{% else %}{{ nav_items[item.key](item.label, item.icon) }}{% endif %}
+        {% endfor %}
+        <div class="nav-divider"></div>
+        <a
+          href="{{ url_for('dealer.subscription') }}"
+          class="nav-item {% if request.endpoint == 'dealer.subscription' %}active{% endif %}"
+        >
+          <i class="fas fa-crown"></i><span>Subscription</span>
+        </a>
+        <a href="{{ url_for('user.home') }}" class="nav-item" target="_blank">
+          <i class="fas fa-store"></i><span>View Marketplace</span>
+        </a>
+      </nav>
+
+      <!-- Profile pinned at bottom of sidebar -->
+      <div class="sidebar-dealer">
+        <div class="dealer-avatar">
+          {{ current_user.get('name','D')[0].upper() }}
+        </div>
+        <div class="dealer-info">
+          <div class="dealer-name">{{ current_user.get('name','Dealer') }}</div>
+          <div class="dealer-role">Dealer Account</div>
+        </div>
+        <a href="{{ url_for('auth.logout', **{'as': 'dealer'}) }}" title="Logout"
+           style="margin-left:auto;color:rgba(255,255,255,0.55);font-size:16px;transition:color .2s;"
+           onmouseover="this.style.color='#ff4d4f'" onmouseout="this.style.color='rgba(255,255,255,0.55)'">
+          <i class="fas fa-sign-out-alt"></i>
+        </a>
+      </div>
+    </aside>
+{% if cz.customized %}
+    <style id="sidebar-customization">
+      .sidebar{background:{{ cz.sidebar.bg_color }}}
+      {% if cz.sidebar.text_color %}.sidebar .nav-item{color:{{ cz.sidebar.text_color }}}{% endif %}
+      {% if cz.sidebar.active_bg %}.sidebar .nav-item.active{background:{{ cz.sidebar.active_bg }}}{% endif %}
+      {% if cz.sidebar.active_text %}.sidebar .nav-item.active,.sidebar .nav-item.active i{color:{{ cz.sidebar.active_text }}}{% endif %}
+    </style>
+{% endif %}

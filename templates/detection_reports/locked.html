@@ -1,0 +1,55 @@
+{% extends base_template %}
+{% block title %}Detection Report {{ report.report_code }} — Caryanams{% endblock %}
+{% block page_title %}Detection Report{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/detection_reports.css') }}">{% endblock %}
+
+{% block content %}
+{% set s = snapshot.summary %}
+<div class="drp" style="max-width:900px;{{ 'margin:24px auto;padding:0 16px' if base_template == 'user/base.html' }}">
+  <div class="drp-card">
+    <div class="drp-head">
+      <div>
+        <h2>{{ report.year }} {{ report.make }} {{ report.model }} {{ report.variant or '' }}</h2>
+        <div class="drp-row">
+          <span class="drp-badge drp-locked"><i class="fas fa-lock"></i> Locked</span>
+          <span class="drp-badge {{ 'drp-demo' if report.access_type == 'DEMO' else 'drp-paid' }}">{{ report.access_type }}</span>
+          <span class="drp-muted">{{ report.report_code }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="drp-kv">
+      <div><span>Registration</span><b>{{ masked_reg }}</b></div>
+      <div><span>Report generated</span><b>{{ report.created_at.strftime('%d %b %Y') }}</b></div>
+      <div><span>Photos inspected</span><b>{{ s.analyzedImages }}</b></div>
+      <div><span>Status</span><b>{{ 'Completed' if report.report_status == 'completed' else 'Partly analyzed' }}</b></div>
+    </div>
+
+    <div class="drp-preview">
+      <div class="drp-blur" aria-hidden="true">
+        <div class="drp-stats">
+          <div class="drp-stat"><b>##</b><span>Damage areas found</span></div>
+          <div class="drp-stat"><b>##%</b><span>Average confidence</span></div>
+          <div class="drp-stat"><b>##</b><span>Photos with no damage</span></div>
+        </div>
+        <p>Damage type · location · severity · confidence for every photo, annotated images and the PDF report.</p>
+      </div>
+      <div class="drp-lock">
+        <i class="fas fa-lock"></i>
+        {% if state.can_purchase %}
+          <div class="drp-price">{{ price }}</div>
+          <button type="button" class="drp-btn drp-btn-gold" data-dr-buy data-msg="drpMsg"
+                  data-order-url="{{ url_for('.purchase_order', report_id=report.id) }}"
+                  data-verify-url="{{ url_for('.purchase_verify', report_id=report.id) }}"
+                  data-failed-url="{{ url_for('.purchase_failed', report_id=report.id) }}">
+            <i class="fas fa-shopping-cart"></i> Purchase Report</button>
+        {% else %}
+          <b>{{ state.message }}</b>
+        {% endif %}
+        <div class="drp-msg" id="drpMsg" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}{% include 'detection_reports/_purchase_js.html' %}{% endblock %}

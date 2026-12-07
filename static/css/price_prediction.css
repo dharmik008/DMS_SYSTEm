@@ -1,0 +1,110 @@
+/* ── Price Predictions: top bar button (left of "My Website") ── */
+.btn-price-predictions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;                 /* same size as .btn-my-website */
+  background: #facc15;
+  border: 1px solid #eab308;
+  color: #111 !important;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: normal;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.btn-price-predictions:hover {
+  background: #eab308;
+  box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
+  text-decoration: none;
+}
+.btn-price-predictions i { font-size: 14px; color: #111; }
+.btn-price-predictions.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #eab308; }
+@media (max-width: 640px) {         /* "My Website" hides here; keep this one as an icon */
+  .btn-price-predictions { padding: 7px 10px; }
+  .btn-price-predictions span { display: none; }
+}
+
+/* ── Price Predictions page ──
+   The quote page from price_prediction/pricegrid/website/sellcar_quote.html; its
+   styles copied as they are, each selector scoped to .pp-quote so they stay on this page. */
+.pp-quote { --navy:#1E4E9A; --ink:#14213D; --text:#1A2233; --muted:#5A6478; --line:#D5DAE3;
+        --gold:#D9B648; --goldDark:#8A6A00; --goldBar:#C49A1A; --soft:#E8EEF8; --bg:#F4F5F7; }
+.pp-quote * { box-sizing: border-box; }
+.pp-quote { margin:0; background:var(--bg); font-family: Outfit, system-ui, sans-serif; color:var(--text); }
+.pp-quote a { color:var(--navy); }
+.pp-quote .wrap { max-width:1200px; margin:0 auto; padding:32px 20px 64px; display:flex; flex-direction:column; gap:28px; }
+.pp-quote .card { background:#fff; border-radius:10px; padding:26px; box-shadow:0 1px 3px rgba(20,33,61,.08); }
+.pp-quote h1 { margin:0; font-size:32px; color:var(--ink); }
+.pp-quote h2 { margin:0; font-size:24px; color:var(--ink); }
+.pp-quote .muted { color:var(--muted); font-size:14px; }
+.pp-quote .top { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.pp-quote form.card { flex:1 1 320px; max-width:380px; display:flex; flex-direction:column; gap:16px; }
+.pp-quote label { display:flex; flex-direction:column; gap:6px; font-size:14px; color:#3D4659; }
+.pp-quote select, .pp-quote input { font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:6px; background:#F7F8FA; color:var(--text); }
+.pp-quote select:disabled { opacity:.6; }
+.pp-quote .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.pp-quote .btn { font:inherit; font-weight:600; font-size:17px; border:0; border-radius:4px; padding:14px 28px; background:var(--gold); color:#2B2206; cursor:pointer; }
+.pp-quote .btn:disabled { opacity:.6; cursor:default; }
+.pp-quote #result { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:22px; }
+.pp-quote .head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:baseline; }
+.pp-quote .badge { font-size:13px; font-weight:600; color:var(--navy); background:var(--soft); padding:6px 12px; border-radius:20px; }
+.pp-quote .big { font-size:42px; font-weight:700; color:var(--ink); letter-spacing:-1px; }
+.pp-quote .conds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.pp-quote .cond, .pp-quote .chip { font:inherit; cursor:pointer; text-align:left; border:1px solid var(--line); background:#fff; border-radius:8px; display:flex; flex-direction:column; gap:4px; }
+.pp-quote .cond { padding:14px; min-height:76px; }
+.pp-quote .cond b { font-size:14px; color:var(--ink); } .pp-quote .cond span { font-size:14px; color:#3D4659; }
+.pp-quote .chips { display:flex; flex-wrap:wrap; gap:8px; }
+.pp-quote .chip { padding:8px 12px; min-height:44px; border-radius:6px; }
+.pp-quote .chip small { font-size:12px; color:var(--muted); } .pp-quote .chip b { font-size:14px; color:var(--ink); }
+.pp-quote .on { border:2px solid var(--navy) !important; background:var(--soft) !important; }
+.pp-quote .cmp { display:flex; flex-wrap:wrap; gap:16px; }
+.pp-quote .yr { flex:1 1 260px; border-radius:10px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+.pp-quote .yr label { flex-direction:row; align-items:center; gap:10px; }
+.pp-quote .yr select { padding:8px 10px; }
+.pp-quote .diff { flex:0 1 220px; border-radius:10px; background:#F7F8FA; padding:20px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; text-align:center; }
+.pp-quote .price30 { font-size:28px; font-weight:700; }
+.pp-quote .chart { overflow-x:auto; }
+.pp-quote .bars, .pp-quote .years { display:flex; gap:10px; min-width:640px; }
+.pp-quote .bars { align-items:flex-end; height:230px; padding-top:10px; border-bottom:1px solid var(--line); }
+.pp-quote .bar { font:inherit; flex:1 1 0; min-width:40px; border:0; background:transparent; padding:0; height:100%; cursor:pointer;
+       display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px; }
+.pp-quote .bar small { font-size:11px; color:#3D4659; white-space:nowrap; }
+.pp-quote .bar i { display:block; width:100%; border-radius:4px 4px 0 0; background:#CBD2DE; }
+.pp-quote .years span { flex:1 1 0; min-width:40px; text-align:center; font-size:13px; color:var(--muted); }
+.pp-quote .legend { display:flex; flex-wrap:wrap; gap:18px; font-size:13px; color:#3D4659; }
+.pp-quote .legend span { display:flex; align-items:center; gap:6px; }
+.pp-quote .sq { width:12px; height:12px; border-radius:2px; display:inline-block; }
+.pp-quote .err { color:#B42318; font-size:15px; }
+.pp-quote .hide { display:none !important; }
+@media (max-width:700px) { .pp-quote .conds { grid-template-columns:repeat(2,minmax(0,1fr)); } .pp-quote .big { font-size:32px; } }
+
+/* The dealer panel styles .card, headings, labels and buttons globally (dms.css);
+   undo that here so the page looks as it does on its own. */
+.pp-quote .card { border: 0; overflow: visible; }
+.pp-quote h1, .pp-quote h2 { font-family: inherit; font-weight: 700; }
+.pp-quote label { font-family: inherit; font-weight: inherit; }
+.pp-quote button { letter-spacing: normal; }
+
+/* ── Predicted Price in Add Vehicle (under Asking Price) ── */
+.pp-predict { margin-top: 6px; padding: 12px; border: 1px solid #fde68a; border-radius: 10px; background: #fffbeb;
+              display: flex; flex-direction: column; gap: 8px; }
+.pp-predict-title { font-size: 13px; font-weight: 700; color: #854d0e; display: flex; align-items: center; gap: 6px; }
+.pp-predict-msg { font-size: 13px; color: #475569; }
+.pp-predict-msg:empty { display: none; }
+.pp-predict-error { color: #b91c1c; }
+.pp-predict-prices { display: flex; flex-direction: column; gap: 4px; }
+.pp-predict-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #334155; }
+.pp-predict-row b { color: #0f172a; white-space: nowrap; }
+.pp-predict-prices small { margin-top: 2px; font-size: 12px; color: #64748b; }
+.pp-predict-car { font-size: 13px; font-weight: 700; color: #0f172a; }
+.pp-predict-compare { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px;
+                      background: #fff; border: 1px solid #fde68a; }
+.pp-predict-verdict { font-size: 12px; font-weight: 600; color: #475569; }
+.pp-predict-verdict.pp-within { color: #15803d; }
+.pp-predict-verdict.pp-below { color: #b45309; }
+.pp-predict-verdict.pp-above { color: #b91c1c; }
+.pp-predict-hint { font-size: 12px; color: #92400e; }
+.pp-predict-subtitle { font-size: 12px; font-weight: 700; color: #854d0e; margin-top: 2px; }

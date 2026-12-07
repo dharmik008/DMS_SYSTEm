@@ -1,0 +1,315 @@
+{% extends "detection/_layout.html" %}
+{% from "detection/_macros.html" import badge, csrf with context %}
+{% block dm_title %}{{ insp.inspection_code }}{% endblock %}
+
+{% block dm_content %}
+{# ---------- Upar ka header ---------- #}
+<div class="dm-page-h">
+  <div>
+    <h1>{{ insp.inspection_code }}</h1>
+    <span class="dm-muted">{{ insp.brand }} {{ insp.model }}{% if insp.title %} · {{ insp.title }}{% endif %}</span>
+  </div>
+  <div class="dm-row">
+    <a href="{{ url_for('detection.dashboard') }}" class="dm-btn dm-ghost"><i class="fas fa-arrow-left"></i> All inspections</a>
+    {{ badge(insp.status) }}
+    <form method="post" action="{{ url_for('detection.delete_inspection', insp_id=insp.id) }}"
+          onsubmit="return confirm('Delete this inspection and all of its images? This cannot be undone.')">
+      {{ csrf() }}<button class="dm-btn dm-ghost dm-danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="dm-tabs">
+  {% for key, label in TABS %}
+    <a class="{{ 'dm-on' if tab == key }}" href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{# ====================================================== 1. Vehicle details #}
+{% if tab == 'vehicle' %}
+<div class="dm-card dm-kv">
+  {% for k, val in [('Brand', insp.brand), ('Model', insp.model), ('Variant', insp.variant or '-'), ('Year', insp.year),
+                    ('Registration', insp.registration_number or '-'),
+                    ('Odometer', '{:,.0f} km'.format(insp.odometer) if insp.odometer is not none else '-'),
+                    ('Fuel', insp.fuel_type), ('Transmission', insp.transmission), ('Colour', insp.color),
+                    ('Created', insp.created_at|dm_date)] %}
+    <span>{{ k }}</span><b>{{ val }}</b>
+  {% endfor %}
+</div>
+
+{# ====================================================== 2. Uploaded images #}
+{% elif tab == 'images' %}
+<div class="dm-card">
+  <div class="dm-row dm-wrap">
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('detection.upload_images', insp_id=insp.id) }}">
+      {{ csrf() }}
+      <input type="file" name="images" id="dmFileInput" accept="image/jpeg,image/png" multiple hidden onchange="this.form.submit()">
+      <button type="button" class="dm-btn dm-primary" onclick="document.getElementById('dmFileInput').click()">Upload photos</button>
+    </form>
+    <form method="post" action="{{ url_for('detection.analyze_all', insp_id=insp.id) }}">
+      {{ csrf() }}
+      {% set pending_n = images|length - completed|length %}
+      <button class="dm-btn" {{ 'disabled' if busy or (images|length == completed|length) }}>Analyze all pending
+        {% if pending_n %}<span class="cr-cost">{{ pending_n }} × {{ IMAGE_CREDITS }} = {{ pending_n * IMAGE_CREDITS }} credits</span>{% endif %}</button>
+    </form>
+    <form method="post" action="{{ url_for('detection.analyze_all', insp_id=insp.id) }}">
+      {{ csrf() }}<input type="hidden" name="force" value="true">
+      <button class="dm-btn dm-ghost" {{ 'disabled' if busy or not completed }}>Re-analyze everything
+        {% if images %}<span class="cr-cost">{{ images|length * IMAGE_CREDITS }} credits</span>{% endif %}</button>
+    </form>
+  </div>
+  <p class="dm-muted">JPEG or PNG, up to 10 MB each, at least 224 px per side. Originals are stored unchanged and are private to you.
+    During analysis each photo is upscaled to HD, cleaned and sharpened, then scanned in zoomed sections so small dents and scratches are not missed.</p>
+
+  {% if busy %}
+    <div class="dm-note" id="progress">Analyzing… <span id="progressText">{{ done_count }} of {{ images|length }} done</span></div>
+  {% endif %}
+
+  {% if not images %}
+    <div class="dm-empty"><h3>No photos yet</h3><p class="dm-muted">Upload clear, well-lit photos of each side of the car.</p></div>
+  {% else %}
+    <div class="dm-img-list">
+    {% for img in images %}
+      <div class="dm-img-row">
+        <img class="dm-thumb dm-lg" alt="" src="{{ url_for('detection.image_file', insp_id=insp.id, image_id=img.id, v=img.analyzed_at) }}">
+        <div class="dm-grow">
+          <b>{{ img.original_name }}</b>
+          <div>{{ badge(img.analysis_status) }}
+            {% if img.analysis_status == 'completed' %}<span class="dm-muted">{{ img.detection_count }} region(s)</span>{% endif %}</div>
+          {% if img.error_message %}<div class="dm-bad dm-small">{{ img.error_message }}</div>{% endif %}
+          <form method="post" action="{{ url_for('detection.set_car_side', insp_id=insp.id, image_id=img.id) }}" class="dm-side-form">
+            {{ csrf() }}
+            <select name="car_side" onchange="this.form.submit()" title="Which side of the car is in this photo? Used for damage location in the report.">
+              {% for key, label in CAR_SIDES %}<option value="{{ key }}" {{ 'selected' if (img.car_side or '') == key }}>{{ label }}</option>{% endfor %}
+            </select>
+          </form>
+        </div>
+        <form method="post" action="{{ url_for('detection.analyze_image', insp_id=insp.id, image_id=img.id) }}"
+              onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Analyzing…'">
+          {{ csrf() }}
+          <button class="dm-btn dm-ghost dm-sm" {{ 'disabled' if img.analysis_status in ('processing', 'queued') }}>
+            {{ 'Re-analyze' if img.analysis_status == 'completed' else 'Analyze' }} <span class="cr-cost">{{ IMAGE_CREDITS }} credits</span></button>
+        </form>
+      </div>
+    {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+{# ====================================================== 3. AI damage detection #}
+{% elif tab == 'detection' %}
+<div class="dm-card"><h3>Categories this model can assess</h3>
+  {% if classes %}<p>{% for c in classes %}<span class="dm-chip">{{ c }}</span>{% endfor %}</p>
+  {% else %}<p class="dm-muted">Model information unavailable. The AI model is not loaded.</p>{% endif %}
+  <ul class="dm-kvl">
+    {% for name, assessed in requested %}
+      <li><span>{{ name }}</span><b class="{{ 'dm-ok' if assessed else 'dm-muted' }}">{{ 'Assessed' if assessed else 'Not assessed by this model' }}</b></li>
+    {% endfor %}
+  </ul>
+</div>
+<div class="dm-card"><h3>Detected regions</h3>
+  {% if not completed %}
+    <div class="dm-empty"><h3>No analyzed images</h3><p class="dm-muted">Run the analysis from the Uploaded images tab.</p></div>
+  {% elif not all_detections %}
+    <p>No supported damage was detected by the model. This does not mean the vehicle has no damage.</p>
+  {% else %}
+    <div class="dm-table-wrap"><table>
+      <thead><tr><th>Close-up</th><th>#</th><th>Image</th><th>Category</th><th>Confidence</th><th>Result</th><th>Found by</th><th>Bounding box (px)</th><th></th></tr></thead>
+      <tbody>
+      {% for img in completed %}{% for d in img.detections %}
+        {% set zurl = url_for('detection.detection_zoom', insp_id=insp.id, image_id=img.id, det_id=d.id, v=img.analyzed_at) %}
+        <tr><td><img class="dm-thumb dm-zoomable" src="{{ zurl }}" data-full="{{ zurl }}" alt="Close-up #{{ loop.index }}" loading="lazy"></td>
+          <td>#{{ loop.index }}</td><td>{{ img.original_name }}</td><td>{{ d.label }}</td><td>{{ d.confidence|dm_pct }}</td>
+          <td>{% if d.level == 'possible' %}<span class="dm-chip dm-amber">Possible – check by eye</span>{% else %}<span class="dm-chip dm-red">Confirmed</span>{% endif %}</td>
+          <td>{% if d.source == 'zoom' %}<span class="dm-chip dm-blue">HD zoom scan</span>{% else %}<span class="dm-chip">Full photo</span>{% endif %}</td>
+          <td>({{ d.x1 }}, {{ d.y1 }}) – ({{ d.x2 }}, {{ d.y2 }})</td>
+          <td><a class="dm-btn dm-ghost dm-sm" href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab='annotated', image=img.id) }}">View annotated</a></td></tr>
+      {% endfor %}{% endfor %}
+      </tbody>
+    </table></div>
+  {% endif %}
+  <p class="dm-muted dm-small">AI results are shown exactly as the model produced them and cannot be edited.</p>
+</div>
+
+{# ====================================================== 4. Annotated images #}
+{% elif tab == 'annotated' %}
+{% if not completed %}
+  <div class="dm-card"><div class="dm-empty"><h3>Nothing to compare yet</h3><p class="dm-muted">Analyze at least one image first.</p></div></div>
+{% else %}
+  {% for img in completed if not sel or img.id == sel %}
+  <div class="dm-card">
+    <div class="dm-row dm-between">
+      <div><b>{{ img.original_name }}</b> <span class="dm-muted">{{ img.detection_count }} region(s) · original {{ img.width }}×{{ img.height }}px</span></div>
+      <div class="dm-row">
+        {% if sel %}<a class="dm-btn dm-ghost dm-sm" href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab='annotated') }}">Show all</a>{% endif %}
+        {% if img.enhanced_path %}<a class="dm-btn dm-ghost dm-sm" href="{{ url_for('detection.image_file', insp_id=insp.id, image_id=img.id, variant='enhanced', download=1) }}">Download HD</a>{% endif %}
+        <a class="dm-btn dm-ghost dm-sm" href="{{ url_for('detection.image_file', insp_id=insp.id, image_id=img.id, variant='annotated', download=1) }}">Download annotated</a>
+      </div>
+    </div>
+    {% set orig = url_for('detection.image_file', insp_id=insp.id, image_id=img.id, variant='original', v=img.analyzed_at) %}
+    {% set hd = url_for('detection.image_file', insp_id=insp.id, image_id=img.id, variant='enhanced', v=img.analyzed_at) %}
+    {% set ann = url_for('detection.image_file', insp_id=insp.id, image_id=img.id, variant='annotated', v=img.analyzed_at) %}
+    <div class="dm-compare dm-three">
+      <figure><img class="dm-zoomable" alt="Original" src="{{ orig }}" data-full="{{ orig }}"><figcaption>Original</figcaption></figure>
+      {% if img.enhanced_path %}
+      <figure><img class="dm-zoomable" alt="HD enhanced" src="{{ hd }}" data-full="{{ hd }}"><figcaption>Car zoomed in HD (background ignored)</figcaption></figure>
+      {% endif %}
+      <figure><img class="dm-zoomable" alt="AI-annotated" src="{{ ann }}" data-full="{{ ann }}"><figcaption>AI-annotated (numbered)</figcaption></figure>
+    </div>
+    <p class="dm-muted dm-small"><b style="color:#dc2626">Red</b> = confirmed (found again in every re-check). <b style="color:#ea8008">Orange “?”</b> = possible damage, found in only some re-checks – please confirm by eye.
+      Click any photo to open the zoom viewer: scroll or pinch to zoom up to 10×, drag to move around.</p>
+    {% if img.notice_message %}<p class="dm-muted">{{ img.notice_message }}</p>{% endif %}
+
+    {% if img.detections %}
+      <h3 class="dm-mt">Zoomed damage close-ups</h3>
+      <div class="dm-zoom-grid">
+      {% for d in img.detections %}
+        {% set zurl = url_for('detection.detection_zoom', insp_id=insp.id, image_id=img.id, det_id=d.id, v=img.analyzed_at) %}
+        <figure class="dm-zoom-card">
+          <img class="dm-zoomable" src="{{ zurl }}" data-full="{{ zurl }}" alt="Close-up #{{ loop.index }} {{ d.label }}" loading="lazy">
+          <figcaption>
+            <b>#{{ loop.index }} {{ d.label }}</b>
+            {% if d.level == 'possible' %}<span class="dm-chip dm-amber">Possible – check by eye</span>{% else %}<span class="dm-chip dm-red">Confirmed</span>{% endif %}
+            {% if d.source == 'zoom' %}<span class="dm-chip dm-blue">found by HD zoom</span>{% endif %}
+            <a class="dm-small" href="{{ url_for('detection.detection_zoom', insp_id=insp.id, image_id=img.id, det_id=d.id, download=1) }}">Download</a>
+          </figcaption>
+        </figure>
+      {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+{% endif %}
+
+{# ====================================================== 5. Damage summary #}
+{% elif tab == 'summary' %}
+<div class="dm-stats">
+  {% for label, val in [('Images analyzed', summary.analyzedImages ~ ' / ' ~ summary.totalImages), ('Detected regions', summary.totalDetections),
+                        ('No detection', summary.imagesWithNoDetections), ('Failed', summary.failedImages),
+                        ('Mean confidence', summary.avgConfidence|dm_pct)] %}
+    <div class="dm-card dm-stat"><span class="dm-muted">{{ label }}</span><b>{{ val }}</b></div>
+  {% endfor %}
+</div>
+<div class="dm-card"><h3>By category</h3>
+  {% if summary.byCategory %}
+    <ul class="dm-kvl">{% for c in summary.byCategory %}<li><span>{{ c.label }}</span><b>{{ c.count }} · mean {{ c.avgConfidence|dm_pct }}</b></li>{% endfor %}</ul>
+  {% else %}<p class="dm-muted">No detections.</p>{% endif %}
+  {% if insp.ai_model_name %}
+    <p class="dm-muted dm-small">Model: {{ insp.ai_model_name }} ({{ insp.ai_model_version }}) · confidence threshold {{ insp.ai_conf }}.
+      Lowering the threshold shows more regions but more false positives; raising it shows fewer but misses more real damage.</p>
+  {% endif %}
+</div>
+<div class="dm-card dm-note-card"><h3>How to read this</h3>
+  <p><b>AI confidence</b> is how sure the model is that a region matches a category. It is not damage severity.</p>
+  <p><b>Observed visible damage</b> is only what the model flagged in the photos you supplied.</p>
+  <p><b>Actual vehicle condition</b> cannot be verified from photographs. No overall condition score is produced.</p>
+</div>
+
+{# ====================================================== 6. Notes #}
+{% elif tab == 'notes' %}
+<div class="dm-card">
+  <form method="post" action="{{ url_for('detection.add_note', insp_id=insp.id) }}" class="dm-row">
+    {{ csrf() }}
+    <input class="dm-grow" name="text" required maxlength="2000" placeholder="Add a remark about this vehicle">
+    <button class="dm-btn dm-primary">Add note</button>
+  </form>
+  {% if not notes %}<p class="dm-muted">No notes yet.</p>
+  {% else %}
+    {% for n in notes %}
+      <div class="dm-note-item"><b>{{ n.author_name }}</b> <span class="dm-muted">{{ n.created_at|dm_date }}</span><p>{{ n.text }}</p></div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+{# ====================================================== 7. PDF report #}
+{% elif tab == 'report' %}
+<div class="dm-card">
+  <h3>PDF report</h3>
+  <p class="dm-muted">{% if insp.report_generated_at %}Last generated {{ insp.report_generated_at|dm_date }}.{% else %}Not generated yet.{% endif %}
+    The report contains vehicle details, then for each photo: the real photo, all damage and dent images, then the summary, your notes and the limitations statement.</p>
+  {% if completed %}
+    <a class="dm-btn dm-primary" href="{{ url_for('detection.report_pdf', insp_id=insp.id) }}">Download PDF report</a>
+    <span class="cr-cost">{{ 'Already paid — downloads are free' if report_paid else REPORT_CREDITS ~ ' credits the first time' }}</span>
+  {% else %}
+    <button class="dm-btn dm-primary" disabled>Download PDF report</button>
+    <p class="dm-muted">Analyze at least one image to enable the report.</p>
+  {% endif %}
+</div>
+
+{# Vehicle Detection Report in the DMS: one per vehicle (detection_reports/) #}
+<div class="dm-card">
+  <h3>Vehicle Detection Report</h3>
+  {% if not dms.vehicle %}
+    <p class="dm-muted">Link this inspection to an inventory vehicle to save it as that vehicle's Detection Report.
+      Buyers and other dealers can then buy access to the same report.</p>
+    {% if dms.vehicles %}
+    <form method="post" action="{{ url_for('detection.link_vehicle', insp_id=insp.id) }}" style="display:flex;gap:8px;flex-wrap:wrap">
+      {{ csrf() }}
+      <select name="vehicle_id" required>
+        <option value="">Choose a vehicle</option>
+        {% for v in dms.vehicles %}<option value="{{ v.id }}">{{ v.year }} {{ v.make }} {{ v.model }}{{ ' · ' ~ v.registration_number if v.registration_number }}</option>{% endfor %}
+      </select>
+      <button class="dm-btn">Link vehicle</button>
+    </form>
+    {% else %}
+    <p class="dm-muted">You have no inventory vehicles yet.</p>
+    {% endif %}
+  {% else %}
+    <p>Vehicle: <b>{{ dms.vehicle.year }} {{ dms.vehicle.make }} {{ dms.vehicle.model }}</b>{{ ' · ' ~ dms.vehicle.registration_number if dms.vehicle.registration_number }}</p>
+    {% if dms.report %}
+      <p>Report <b>{{ dms.report.report_code }}</b>
+        <span class="dm-badge">{{ dms.report.access_type }}</span>
+        · saved {{ dms.report.created_at.strftime('%d %b %Y') }} · version {{ dms.report.current_version }}
+        {% if dms.from_this %}<span class="dm-muted">(from this inspection)</span>{% endif %}</p>
+      <a class="dm-btn" href="{{ url_for('dealer_reports.view', report_id=dms.report.id) }}">View vehicle report</a>
+      {% if not dms.from_this %}
+        <p class="dm-muted" style="margin-top:12px">This vehicle already has a report, so running the model again does not create another one.
+          To replace it with this inspection, ask an admin to approve a regeneration. The current report and its history are kept.</p>
+        {% if dms.pending %}
+          <p><span class="dm-badge">Regeneration requested {{ dms.pending.created_at.strftime('%d %b %Y') }}: waiting for admin</span></p>
+        {% elif completed %}
+          <form method="post" action="{{ url_for('detection.request_report_regeneration', insp_id=insp.id) }}" style="display:flex;gap:8px;flex-wrap:wrap">
+            {{ csrf() }}
+            <input name="reason" maxlength="500" placeholder="Reason (optional)" style="flex:1;min-width:200px">
+            <button class="dm-btn">Request regeneration</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% elif dms.mode == 'disabled' %}
+      <p class="dm-muted">Saving new Detection Reports is turned off by the admin right now.</p>
+    {% elif completed %}
+      <p class="dm-muted">Save this inspection as the vehicle's Detection Report. Downloading the PDF above also saves it.</p>
+      <form method="post" action="{{ url_for('detection.save_vehicle_report', insp_id=insp.id) }}">
+        {{ csrf() }}
+        <button class="dm-btn dm-primary">Save as vehicle report</button>
+      </form>
+    {% else %}
+      <p class="dm-muted">Analyze at least one image to save the vehicle report.</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{# ---------- Analysis chal rahi ho to page har 2.5 sec me status poochta hai, khatam hote hi reload ---------- #}
+{% block dm_scripts %}
+{% if busy %}
+<script>
+(function () {
+  var url = {{ url_for('detection.inspection_status', insp_id=insp.id)|tojson }};
+  function tick() {
+    fetch(url, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.status !== 'processing') { location.reload(); return; }
+        var el = document.getElementById('progressText');
+        if (el) el.textContent = d.done + ' of ' + d.total + ' done';
+        setTimeout(tick, 2500);
+      })
+      .catch(function () { setTimeout(tick, 2500); });
+  }
+  setTimeout(tick, 2500);
+})();
+</script>
+{% endif %}
+{% endblock %}

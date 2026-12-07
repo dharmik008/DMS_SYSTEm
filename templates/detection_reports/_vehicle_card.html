@@ -1,0 +1,44 @@
+{# Detection Report card on a vehicle page: {% include 'detection_reports/_vehicle_card.html' %} with `vehicle` set. #}
+{% set dr = detection_report_card(vehicle['id']) %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/detection_reports.css') }}">
+<div class="drp drp-card" id="detection-report">
+  <div class="drp-head">
+    <h3><i class="fas fa-car-crash" style="color:#ca8a04;margin-right:6px"></i>Detection Report</h3>
+    {% if dr.report %}
+    <div class="drp-row">
+      <span class="drp-badge {{ 'drp-demo' if dr.report.access_type == 'DEMO' else 'drp-paid' }}">{{ dr.report.access_type }}</span>
+      {% if dr.state.unlocked %}<span class="drp-badge drp-open"><i class="fas fa-unlock"></i> {{ 'Your vehicle' if dr.state.reason == 'owner' else 'Purchased' }}</span>
+      {% else %}<span class="drp-badge drp-locked"><i class="fas fa-lock"></i> Locked</span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if not dr.report %}
+    <p class="drp-muted">No AI damage detection report for this vehicle yet.</p>
+    {% if dr.inspect_url %}<a class="drp-btn" href="{{ dr.inspect_url }}"><i class="fas fa-search"></i> Run Detection Model</a>{% endif %}
+  {% else %}
+    <div class="drp-kv">
+      <div><span>Report</span><b>{{ dr.report.report_code }}</b></div>
+      <div><span>Generated</span><b>{{ dr.report.created_at.strftime('%d %b %Y') }}</b></div>
+      <div><span>Status</span><b>{{ 'Completed' if dr.report.report_status == 'completed' else 'Partly analyzed' }}</b></div>
+    </div>
+    {% if dr.state.unlocked %}
+      <a class="drp-btn drp-btn-primary" href="{{ dr.view_url }}"><i class="fas fa-file-alt"></i> View Report</a>
+    {% elif dr.state.can_purchase %}
+      <div class="drp-row">
+        <span class="drp-price">{{ dr.price }}</span>
+        <button type="button" class="drp-btn drp-btn-gold" data-dr-buy data-msg="drpCardMsg"
+                data-order-url="{{ dr.order_url }}" data-verify-url="{{ dr.verify_url }}" data-failed-url="{{ dr.failed_url }}">
+          <i class="fas fa-shopping-cart"></i> Purchase Report</button>
+        <a class="drp-btn" href="{{ dr.view_url }}">Preview</a>
+      </div>
+      <div class="drp-msg" id="drpCardMsg" role="status" aria-live="polite"></div>
+      {% include 'detection_reports/_purchase_js.html' %}
+    {% elif not dr.signed_in %}
+      <p class="drp-muted">{{ dr.state.message }}</p>
+      <a class="drp-btn" href="{{ dr.login_url }}">Sign in</a>
+    {% else %}
+      <p class="drp-muted">{{ dr.state.message }}</p>
+      <a class="drp-btn" href="{{ dr.view_url }}">Preview</a>
+    {% endif %}
+  {% endif %}
+</div>

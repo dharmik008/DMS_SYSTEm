@@ -1,0 +1,51 @@
+{# Mini-website footer. Defaults reproduce the Basic footer exactly. #}
+{% set site = site_settings(dealer) %}
+{% set ms_pages = {'home': 'minisite.home', 'inventory': 'minisite.inventory', 'deals': 'minisite.featured_deals', 'about': 'minisite.about', 'contact': 'minisite.contact'} %}
+<footer class="ms-footer">
+  <div class="ms-footer-inner">
+    {% if site.footer.show_brand %}
+    <div>
+      {% if site.footer.logo_url %}<img src="{{ site.footer.logo_url }}" alt="" class="ms-footer-logo-img" />{% endif %}
+      <div class="ms-footer-logo">{{ site.footer.name }}</div>
+      <p>{{ site.footer.description }}</p>
+      {% if site_settings(dealer).info.address and site.footer.show_address %}<p><i class="fas fa-map-marker-alt" style="color:#64748b;margin-right:6px"></i>{{ site_settings(dealer).info.address }}</p>{% endif %}
+      {% if dealer.city and site.footer.show_city %}<p><i class="fas fa-city" style="color:#64748b;margin-right:6px"></i>{{ dealer.city }}</p>{% endif %}
+      {% if site.footer.social %}
+      <div class="ms-footer-social">
+        {% for link in site.footer.social %}
+        <a href="{{ link.url }}" target="_blank" rel="noopener" aria-label="{{ link.name }}" title="{{ link.name }}"><i class="fab {{ link.icon }}"></i></a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if site.footer.show_links %}
+    <div>
+      <h4>{{ site.footer.links_title }}</h4>
+      {% for item in site.footer.links if item.visible %}
+      {% if item.key == 'custom' %}
+      <a href="{{ item.url }}" style="display:block"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a>
+      {% else %}
+      <a href="{{ url_for(ms_pages[item.key], dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">{{ item.label }}</a>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if site.footer.show_contact %}
+    <div>
+      <h4>{{ site.footer.contact_title }}</h4>
+      {% if site_settings(dealer).info.phone and site.footer.show_phone %}<p><i class="fas fa-phone" style="margin-right:6px"></i>{{ site_settings(dealer).info.phone }}</p>{% endif %}
+      {% if site_settings(dealer).info.email and site.footer.show_email %}<p><i class="fas fa-envelope" style="margin-right:6px"></i>{{ site_settings(dealer).info.email }}</p>{% endif %}
+      {% if site_settings(dealer).info.whatsapp_number and site.footer.show_whatsapp %}
+      <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="margin-top:12px;display:inline-flex">
+        <i class="fab fa-whatsapp"></i> {{ site.footer.whatsapp_label }}
+      </a>
+      {% endif %}
+      {% if site_settings(dealer).info.business_hours and site.footer.show_hours %}<p style="margin-top:10px"><i class="fas fa-clock" style="margin-right:6px"></i>{{ site_settings(dealer).info.business_hours }}</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="ms-footer-bottom">
+    {{ site.footer.copyright }}{% if site.footer.show_powered_by %} <strong>Caryanams</strong>{% endif %}
+  </div>
+</footer>

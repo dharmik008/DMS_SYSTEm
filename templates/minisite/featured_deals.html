@@ -1,12 +1,13 @@
 {% extends 'minisite/base.html' %}
-{% block title %}Featured Deals — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block title %}Featured Deals — {{ site_settings(dealer).site_name }}{% endblock %}
 {% block content %}
-<div style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
-  <div style="display:inline-block;background:rgba(245,158,11,.15);color:#f59e0b;font-size:13px;font-weight:700;padding:6px 16px;border-radius:20px;margin-bottom:16px;border:1px solid rgba(245,158,11,.3)">
-    <i class="fas fa-fire"></i> HOT DEALS
-  </div>
-  <h1 style="font-size:40px;font-weight:800">Featured Cars</h1>
-  <p style="color:#94a3b8;margin-top:10px;font-size:16px">Handpicked cars — best value, fully inspected</p>
+{% set listing = site_settings(dealer).listing %}
+<div class="ms-deals-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
+  {% if listing.deals_tag %}<div style="display:inline-block;background:rgba(245,158,11,.15);color:#f59e0b;font-size:13px;font-weight:700;padding:6px 16px;border-radius:20px;margin-bottom:16px;border:1px solid rgba(245,158,11,.3)">
+    <i class="fas fa-fire"></i> {{ listing.deals_tag }}
+  </div>{% endif %}
+  <h1 style="font-size:40px;font-weight:800">{{ listing.deals_heading }}</h1>
+  <p style="color:#94a3b8;margin-top:10px;font-size:16px">{{ listing.deals_subheading }}</p>
 </div>
 
 <div class="ms-page">

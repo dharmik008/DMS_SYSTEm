@@ -1,5 +1,5 @@
 {% extends 'minisite/base.html' %}
-{% block title %}{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }} — {{ dealer.website_name or dealer.name }}{% endblock %}
+{% block title %}{{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }} — {{ site_settings(dealer).site_name }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -141,14 +141,14 @@
           </div>
 
           <div class="detail-actions">
-            {% if dealer.phone %}
-            <a href="tel:{{ dealer.phone }}" class="btn btn-primary" style="justify-content:center;font-size:15px;padding:14px">
-              <i class="fas fa-phone"></i> Call {{ dealer.phone }}
+            {% if site_settings(dealer).info.phone %}
+            <a href="tel:{{ site_settings(dealer).info.phone }}" class="btn btn-primary" style="justify-content:center;font-size:15px;padding:14px">
+              <i class="fas fa-phone"></i> Call {{ site_settings(dealer).info.phone }}
             </a>
             {% endif %}
-            {% if dealer.whatsapp_number %}
+            {% if site_settings(dealer).info.whatsapp_number %}
             {% set wa_msg = "Hi! I'm interested in the " ~ vehicle.year ~ " " ~ vehicle.make ~ " " ~ vehicle.model ~ " listed at ₹" ~ '{:,.0f}'.format(vehicle.price) ~ ". Is it still available?" %}
-            <a href="https://wa.me/91{{ dealer.whatsapp_number | replace('+91','') | replace(' ','') }}?text={{ wa_msg | urlencode }}" target="_blank" class="btn btn-whatsapp" style="justify-content:center;font-size:15px;padding:14px">
+            <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}?text={{ wa_msg | urlencode }}" target="_blank" class="btn btn-whatsapp" style="justify-content:center;font-size:15px;padding:14px">
               <i class="fab fa-whatsapp"></i> WhatsApp
             </a>
             {% endif %}

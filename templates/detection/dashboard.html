@@ -1,0 +1,27 @@
+{% extends "detection/_layout.html" %}
+{% from "detection/_macros.html" import badge, pager with context %}
+{% block dm_title %}Detection Model{% endblock %}
+
+{% block dm_content %}
+<div class="dm-page-h">
+  <div>
+    <h1><i class="fas fa-car-burst"></i> Car Scratch &amp; Dent Detection</h1>
+    <span class="dm-muted">Upload car photos, let the AI find dents, scratches and other visible damage, and download a PDF report.</span>
+  </div>
+  <a href="{{ url_for('detection.new_inspection') }}" class="dm-btn dm-primary"><i class="fas fa-plus"></i> New inspection</a>
+</div>
+
+{% if not ai.loaded %}
+  <div class="dm-alert dm-model-off"><i class="fas fa-triangle-exclamation"></i>
+    <div><b>AI model is not loaded.</b> You can create inspections and upload photos, but analysis will not run.
+      <div class="dm-small">{{ ai.error }}</div></div></div>
+{% endif %}
+
+<div class="dm-stats">
+  {% for label, value in [('Total inspections', stats.total), ('Completed analyses', stats.completed), ('Processing', stats.processing), ('Failed analyses', stats.failed), ('Reports generated', stats.reports)] %}
+    <div class="dm-card dm-stat"><span class="dm-muted">{{ label }}</span><b>{{ value }}</b></div>
+  {% endfor %}
+</div>
+
+{% include "detection/_inspection_list.html" %}
+{% endblock %}

@@ -32,10 +32,10 @@
 <div class="vspin" id="vspin">
   <div class="vspin-viewport" id="vspinViewport" tabindex="0" role="group"
        aria-roledescription="360° viewer"
-       aria-label="360° view of the {{ label }}. Drag or use the left and right arrow keys to rotate, space to play or pause.">
+       aria-label="360° view of the {{ label }}. Drag left or right to turn it, or use the left and right arrow keys.">
     <canvas></canvas>
     <span class="vspin-counter" id="vspinCounter">—</span>
-    <span class="vspin-hint" id="vspinHint"><i class="fas fa-arrows-alt-h"></i> Drag to rotate</span>
+    <span class="vspin-hint" id="vspinHint"><i class="fas fa-arrows-alt-h"></i> Drag left or right to rotate</span>
     <div class="vspin-message" id="vspinMessage" role="status">
       <i class="fas fa-sync-alt fa-spin"></i>
       <span id="vspinMessageText">Loading 360° view…</span>
@@ -43,15 +43,6 @@
   </div>
 
   <div class="vspin-toolbar">
-    <button type="button" class="vspin-btn" id="vspinPrev" title="Previous frame (←)" aria-label="Previous frame" disabled>
-      <i class="fas fa-step-backward"></i>
-    </button>
-    <button type="button" class="vspin-btn vspin-btn-primary" id="vspinPlay" title="Play (Space)" aria-label="Play" disabled>
-      <i class="fas fa-play"></i>
-    </button>
-    <button type="button" class="vspin-btn" id="vspinNext" title="Next frame (→)" aria-label="Next frame" disabled>
-      <i class="fas fa-step-forward"></i>
-    </button>
     <input type="range" class="vspin-scrubber" id="vspinScrubber" min="0" max="0" value="0" aria-label="Frame" disabled>
     <button type="button" class="vspin-btn" id="vspinZoomOut" title="Zoom out (−)" aria-label="Zoom out" disabled>
       <i class="fas fa-search-minus"></i>
@@ -77,7 +68,6 @@
   const message     = document.getElementById('vspinMessage');
   const messageText = document.getElementById('vspinMessageText');
   const scrubber    = document.getElementById('vspinScrubber');
-  const playBtn     = document.getElementById('vspinPlay');
   const zoomInBtn   = document.getElementById('vspinZoomIn');
   const zoomOutBtn  = document.getElementById('vspinZoomOut');
   const fullBtn     = document.getElementById('vspinFullscreen');
@@ -90,20 +80,12 @@
       scrubber.max = String(count - 1);
       scrubber.value = String(index);
     },
-    onPlayStateChange(playing) {
-      playBtn.innerHTML = playing ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
-      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
-      playBtn.title = playing ? 'Pause (Space)' : 'Play (Space)';
-    },
     onZoomChange(zoom) {
       zoomOutBtn.disabled = zoom <= Spin360Viewer.MIN_ZOOM;
       zoomInBtn.disabled  = zoom >= Spin360Viewer.MAX_ZOOM;
     },
   });
 
-  document.getElementById('vspinPrev').addEventListener('click', () => viewer.step(-1));
-  document.getElementById('vspinNext').addEventListener('click', () => viewer.step(1));
-  playBtn.addEventListener('click', () => viewer.togglePlay());
   zoomInBtn.addEventListener('click', () => viewer.zoomIn());
   zoomOutBtn.addEventListener('click', () => viewer.zoomOut());
   fullBtn.addEventListener('click', () => viewer.toggleFullscreen());
@@ -127,7 +109,6 @@
     message.hidden = true;
     controls.forEach((control) => { control.disabled = false; });
     zoomOutBtn.disabled = true;
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) viewer.play();
   }).catch((error) => {
     console.error('[360]', error);
     message.querySelector('i').className = 'fas fa-exclamation-triangle';

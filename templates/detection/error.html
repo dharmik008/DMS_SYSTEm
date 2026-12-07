@@ -1,0 +1,10 @@
+{% extends "detection/_layout.html" %}
+{% block dm_title %}Error {{ code }}{% endblock %}
+
+{% block dm_content %}
+<div class="dm-card dm-empty">
+  <h1>{{ code }}</h1>
+  <p class="dm-muted">{{ message }}</p>
+  <a class="dm-btn dm-primary" href="{{ url_for('detection.dashboard') }}">Back to Detection Model</a>
+</div>
+{% endblock %}

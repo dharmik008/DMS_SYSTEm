@@ -1,0 +1,18 @@
+{# Chhote reusable tukde. Import karte waqt "with context" lagana zaroori hai. #}
+
+{% macro badge(status) %}<span class="dm-badge dm-b-{{ status }}">{{ status|dm_status }}</span>{% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro pager(page, pages) %}
+  {% if pages > 1 %}
+    {% set args = request.args.to_dict() %}
+    <div class="dm-pager">
+      {% if page > 1 %}<a class="dm-btn dm-ghost" href="{{ url_for(request.endpoint, **dict(args, page=page - 1)) }}">Previous</a>
+      {% else %}<button class="dm-btn dm-ghost" disabled>Previous</button>{% endif %}
+      <span class="dm-muted">Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}<a class="dm-btn dm-ghost" href="{{ url_for(request.endpoint, **dict(args, page=page + 1)) }}">Next</a>
+      {% else %}<button class="dm-btn dm-ghost" disabled>Next</button>{% endif %}
+    </div>
+  {% endif %}
+{% endmacro %}

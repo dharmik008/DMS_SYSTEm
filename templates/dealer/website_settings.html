@@ -55,6 +55,19 @@
       {% endfor %}
     {% endwith %}
 
+    <!-- Design customization (Pro: Standard Customized) -->
+    <div class="ws-card" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px">
+        <h3 style="border:0;padding:0;margin:0 0 6px"><i class="fas fa-palette"></i> Design &amp; Branding</h3>
+        <div style="font-size:13px;color:#64748b">Change your website's hero, menu, footer, colours, fonts and your panel sidebar, with a live preview.</div>
+      </div>
+      {% if feature_allowed('customization') %}
+      <a href="{{ url_for('customization.dealer_editor') }}" style="background:#002366;color:#fff;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;text-decoration:none"><i class="fas fa-wand-magic-sparkles"></i> Customize design</a>
+      {% else %}
+      <a href="{{ url_for('dealer.subscription') }}" style="background:#f1f5f9;color:#334155;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;text-decoration:none"><i class="fas fa-lock"></i> Available on Pro</a>
+      {% endif %}
+    </div>
+
     <form method="POST" enctype="multipart/form-data">
 
       <!-- Website Identity -->

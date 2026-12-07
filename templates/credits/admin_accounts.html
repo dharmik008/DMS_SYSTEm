@@ -1,0 +1,78 @@
+{% extends 'admin/base.html' %}
+{% block title %}Credits — Caryanams Admin{% endblock %}
+{% block page_title %}Credits{% endblock %}
+
+{% block content %}
+<div class="stats-grid mb-24">
+  <div class="stat-card"><div class="stat-value">{{ totals.outstanding }}</div><div class="stat-label">Credits in all balances</div></div>
+  <div class="stat-card"><div class="stat-value">{{ totals.added }}</div><div class="stat-label">Credits added by admin</div></div>
+  <div class="stat-card"><div class="stat-value">{{ totals.used }}</div><div class="stat-label">Credits used</div></div>
+  <div class="stat-card"><div class="stat-value">{{ totals.reserved }}</div><div class="stat-label">Reserved (running now)</div></div>
+</div>
+
+<div class="card mb-16">
+  <div class="card-body" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:flex-end">
+    <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="form-group" style="margin:0;min-width:240px"><label>Search</label>
+        <input type="text" name="search" value="{{ search }}" placeholder="Name, email, phone, company, ID"></div>
+      <div class="form-group" style="margin:0"><label>Account</label>
+        <select name="role"><option value="">All</option><option value="dealer" {{ 'selected' if role == 'dealer' }}>Dealers</option><option value="user" {{ 'selected' if role == 'user' }}>Users</option></select></div>
+      <button class="btn btn-primary btn-sm">Filter</button>
+    </form>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin_credits.transactions') }}">Credit report</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">{{ total }} account(s)</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Phone / email</th><th>Balance</th><th>Used</th><th>Add or remove credits</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td>{{ u.display_id or u.id }}</td><td>{{ u.name }}{% if u.company_name %}<br><small>{{ u.company_name }}</small>{% endif %}</td>
+          <td>{{ u.role|title }}</td><td>{{ u.phone or '' }}<br><small>{{ u.email }}</small></td>
+          <td><b id="bal-{{ u.id }}">{{ u.credit_balance }}</b></td><td>{{ used.get(u.id, 0) }}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input type="number" step="1" id="amt-{{ u.id }}" placeholder="e.g. 100 or -20" style="width:120px">
+              <input type="text" id="note-{{ u.id }}" placeholder="Note (optional)" maxlength="200" style="width:150px">
+              <button class="btn btn-primary btn-xs" type="button" onclick="adjustCredits({{ u.id }})">Save</button>
+            </div>
+            <small id="msg-{{ u.id }}"></small>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" style="text-align:center;padding:24px">No accounts.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-body" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+    {% for p in range(1, pages + 1) %}<a class="btn btn-xs {{ 'btn-primary' if p == page_num else 'btn-outline' }}" href="{{ url_for('admin_credits.accounts', page=p, search=search, role=role) }}">{{ p }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+<p style="font-size:12px;margin-top:10px">Rates:
+  {% for r in rates %}{{ r.label }} {{ r.rate }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function adjustCredits(userId) {
+  const msg = document.getElementById('msg-' + userId);
+  fetch("{{ url_for('admin_credits.adjust') }}", {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ user_id: userId, credits: document.getElementById('amt-' + userId).value,
+                           note: document.getElementById('note-' + userId).value })
+  }).then((r) => r.json()).then((j) => {
+    msg.style.color = j.success ? '#15803d' : '#dc2626';
+    msg.textContent = j.success ? 'Saved' : j.message;
+    if (j.success) { document.getElementById('bal-' + userId).textContent = j.balance; document.getElementById('amt-' + userId).value = ''; }
+  }).catch(() => { msg.style.color = '#dc2626'; msg.textContent = 'Network error'; });
+}
+</script>
+{% endblock %}
