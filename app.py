@@ -253,6 +253,8 @@ def create_app():
     app.register_blueprint(engine_bp, url_prefix='/dealer/engine')
     app.register_blueprint(engine_api_bp, url_prefix='/api/engine-credits')
     app.register_blueprint(admin_credits_bp, url_prefix='/admin/credits')
+    import kyc_ai                                               # ← KYC automation (OCR checks on dealer KYC)
+    kyc_ai.init_app(app)
 
     @app.after_request
     def _credit_balance_header(response):

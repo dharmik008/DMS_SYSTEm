@@ -1578,3 +1578,93 @@ class CreditTransaction(db.Model):
     actor         = db.Column(db.String(120))                                # admin name for adjustments
     created_at    = db.Column(db.DateTime, default=_now_ist, index=True)
     updated_at    = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# KYC AUTOMATION (kyc_ai/) — OCR-based verification of the three DealerKYC images.
+#
+# Additive only: dealer_kyc stays the application record and kyc_reviews stays
+# the admin audit trail. Runs and checks are never deleted, so every past
+# verification remains on record. No full Aadhaar or PAN number is stored —
+# only masked values (last four characters).
+# ─────────────────────────────────────────────────────────────────────────────
+class KYCVerificationRun(db.Model):
+    """One automatic verification of a dealer's current KYC documents."""
+    __tablename__ = 'kyc_verification_runs'
+    __table_args__ = (
+        db.Index('ix_kyc_run_dealer_created', 'dealer_id', 'created_at'),
+    )
+
+    id              = db.Column(db.Integer, primary_key=True)
+    dealer_id       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    kyc_id          = db.Column(db.Integer, db.ForeignKey('dealer_kyc.id', ondelete='CASCADE'), nullable=False, index=True)
+    trigger         = db.Column(db.String(30), nullable=False)                 # dealer_submit | admin_rerun
+    status          = db.Column(db.String(20), nullable=False, index=True)     # queued | processing | completed | failed
+    attempts        = db.Column(db.Integer, nullable=False, default=0)
+    engine          = db.Column(db.String(50))
+    document_files  = db.Column(db.Text)                                       # JSON {doc_key: filename} checked in this run
+    decision        = db.Column(db.String(20), index=True)                     # approved | rejected | manual_review
+    decision_applied = db.Column(db.Boolean, nullable=False, default=False)    # True if it changed dealer_kyc
+    aadhaar_number_match = db.Column(db.String(20))
+    name_match      = db.Column(db.String(20))
+    name_match_score = db.Column(db.Float)
+    document_quality = db.Column(db.String(20))
+    report          = db.Column(db.Text)                                       # JSON report, masked values only
+    error           = db.Column(db.Text)
+    requested_by    = db.Column(db.String(100))
+    created_at      = db.Column(db.DateTime, default=_now_ist, index=True)
+    started_at      = db.Column(db.DateTime)
+    finished_at     = db.Column(db.DateTime)
+
+    dealer = db.relationship('User', backref=db.backref(
+        'kyc_verification_runs', lazy='dynamic', cascade='all, delete-orphan'))
+    checks = db.relationship('KYCVerificationCheck', backref='run', lazy=True,
+                             cascade='all, delete-orphan', order_by='KYCVerificationCheck.id')
+
+    def __repr__(self):
+        return f'<KYCVerificationRun dealer_id={self.dealer_id} status={self.status} decision={self.decision}>'
+
+
+class KYCVerificationCheck(db.Model):
+    """Result of one check inside a verification run (the verification log)."""
+    __tablename__ = 'kyc_verification_checks'
+
+    id             = db.Column(db.Integer, primary_key=True)
+    run_id         = db.Column(db.Integer, db.ForeignKey('kyc_verification_runs.id', ondelete='CASCADE'),
+                               nullable=False, index=True)
+    check_type     = db.Column(db.String(40), nullable=False)
+    result         = db.Column(db.String(20), nullable=False)                 # passed | failed | manual_review
+    confidence     = db.Column(db.Float)
+    failure_reason = db.Column(db.Text)
+    created_at     = db.Column(db.DateTime, default=_now_ist)
+
+    def __repr__(self):
+        return f'<KYCVerificationCheck run_id={self.run_id} {self.check_type}={self.result}>'
+
+
+class KYCWorkflowState(db.Model):
+    """Admin requests that dealer_kyc has no columns for: re-upload and further review."""
+    __tablename__ = 'kyc_workflow_state'
+
+    id                    = db.Column(db.Integer, primary_key=True)
+    dealer_id             = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+                                      nullable=False, unique=True)
+    reupload_docs         = db.Column(db.String(100))                         # comma-separated doc keys
+    reupload_reason       = db.Column(db.Text)
+    reupload_requested_by = db.Column(db.String(100))
+    reupload_requested_at = db.Column(db.DateTime)
+    further_review        = db.Column(db.Boolean, nullable=False, default=False)
+    further_review_note   = db.Column(db.Text)
+    further_review_by     = db.Column(db.String(100))
+    further_review_at     = db.Column(db.DateTime)
+    updated_at            = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+    dealer = db.relationship('User', backref=db.backref(
+        'kyc_workflow_state', uselist=False, cascade='all, delete-orphan'))
+
+    @property
+    def reupload_doc_list(self) -> list:
+        return [d for d in (self.reupload_docs or '').split(',') if d]
+
+    def __repr__(self):
+        return f'<KYCWorkflowState dealer_id={self.dealer_id}>'

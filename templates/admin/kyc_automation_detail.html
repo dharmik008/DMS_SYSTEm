@@ -1,0 +1,306 @@
+{% extends 'admin/base.html' %}
+{% block title %}KYC Report — {{ dealer.name }}{% endblock %}
+{% block page_title %}KYC Verification Report{% endblock %}
+
+{% macro check_badge(result) -%}
+  {%- if result == 'passed' -%}<span class="badge badge-green">Passed</span>
+  {%- elif result == 'failed' -%}<span class="badge badge-red">Failed</span>
+  {%- elif result == 'manual_review' -%}<span class="badge badge-orange">Needs Review</span>
+  {%- else -%}<span class="badge badge-gray">Not checked</span>{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+{% set report = item.report %}
+{% set run = item.run %}
+{% set status_cls = {'approved': 'badge-green', 'rejected': 'badge-red', 'processing': 'badge-blue',
+                     'pending_manual_review': 'badge-orange', 'reupload_required': 'badge-purple'}.get(item.status, 'badge-gray') %}
+
+<div class="page-header">
+  <div class="page-header-left">
+    <h1>{{ dealer.name }}</h1>
+    <p>{{ dealer.display_id or ('#' ~ dealer.id) }} · {{ dealer.company_name or 'Independent Dealer' }}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('kyc_ai_admin.applications') }}" class="btn btn-outline btn-sm">← All applications</a>
+    <a href="{{ url_for('admin.kyc_detail', dealer_id=dealer.id) }}" class="btn btn-outline btn-sm">Per-document review</a>
+  </div>
+</div>
+
+<!-- Overall status + actions -->
+<div class="card" style="margin-bottom:16px;">
+  <div style="padding:18px 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:15px;font-weight:700;">Overall KYC Status</span>
+        <span class="badge {{ status_cls }}" id="kycaiStatus">{{ item.label }}</span>
+        {% if item.method %}<span class="badge badge-gray">{{ item.method }}</span>{% endif %}
+        {% if item.further_review %}<span class="badge badge-purple">Marked for further review</span>{% endif %}
+      </div>
+      <div class="td-muted" style="font-size:12px;margin-top:6px;">
+        Submitted {{ item.submitted_at.strftime('%d %b %Y, %H:%M') if item.submitted_at else '—' }}
+        {% if kyc and kyc.reviewed_by and item.status in ('approved', 'rejected') %} · Decided by {{ kyc.reviewed_by }}{% if kyc.reviewed_at %} on {{ kyc.reviewed_at.strftime('%d %b %Y, %H:%M') }}{% endif %}{% endif %}
+      </div>
+      {% if run and run.decision %}
+      <div style="font-size:12px;margin-top:6px;">
+        AI recommendation: <strong>{{ {'approved': 'Approve', 'rejected': 'Reject', 'manual_review': 'Manual review'}[run.decision] }}</strong>
+        {% if run.decision_applied %}(applied automatically){% elif run.decision != 'manual_review' %}(advisory — awaiting your decision){% endif %}
+      </div>
+      {% endif %}
+      {% if item.further_review and item.further_review_note %}
+      <div style="font-size:12px;margin-top:6px;color:var(--purple);">Review note: {{ item.further_review_note }}</div>
+      {% endif %}
+      {% if item.reupload_docs %}
+      <div style="font-size:12px;margin-top:6px;color:var(--purple);">
+        Waiting for re-upload of {% for d in item.reupload_docs %}{{ doc_labels[d] }}{{ ', ' if not loop.last }}{% endfor %}{% if item.reupload_reason %}: {{ item.reupload_reason }}{% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="kycai-actions">
+      {% if item.status != 'approved' %}
+      <button class="btn btn-success btn-sm" onclick="openModal('kycaiApproveModal')">Approve KYC</button>
+      {% endif %}
+      <button class="btn btn-danger btn-sm" onclick="openModal('kycaiRejectModal')">Reject KYC</button>
+      <button class="btn btn-outline btn-sm" onclick="openModal('kycaiReuploadModal')">Request Re-upload</button>
+      {% if item.further_review %}
+      <button class="btn btn-outline btn-sm" onclick="kycaiPost('further-review', {flagged: false})">Clear Further Review</button>
+      {% else %}
+      <button class="btn btn-outline btn-sm" onclick="openModal('kycaiReviewModal')">Mark for Further Review</button>
+      {% endif %}
+      {% if config_flags.enabled and item.status not in ('approved', 'processing', 'not_submitted') %}
+      <button class="btn btn-outline btn-sm" onclick="kycaiPost('rerun', {})">Re-run AI Check</button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if item.status == 'processing' %}
+<div class="card" style="margin-bottom:16px;padding:16px 20px;font-size:13px;">
+  <span class="spinner" style="display:inline-block;vertical-align:middle;margin-right:8px;"></span>
+  Automatic verification is running. This page refreshes when it finishes.
+</div>
+{% endif %}
+
+<!-- Documents -->
+<div class="kycai-docs">
+  {% for key in doc_keys %}
+  {% set doc = report.documents[key] if report else None %}
+  {% set doc_status = item.doc_statuses[key] %}
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">{{ doc_labels[key] }}</span>
+      <span class="badge {{ {'approved': 'badge-green', 'rejected': 'badge-red'}.get(doc_status, 'badge-orange') }}">{{ doc_status|replace('_', ' ')|title }}</span>
+    </div>
+    {% if kyc and kyc[key] %}
+    <a href="{{ url_for('kyc_ai_admin.document', dealer_id=dealer.id, doc_key=key) }}" target="_blank" rel="noopener" class="kycai-doc-img">
+      <img src="{{ url_for('kyc_ai_admin.document', dealer_id=dealer.id, doc_key=key) }}" alt="{{ doc_labels[key] }}" loading="lazy">
+    </a>
+    {% else %}
+    <div class="kycai-doc-img kycai-doc-empty">Not uploaded</div>
+    {% endif %}
+    <div class="detail-grid kycai-fields">
+      {% if doc %}
+        <div class="detail-item"><div class="detail-label">Detected as</div><div class="detail-value">{{ doc_labels.get(doc.detected_type, 'Unknown') if doc.detected_type else ('Unreadable' if not doc.readable else 'Unknown') }}</div></div>
+        <div class="detail-item"><div class="detail-label">OCR confidence</div><div class="detail-value">{{ doc.ocr_confidence|round|int }}%</div></div>
+        {% if key != 'aadhaar_back' %}
+        <div class="detail-item"><div class="detail-label">{{ 'PAN name' if key == 'pan_card' else 'Aadhaar name' }}</div><div class="detail-value">{{ doc.name or 'Not read' }}</div></div>
+        {% endif %}
+        {% if key == 'pan_card' %}
+        <div class="detail-item"><div class="detail-label">PAN number</div><div class="detail-value td-mono">{{ doc.pan_masked or 'Not read' }}</div></div>
+        <div class="detail-item"><div class="detail-label">Holder type</div><div class="detail-value">{{ doc.pan_holder_type or '—' }}</div></div>
+        {% else %}
+        <div class="detail-item"><div class="detail-label">Aadhaar number</div><div class="detail-value td-mono">{{ doc.aadhaar_masked or 'Not read' }}{% if doc.aadhaar_masked_on_card %} <span class="td-muted">(masked on card)</span>{% endif %}</div></div>
+        {% endif %}
+        <div class="detail-item" style="grid-column:1/-1;"><div class="detail-label">Image quality</div>
+          <div class="detail-value">
+            {% if not doc.readable %}{{ doc.error }}
+            {% elif doc.quality.issues %}{{ doc.quality.issues|join(' ') }}
+            {% else %}Good{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <div class="detail-item" style="grid-column:1/-1;"><div class="detail-value td-muted">No automatic analysis yet.</div></div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Report -->
+<div class="card" style="margin-top:16px;">
+  <div class="card-header">
+    <span class="card-title">Automatic Verification Report</span>
+    {% if run %}<span class="td-muted" style="font-size:12px;">Run #{{ run.id }} · {{ run.finished_at.strftime('%d %b %Y, %H:%M') if run.finished_at else run.status|title }}{% if run.engine %} · {{ run.engine }}{% endif %}</span>{% endif %}
+  </div>
+  {% if report %}
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>Verification</th><th>Status</th><th>Confidence</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for check in report.checks %}
+        <tr>
+          <td>{{ check.label }}</td>
+          <td>{{ check_badge(check.result) }}</td>
+          <td class="td-mono">{{ ((check.confidence * 100)|round|int ~ '%') if check.confidence is not none else '—' }}</td>
+          <td style="font-size:12px;{% if check.result == 'failed' %}color:var(--red);{% endif %}">{{ check.reason }}</td>
+        </tr>
+        {% endfor %}
+        <tr>
+          <td><strong>Overall result</strong></td>
+          <td colspan="3">{{ check_badge({'approved': 'passed', 'rejected': 'failed'}.get(report.decision, 'manual_review')) }}
+            <span class="td-muted" style="font-size:12px;margin-left:6px;">OCR checks are not government identity authentication.</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% elif run and run.status == 'failed' %}
+  <div style="padding:16px 20px;font-size:13px;color:var(--red);">Automatic verification could not be completed ({{ run.error }}). Review the documents manually or re-run the check.</div>
+  {% else %}
+  <div style="padding:16px 20px;font-size:13px;" class="td-muted">
+    {% if not config_flags.enabled %}Automatic verification is turned off.{% else %}No automatic verification has run for these documents yet.{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- History -->
+{% if runs|length > 1 or (runs and runs[0].id != (run.id if run else none)) %}
+<div class="card" style="margin-top:16px;">
+  <div class="card-header"><span class="card-title">Verification History</span></div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead><tr><th>Run</th><th>Started</th><th>Trigger</th><th>Status</th><th>Recommendation</th><th>Documents checked</th></tr></thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td class="td-mono">#{{ r.id }}</td>
+          <td>{{ r.created_at.strftime('%d %b %Y, %H:%M') if r.created_at else '—' }}</td>
+          <td>{{ {'dealer_submit': 'Dealer upload', 'admin_rerun': 'Admin re-run'}.get(r.trigger, r.trigger) }}</td>
+          <td>{{ r.status|title }}{% if r.attempts > 1 %} ({{ r.attempts }} attempts){% endif %}</td>
+          <td>{{ {'approved': 'Approve', 'rejected': 'Reject', 'manual_review': 'Manual review'}.get(r.decision, '—') }}{% if r.decision_applied %} · applied{% endif %}</td>
+          <td>
+            {% for key in doc_keys %}
+            <a href="{{ url_for('kyc_ai_admin.document', dealer_id=dealer.id, doc_key=key, run=r.id) }}" target="_blank" rel="noopener" style="font-size:12px;margin-right:8px;color:var(--accent);">{{ doc_labels[key] }}</a>
+            {% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Modals -->
+<div class="modal-overlay" id="kycaiApproveModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Approve KYC</h3><button class="modal-close" onclick="closeModal('kycaiApproveModal')">×</button></div>
+    <div class="modal-body">
+      <p style="font-size:13px;margin-bottom:12px;">All three documents will be approved and the dealer's account fully unlocked.</p>
+      <div class="form-group"><label>Note (optional)</label><textarea id="kycaiApproveNote" class="form-control" maxlength="500"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('kycaiApproveModal')">Cancel</button>
+      <button class="btn btn-success btn-sm" onclick="kycaiPost('approve', {note: val('kycaiApproveNote')})">Approve KYC</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="kycaiRejectModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Reject KYC</h3><button class="modal-close" onclick="closeModal('kycaiRejectModal')">×</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Rejection reason * <span class="td-muted">(shown to the dealer)</span></label>
+        <textarea id="kycaiRejectReason" class="form-control" maxlength="500" style="min-height:110px;"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('kycaiRejectModal')">Cancel</button>
+      <button class="btn btn-danger btn-sm" onclick="kycaiReject()">Reject KYC</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="kycaiReuploadModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Request Document Re-upload</h3><button class="modal-close" onclick="closeModal('kycaiReuploadModal')">×</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Documents to replace *</label>
+        {% for key in doc_keys %}
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;">
+          <input type="checkbox" name="kycaiReuploadDoc" value="{{ key }}" {% if key in problem_docs %}checked{% endif %}> {{ doc_labels[key] }}
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-group"><label>Instructions for the dealer *</label>
+        <textarea id="kycaiReuploadReason" class="form-control" maxlength="500" placeholder="e.g. The photo is blurred; please upload a clear photo of the full card."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('kycaiReuploadModal')">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="kycaiReupload()">Send Request</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="kycaiReviewModal">
+  <div class="modal">
+    <div class="modal-header"><h3>Mark for Further Review</h3><button class="modal-close" onclick="closeModal('kycaiReviewModal')">×</button></div>
+    <div class="modal-body">
+      <p style="font-size:13px;margin-bottom:12px;">Flags this application for a closer look. Automatic decisions are paused while it is flagged.</p>
+      <div class="form-group"><label>Note (internal)</label><textarea id="kycaiReviewNote" class="form-control" maxlength="500"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('kycaiReviewModal')">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="kycaiPost('further-review', {flagged: true, note: val('kycaiReviewNote')})">Mark for Review</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.kycai-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.kycai-docs { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+.kycai-doc-img { display:block; height:200px; background:var(--bg-surface); border-bottom:1px solid var(--border); overflow:hidden; }
+.kycai-doc-img img { width:100%; height:100%; object-fit:contain; }
+.kycai-doc-empty { display:flex; align-items:center; justify-content:center; color:var(--text-3); font-size:13px; }
+.kycai-fields { padding:14px 16px; grid-template-columns:1fr 1fr; gap:10px; }
+@media (max-width: 1100px) { .kycai-docs { grid-template-columns:1fr 1fr; } }
+@media (max-width: 700px)  { .kycai-docs { grid-template-columns:1fr; } .kycai-actions .btn { flex:1 1 45%; } }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const KYCAI_BASE = {{ url_for('kyc_ai_admin.application_detail', dealer_id=dealer.id)|tojson }};
+
+function val(id) { return document.getElementById(id).value.trim(); }
+
+function kycaiPost(action, body) {
+  return fetch(KYCAI_BASE + '/' + action, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    credentials: 'same-origin',
+    body: JSON.stringify(body)
+  }).then(r => r.json().catch(() => ({success: false, message: 'Request failed (' + r.status + ').'})))
+    .then(d => {
+      showToast(d.message || (d.success ? 'Done' : 'Something went wrong'), d.success ? 'success' : 'error');
+      if (d.success) setTimeout(() => location.reload(), 800);
+    })
+    .catch(() => showToast('Network error. Please try again.', 'error'));
+}
+
+function kycaiReject() {
+  const reason = val('kycaiRejectReason');
+  if (!reason) { showToast('Please enter a rejection reason.', 'error'); return; }
+  kycaiPost('reject', {reason});
+}
+
+function kycaiReupload() {
+  const documents = Array.from(document.querySelectorAll('input[name="kycaiReuploadDoc"]:checked')).map(c => c.value);
+  const reason = val('kycaiReuploadReason');
+  if (!documents.length) { showToast('Select at least one document.', 'error'); return; }
+  if (!reason) { showToast('Please tell the dealer what to fix.', 'error'); return; }
+  kycaiPost('request-reupload', {documents, reason});
+}
+
+{% if item.status == 'processing' %}
+setTimeout(() => location.reload(), 5000);
+{% endif %}
+</script>
+{% endblock %}
