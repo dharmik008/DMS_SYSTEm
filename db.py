@@ -1120,17 +1120,17 @@ def reassign_display_ids(role: str = None) -> None:
     from models import User
     from sqlalchemy import text
 
-    # Ensure display_id column exists (safety for fresh DBs)
-    # Uses information_schema instead of SQLite PRAGMA table_info
+    # Ensure display_id column exists using a database-independent inspector.
     try:
-        with db.engine.connect() as conn:
-            _col_exists = conn.execute(text("""
-                SELECT COUNT(*) FROM information_schema.columns
-                WHERE table_name = 'users' AND column_name = 'display_id'
-            """)).scalar()
-            if not _col_exists:
-                conn.execute(text("ALTER TABLE users ADD COLUMN display_id TEXT"))
-                conn.commit()
+        from sqlalchemy import inspect
+        inspector = inspect(db.engine)
+        if inspector.has_table('users'):
+            columns = {col['name'] for col in inspector.get_columns('users')}
+            if 'display_id' not in columns:
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        "ALTER TABLE users ADD COLUMN display_id TEXT"
+                    ))
     except Exception:
         pass
 

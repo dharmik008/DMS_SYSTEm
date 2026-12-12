@@ -387,32 +387,6 @@ def create_app():
         from utils.deal_history import start_tracking_existing_deals
         start_tracking_existing_deals()
 
-        # ── Migrate: Reassign display IDs (D1/D2, U1/U2, SA1/SA2) ───────────
-        try:
-            from sqlalchemy import text as _text
-            with db.engine.connect() as _conn:
-                if not _pg_column_exists(_conn, 'sub_admins', 'display_id'):
-                    _conn.execute(_text("ALTER TABLE sub_admins ADD COLUMN display_id TEXT"))
-                if not _pg_column_exists(_conn, 'users', 'display_id'):
-                    _conn.execute(_text("ALTER TABLE users ADD COLUMN display_id TEXT"))
-                for _role, _pfx in (('dealer', 'D'), ('user', 'U')):
-                    _rows = _conn.execute(_text(
-                        "SELECT id FROM users WHERE role=:role "
-                        "ORDER BY COALESCE(created_at, '1970-01-01'::timestamp), id"
-                    ), {"role": _role}).fetchall()
-                    for _i, _r in enumerate(_rows, 1):
-                        _conn.execute(_text("UPDATE users SET display_id=:d WHERE id=:i"),
-                                      {"d": f"{_pfx}{_i}", "i": _r[0]})
-                _sa_rows = _conn.execute(_text(
-                    "SELECT id FROM sub_admins ORDER BY COALESCE(created_at, '1970-01-01'::timestamp), id"
-                )).fetchall()
-                for _i, _r in enumerate(_sa_rows, 1):
-                    _conn.execute(_text("UPDATE sub_admins SET display_id=:d WHERE id=:i"),
-                                  {"d": f"SA{_i}", "i": _r[0]})
-                _conn.commit()
-        except Exception:
-            pass
-
     from db import user_get_by_id
 
     # Dealer and user each have their own sign-in token (utils/auth_tokens.py),
