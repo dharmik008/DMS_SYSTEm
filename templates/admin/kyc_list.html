@@ -1,14 +1,15 @@
 {% extends 'admin/base.html' %}
-{% block title %}KYC Verification — Caryanams Admin{% endblock %}
-{% block page_title %}KYC Verification{% endblock %}
+{% block title %}KYC Auto Verify — Caryanams Admin{% endblock %}
+{% block page_title %}KYC Auto Verify{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <div class="page-header-left">
-    <h1>KYC Verification</h1>
+    <h1>KYC Auto Verify</h1>
     <p>Manage dealer identity verification documents</p>
   </div>
 </div>
+{% set kyc_tab = 'verification' %}{% include 'admin/_kyc_auto_verify_tabs.html' %}
 
 <!-- Stats Row -->
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;" id="statsRow">

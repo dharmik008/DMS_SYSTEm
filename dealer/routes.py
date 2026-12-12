@@ -219,6 +219,7 @@ def kyc_submit():
     """Handle dealer KYC document upload."""
     from models import DealerKYC
     from utils.upload_helpers import save_image, validate_image
+    from kyc_ai.uploads import validate_image_content
     dealer_id = get_dealer_id()
 
     kyc = DealerKYC.query.filter_by(dealer_id=dealer_id).first()
@@ -246,6 +247,8 @@ def kyc_submit():
             flash(f'{doc_key.replace("_"," ").title()} is already approved — skipped.', 'info')
             continue
         ok, err = validate_image(f)
+        if ok:
+            ok, err = validate_image_content(f)
         if not ok:
             errors.append(f'{doc_key}: {err}')
             continue
@@ -285,6 +288,9 @@ def kyc_submit():
     db.session.commit()
     log_dealer_action('Submitted KYC documents', 'KYC',
                        status='Failed' if errors else 'Success')
+    # Start automatic verification once all three documents are on file.
+    from kyc_ai.service import on_documents_submitted
+    on_documents_submitted(dealer_id)
     return redirect(url_for('dealer.kyc_upload'))
 
 

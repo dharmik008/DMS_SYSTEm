@@ -55,3 +55,8 @@ reportlab==4.2.2
 ultralytics>=8.3
 # ── Price Predictions (price_prediction/) ─ reads the price grid from MongoDB ──
 pymongo>=4.6
+# ── KYC Automation (kyc_ai/) ─ OCR for Aadhaar / PAN checks ───────────────────
+# Also needs the Tesseract program: apt install tesseract-ocr tesseract-ocr-hin
+# (Windows: https://github.com/UB-Mannheim/tesseract/wiki). Without it, KYC
+# submissions simply go to manual review as before.
+pytesseract==0.3.13

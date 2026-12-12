@@ -20,17 +20,29 @@ def _now_ist():
     """Return current IST time as a naive datetime."""
     return datetime.now(_IST).replace(tzinfo=None)
 import csv
+import hmac
 import os
 import random
 
 admin_bp = Blueprint('admin', __name__)
 
 # ─── Admin Credentials ────────────────────────────────────────────────────────
+# Set ADMIN_USERNAME / ADMIN_PASSWORD / ADMIN_MOBILE in .env. They are read when
+# someone logs in, so they work however the server is started. A password
+# changed on the Settings page is kept here until the server restarts.
 ADMIN_CREDS = {
-    'username': 'admin',
-    'password': 'admin123',
-    'mobile':   '9876543210',
+    'username': None,
+    'password': None,
+    'mobile':   None,
 }
+
+
+def admin_credential(key):
+    defaults = {'username': 'admin', 'password': '', 'mobile': ''}
+    value = ADMIN_CREDS.get(key)
+    if value is None:
+        value = os.environ.get(f'ADMIN_{key.upper()}', defaults[key]).strip()
+    return value
 
 OTP_STORE = {}
 
@@ -204,7 +216,12 @@ def login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '').strip()
-        if username == ADMIN_CREDS['username'] and password == ADMIN_CREDS['password']:
+        expected_password = admin_credential('password')
+        if not expected_password:
+            flash('Admin login is turned off: set ADMIN_PASSWORD in the .env file and restart the server.', 'error')
+            return render_template('admin/admin_login.html')
+        if (hmac.compare_digest(username.encode(), admin_credential('username').encode())
+                and hmac.compare_digest(password.encode(), expected_password.encode())):
             session['admin_logged_in'] = True
             session['admin_username'] = username
             log_admin_action('Admin logged in', 'Auth')
@@ -950,6 +967,8 @@ def convert_user_to_lead(user_id):
     )
     db.session.add(lead)
     db.session.commit()
+    from lead_distribution import distribute_pending_leads
+    distribute_pending_leads([lead.id])
     log_admin_action(f"Converted user {user.name} to lead #{lead.id}", 'Users')
     return jsonify({'success': True, 'message': f'User "{user.name}" converted to lead successfully!', 'lead_id': lead.id})
 
@@ -1384,6 +1403,8 @@ def all_leads():
     page     = request.args.get('page', 1, type=int)
     per_page = 20
 
+    import lead_distribution
+
     # Export (CSV or Excel)
     export_fmt = request.args.get('export', '')
     if export_fmt in ('csv', 'xlsx'):
@@ -1397,6 +1418,7 @@ def all_leads():
             query = query.filter_by(stage=stage_f)
         if dealer_f:
             query = query.filter_by(dealer_id=int(dealer_f))
+        query = lead_distribution.views.apply_filters(query, request.args)
         all_leads_export = query.order_by(Lead.created_at.desc()).all()
 
         headers_row = ['ID','Customer Name','Phone','Email','City','Stage','Source','Budget',
@@ -1458,7 +1480,10 @@ def all_leads():
             return output
 
     query = Lead.query
-    if search:
+    search_lead_id = lead_distribution.views.parse_lead_id(search)   # '#42' finds lead 42
+    if search_lead_id:
+        query = query.filter(Lead.id == search_lead_id)
+    elif search:
         query = query.filter(
             Lead.customer_name.ilike(f'%{search}%') |
             Lead.customer_phone.ilike(f'%{search}%') |
@@ -1467,6 +1492,7 @@ def all_leads():
         query = query.filter_by(stage=stage_f)
     if dealer_f:
         query = query.filter_by(dealer_id=int(dealer_f))
+    query = lead_distribution.views.apply_filters(query, request.args)
 
     total  = query.count()
     pages  = max(1, (total + per_page - 1) // per_page)
@@ -1607,10 +1633,12 @@ def bulk_assign_leads_to_dealer():
     if not dealer:
         return jsonify({'success': False, 'message': 'Dealer not found'})
 
+    from lead_distribution import current_actor, record_manual_assignment
     updated = 0
     for lid in lead_ids:
         lead = Lead.query.get(lid)
         if lead:
+            record_manual_assignment(lead, dealer_id, current_actor(), data.get('reason'))
             lead.dealer_id = dealer_id
             updated += 1
 
@@ -1748,6 +1776,8 @@ def import_leads():
     if leads_to_add:
         db.session.bulk_save_objects(leads_to_add)
         db.session.commit()
+        from lead_distribution import distribute_pending_leads
+        distribute_pending_leads()   # imported leads without a dealer
 
     log_admin_action(f"Imported {imported} leads from {ext.upper()} file", 'Leads')
 
@@ -2196,7 +2226,10 @@ def change_password():
     data = request.get_json(silent=True) or {}
     current = data.get('current', '')
     new_pw = data.get('newPassword', '')
-    if current != ADMIN_CREDS['password']:
+    expected = admin_credential('password')
+    if not expected:
+        return jsonify({'success': False, 'message': 'Set ADMIN_PASSWORD in the .env file first.'})
+    if not hmac.compare_digest(current.encode(), expected.encode()):
         return jsonify({'success': False, 'message': 'Current password is incorrect.'})
     if len(new_pw) < 6:
         return jsonify({'success': False, 'message': 'Password must be at least 6 characters.'})

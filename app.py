@@ -253,6 +253,10 @@ def create_app():
     app.register_blueprint(engine_bp, url_prefix='/dealer/engine')
     app.register_blueprint(engine_api_bp, url_prefix='/api/engine-credits')
     app.register_blueprint(admin_credits_bp, url_prefix='/admin/credits')
+    import kyc_ai                                               # ← KYC automation (OCR checks on dealer KYC)
+    kyc_ai.init_app(app)
+    import lead_distribution                                    # ← automatic lead distribution (admin Leads page)
+    lead_distribution.init_app(app)
 
     @app.after_request
     def _credit_balance_header(response):
@@ -301,6 +305,7 @@ def create_app():
         # to older databases and copy any old inquiries into leads (once).
         from utils.inquiry_leads import prepare_database
         prepare_database()
+        lead_distribution.prepare_database()
 
         # ── Migrate: add new columns to admin_logs if they don't exist ──────────
         # Uses information_schema instead of SQLite PRAGMA table_info

@@ -1,0 +1,130 @@
+{% extends 'admin/base.html' %}
+{% block title %}KYC Auto Verify — Caryanams Admin{% endblock %}
+{% block page_title %}KYC Auto Verify{% endblock %}
+
+{% macro check_badge(result) -%}
+  {%- if result == 'passed' -%}<span class="badge badge-green">Passed</span>
+  {%- elif result == 'failed' -%}<span class="badge badge-red">Failed</span>
+  {%- elif result == 'manual_review' -%}<span class="badge badge-orange">Review</span>
+  {%- else -%}<span class="td-muted">—</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro status_badge(status, label) -%}
+  {%- set cls = {'approved': 'badge-green', 'rejected': 'badge-red', 'processing': 'badge-blue',
+                 'pending_manual_review': 'badge-orange', 'reupload_required': 'badge-purple'}.get(status, 'badge-gray') -%}
+  <span class="badge {{ cls }}">{{ label }}</span>
+{%- endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h1>KYC Auto Verify</h1>
+    <p>Automatic Aadhaar &amp; PAN verification results, with manual review</p>
+  </div>
+</div>
+{% set kyc_tab = 'automation' %}{% include 'admin/_kyc_auto_verify_tabs.html' %}
+
+<div class="stats-grid kycai-stats">
+  <div class="stat-card"><div class="stat-value">{{ summary.total }}</div><div class="stat-label">Total KYC Applications</div></div>
+  <div class="stat-card"><div class="stat-value" style="color:var(--blue);">{{ summary.processing }}</div><div class="stat-label">Pending Verification</div></div>
+  <div class="stat-card"><div class="stat-value" style="color:var(--green);">{{ summary.auto_approved }}</div><div class="stat-label">Automatically Approved</div></div>
+  <div class="stat-card"><div class="stat-value" style="color:var(--red);">{{ summary.rejected }}</div><div class="stat-label">Rejected</div></div>
+  <div class="stat-card"><div class="stat-value" style="color:var(--orange);">{{ summary.manual_review }}</div><div class="stat-label">Manual Review Required</div></div>
+</div>
+
+<form method="get" class="filters-bar kycai-filters">
+  <input type="search" name="q" value="{{ search }}" class="filter-input" placeholder="Search name, email, phone, dealer ID…">
+  <select name="status" class="filter-select">
+    <option value="">All statuses</option>
+    {% for value, label in statuses.items() %}
+    <option value="{{ value }}" {% if value == status_filter %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="kycai-date">From <input type="date" name="from" value="{{ date_from }}" class="filter-input"></label>
+  <label class="kycai-date">To <input type="date" name="to" value="{{ date_to }}" class="filter-input"></label>
+  <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+  {% if search or status_filter or date_from or date_to %}
+  <a href="{{ url_for('kyc_ai_admin.applications') }}" class="btn btn-outline btn-sm">Clear</a>
+  {% endif %}
+</form>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Applications</span>
+    <span class="td-muted" style="font-size:12px;">{{ total }} dealer{{ '' if total == 1 else 's' }}</span>
+  </div>
+  <div class="table-wrapper">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Dealer Name</th>
+          <th>Dealer ID</th>
+          <th>Submitted</th>
+          <th>Aadhaar Front</th>
+          <th>Aadhaar Back</th>
+          <th>Aadhaar No. Match</th>
+          <th>PAN</th>
+          <th>Name Match</th>
+          <th>Overall KYC Status</th>
+          <th>Method</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dealer, item in rows %}
+        <tr>
+          <td>
+            <strong>{{ dealer.name }}</strong>
+            {% if item.further_review %}<span class="badge badge-purple" title="{{ item.further_review_note or '' }}" style="margin-left:4px;">Further review</span>{% endif %}
+            <br><span class="td-muted" style="font-size:11px;">{{ dealer.company_name or dealer.email or '—' }}</span>
+          </td>
+          <td class="td-mono">{{ dealer.display_id or dealer.id }}</td>
+          <td>{{ item.submitted_at.strftime('%d %b %Y') if item.submitted_at else '—' }}</td>
+          <td>{{ check_badge(item.check_result('aadhaar_front_detection')) }}</td>
+          <td>{{ check_badge(item.check_result('aadhaar_back_detection')) }}</td>
+          <td>{{ check_badge(item.check_result('aadhaar_number_match')) }}</td>
+          <td>{{ check_badge(pan_result(item)) }}</td>
+          <td>{{ check_badge(item.check_result('name_match')) }}</td>
+          <td>{{ status_badge(item.status, item.label) }}</td>
+          <td>{{ item.method or '—' }}</td>
+          <td>
+            {% if item.status != 'not_submitted' %}
+            <a href="{{ url_for('kyc_ai_admin.application_detail', dealer_id=dealer.id) }}" class="btn btn-outline btn-xs">View Details</a>
+            {% else %}<span class="td-muted">—</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11"><div class="empty-state" style="padding:32px;text-align:center;">No applications match these filters.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total_pages > 1 %}
+  {% set args = {'q': search, 'status': status_filter, 'from': date_from, 'to': date_to} %}
+  <div class="pagination" style="padding:16px 20px;">
+    <span class="page-info">Page {{ page_num }} of {{ total_pages }} · {{ total }} records</span>
+    <div class="page-btns">
+      {% if page_num > 1 %}
+      <a href="{{ url_for('kyc_ai_admin.applications', page=page_num - 1, **args) }}" class="page-btn">‹</a>
+      {% endif %}
+      {% for p in range([1, page_num - 2]|max, [total_pages, page_num + 2]|min + 1) %}
+      <a href="{{ url_for('kyc_ai_admin.applications', page=p, **args) }}" class="page-btn {% if p == page_num %}active{% endif %}">{{ p }}</a>
+      {% endfor %}
+      {% if page_num < total_pages %}
+      <a href="{{ url_for('kyc_ai_admin.applications', page=page_num + 1, **args) }}" class="page-btn">›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<style>
+.kycai-stats { grid-template-columns: repeat(5, 1fr); }
+.kycai-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; }
+.kycai-filters .filter-input[type=search] { min-width:240px; flex:1; }
+.kycai-date { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-2); }
+@media (max-width: 1100px) { .kycai-stats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px)  { .kycai-stats { grid-template-columns: 1fr 1fr; } .kycai-filters > * { flex:1 1 100%; } }
+</style>
+{% endblock %}

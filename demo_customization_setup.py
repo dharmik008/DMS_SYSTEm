@@ -57,7 +57,7 @@ def main() -> int:
         activate_plan_for_dealer(second.id, 'pro', price=DEMO_PRICE, payment_method='Demo')
 
         print('Demo ready.')
-        print(f'  Admin editor:   /admin/dealers/{dealer.id}/customize   (admin / admin123)')
+        print(f'  Admin editor:   /admin/dealers/{dealer.id}/customize   (ADMIN_USERNAME / ADMIN_PASSWORD from .env)')
         print(f'  Live site:      /caryanams/{dealer.name}/{dealer.website_name}/')
         print(f'  Compare with:   /caryanams/{second.name}/{second.website_name}/')
     return 0

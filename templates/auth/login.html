@@ -45,7 +45,6 @@
 }
 .role-tab[data-role="admin"].active { color: #7c3aed; }
 .role-tab[data-role="dealer"].active { color: #0369a1; }
-.role-tab[data-role="user"].active { color: #059669; }
 
 /* Admin panel notice */
 .admin-notice {
@@ -182,9 +181,6 @@
         <button type="button" class="role-tab active" data-role="dealer" onclick="selectRole('dealer')">
           <i class="fas fa-store"></i> Dealer
         </button>
-        <button type="button" class="role-tab" data-role="user" onclick="selectRole('user')">
-          <i class="fas fa-user"></i> User
-        </button>
         <button type="button" class="role-tab" data-role="admin" onclick="selectRole('admin')">
           <i class="fas fa-shield-alt"></i> Admin
         </button>
@@ -196,7 +192,7 @@
         Admin login uses a separate secure panel. Click <strong>Go to Admin Panel</strong> below.
       </div>
 
-      <!-- Dealer/User login: mobile number + SMS code -->
+      <!-- Dealer login: mobile number + SMS code -->
       <div id="normalLoginForm">
         <form method="POST" action="{{ url_for('auth.login') }}" id="mainLoginForm" novalidate>
           <input type="hidden" name="action" value="send">
@@ -251,7 +247,7 @@
           <i class="fas fa-shield-alt"></i> <span>Go to Admin Panel</span>
         </a>
         <div class="auth-footer" style="margin-top:16px">
-          Not an admin? <a href="#" onclick="selectRole('dealer')">Login as Dealer/User</a>
+          Not an admin? <a href="#" onclick="selectRole('dealer')">Login as Dealer</a>
         </div>
       </div>
       {% else %}

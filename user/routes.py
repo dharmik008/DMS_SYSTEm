@@ -48,10 +48,10 @@ def home():
     featured = vehicles_featured(6)
     latest = vehicles_latest(8)
     makes = vehicles_makes_count()
-
+    
     total_cars = sum(m['cnt'] for m in makes)
     total_dealers = User.query.filter_by(role='dealer').count()
-
+    
     return render_template('user/home.html',
         featured=featured,
         latest=latest,
@@ -74,15 +74,15 @@ def listings():
     search = request.args.get('search', '')
     sort = request.args.get('sort', 'newest')
     page = request.args.get('page', 1, type=int)
-
+    
     vehicles = vehicles_public(
         make=make, fuel=fuel, transmission=transmission, condition=condition,
         min_price=min_price, max_price=max_price, min_year=min_year, max_year=max_year,
         search=search, sort=sort, page=page
     )
-
+    
     makes = [m['make'] for m in vehicles_makes_count()]
-
+    
     return render_template('user/listings.html',
         vehicles=vehicles,
         spin_vehicle_ids=vehicle_ids_with_spin(car['id'] for car in vehicles['items']),
@@ -102,14 +102,14 @@ def listings():
 @user_bp.route('/car/<int:vid>')
 def car_detail(vid):
     vehicle = vehicle_get(vid)
-
+    
     if not vehicle or vehicle['status'] != 'available':
         flash('Car not found', 'error')
         return redirect(url_for('user.home'))
-
+    
     similar = vehicles_similar(vid, vehicle['make'])
     dealer = None
-
+    
     if vehicle['dealer_id']:
         dealer = User.query.get(vehicle['dealer_id'])
         dealer_dict = {
@@ -120,7 +120,7 @@ def car_detail(vid):
         } if dealer else None
     else:
         dealer_dict = None
-
+    
     # Provide logged-in user info for form pre-fill
     logged_user = g.user if g.user and g.user.get('role') not in ('dealer', 'admin') else None
 
@@ -150,11 +150,11 @@ def car_spin360(vid):
 @user_bp.route('/car/<int:vid>/inquire', methods=['POST'])
 def inquire(vid):
     vehicle = vehicle_get(vid)
-
+    
     if not vehicle:
         flash('Vehicle not found', 'error')
         return redirect(url_for('user.home'))
-
+    
     # Use logged-in user's details if available (non-dealer/admin users only)
     logged_user = g.user if g.user and g.user.get('role') not in ('dealer', 'admin') else None
 
@@ -202,13 +202,22 @@ def contact():
         phone = request.form.get('phone')
         subject = request.form.get('subject')
         message = request.form.get('message')
-
+        
         if not name or not email or not message:
             flash('Please fill all required fields', 'error')
             return redirect(url_for('user.contact'))
 
-        # In a real app, send email or store contact message
+        # Saved as a marketplace lead with no dealer; automatic distribution assigns it.
+        try:
+            create_lead_from_inquiry(
+                dealer_id=None, source=SOURCE_MARKETPLACE, inquiry_type='contact', name=name,
+                phone=phone, email=email,
+                message=f'{subject}: {message}' if subject else message)
+        except InquiryError as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('user.contact'))
+
         flash('Thank you for your message! We\'ll get back to you soon.', 'success')
         return redirect(url_for('user.contact'))
-
+    
     return render_template('user/contact.html')

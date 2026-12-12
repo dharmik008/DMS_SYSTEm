@@ -57,6 +57,8 @@
   </div>
   {% endif %}
 
+  {% include 'dealer/_kyc_ai_status.html' %}
+
   <!-- Document Status Summary Cards -->
   {% if kyc %}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;">
@@ -108,7 +110,7 @@
         {% if any_rejected %} &nbsp;·&nbsp; <strong style="color:#dc2626;">Only rejected documents need to be re-uploaded.</strong>{% endif %}
       </p>
 
-      <form method="POST" action="{{ url_for('dealer.kyc_submit') }}" enctype="multipart/form-data">
+      <form method="POST" action="{{ url_for('dealer.kyc_submit') }}" enctype="multipart/form-data" id="kycUploadForm">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin-bottom:24px;">
 
           {% for field, label, icon in [('aadhaar_front','Aadhaar Front','🪪'),('aadhaar_back','Aadhaar Back','🪪'),('pan_card','PAN Card','💳')] %}
@@ -124,7 +126,7 @@
             {% set doc_url = '' %}
           {% endif %}
 
-          <div class="form-group">
+          <div class="form-group" data-kyc-field="{{ field }}" data-has-file="{{ '1' if val else '0' }}" data-status="{{ doc_status }}" data-label="{{ label }}">
             <!-- Title + status badge -->
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
               <label style="font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;margin:0;">
@@ -201,13 +203,21 @@
               </button>
               {% endif %}
             </div>
+            <div id="msg_{{ field }}" style="font-size:12px;margin-top:6px;min-height:16px;"></div>
 
           </div>
           {% endfor %}
 
         </div>
 
-        <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;">
+        <div id="kycUploadProgress" style="display:none;margin-bottom:12px;">
+          <div style="height:8px;border-radius:8px;background:var(--card-border,#e5e7eb);overflow:hidden;">
+            <div id="kycUploadBar" style="height:100%;width:0;background:var(--navy,#1a2e4a);transition:width .2s;"></div>
+          </div>
+          <div id="kycUploadText" style="font-size:12px;color:var(--text-secondary);margin-top:4px;text-align:center;">Uploading…</div>
+        </div>
+        <div id="kycSubmitHint" style="font-size:12px;color:#b45309;text-align:center;margin-bottom:8px;display:none;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;" id="kycSubmitBtn">
           <i class="fas fa-cloud-upload-alt"></i> &nbsp;
           {% if any_rejected %}Re-submit KYC Documents{% else %}Submit KYC Documents{% endif %}
         </button>
@@ -259,6 +269,7 @@ function kycPreview(input) {
   var field = input.dataset.field;
   var file = input.files[0];
   if (!file) return;
+  if (!kycValidateFile(input, file)) return;
 
   var reader = new FileReader();
   reader.onload = function(e) {
@@ -283,10 +294,140 @@ function kycPreview(input) {
     var btnsDiv = document.getElementById('btns_' + field);
     btnsDiv.innerHTML = '';
     btnsDiv.appendChild(rplBtn);
+    kycAfterSelect(input, file);
   };
 
   reader.readAsDataURL(file);
 }
+
+// ── Upload checks, remove, progress and submit gating (KYC automation) ──
+var KYC_MAX_BYTES = 10 * 1024 * 1024;
+var KYC_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+var KYC_EXTS = /\.(jpe?g|png|webp)$/i;
+var kycOriginal = {};
+
+function kycMessage(field, text, isError) {
+  var el = document.getElementById('msg_' + field);
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isError ? '#dc2626' : 'var(--text-secondary)';
+}
+
+function kycRemember(field) {
+  if (kycOriginal[field]) return;
+  kycOriginal[field] = {
+    preview: document.getElementById('preview_' + field).innerHTML,
+    previewClick: document.getElementById('preview_' + field).onclick,
+    previewBorder: document.getElementById('preview_' + field).style.border,
+    btns: document.getElementById('btns_' + field).innerHTML
+  };
+}
+
+function kycValidateFile(input, file) {
+  var field = input.dataset.field;
+  kycRemember(field);
+  var typeOk = KYC_TYPES.indexOf(file.type) !== -1 || (!file.type && KYC_EXTS.test(file.name));
+  var error = null;
+  if (!typeOk || !KYC_EXTS.test(file.name)) {
+    error = 'Unsupported file type. Please upload a JPG, JPEG, PNG or WEBP image.';
+  } else if (file.size > KYC_MAX_BYTES) {
+    error = 'File is too large (' + (file.size / 1048576).toFixed(1) + ' MB). Maximum size is 10 MB.';
+  }
+  if (!error) return true;
+  kycRemoveFile(field);
+  kycMessage(field, error, true);
+  return false;
+}
+
+function kycAfterSelect(input, file) {
+  var field = input.dataset.field;
+  kycMessage(field, '📄 ' + file.name + ' (' + (file.size / 1048576).toFixed(2) + ' MB)', false);
+  var removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.textContent = '✕ Remove';
+  removeBtn.style.cssText = 'width:100%;margin-top:6px;padding:8px;border-radius:50px;border:1.5px solid var(--card-border);background:transparent;font-size:12px;font-weight:600;color:var(--text-secondary);cursor:pointer;';
+  removeBtn.onclick = function (ev) { ev.stopPropagation(); kycRemoveFile(field); };
+  document.getElementById('btns_' + field).appendChild(removeBtn);
+  kycUpdateSubmit();
+}
+
+function kycRemoveFile(field) {
+  var input = document.getElementById('file_' + field);
+  input.value = '';
+  var saved = kycOriginal[field];
+  if (saved) {
+    var preview = document.getElementById('preview_' + field);
+    preview.innerHTML = saved.preview;
+    preview.onclick = saved.previewClick;
+    preview.style.border = saved.previewBorder;
+    document.getElementById('btns_' + field).innerHTML = saved.btns;
+  }
+  kycMessage(field, '', false);
+  kycUpdateSubmit();
+}
+
+function kycMissingDocs() {
+  var missing = [];
+  document.querySelectorAll('[data-kyc-field]').forEach(function (box) {
+    var input = document.getElementById('file_' + box.dataset.kycField);
+    var selected = input && input.files && input.files.length > 0;
+    var onFile = box.dataset.hasFile === '1' && box.dataset.status !== 'rejected';
+    if (!selected && !onFile) missing.push(box.dataset.label);
+  });
+  return missing;
+}
+
+function kycUpdateSubmit() {
+  var btn = document.getElementById('kycSubmitBtn');
+  var hint = document.getElementById('kycSubmitHint');
+  if (!btn) return;
+  var missing = kycMissingDocs();
+  btn.disabled = missing.length > 0;
+  btn.style.opacity = missing.length ? '.55' : '';
+  btn.style.cursor = missing.length ? 'not-allowed' : '';
+  hint.style.display = missing.length ? 'block' : 'none';
+  hint.textContent = missing.length ? 'Please upload: ' + missing.join(', ') : '';
+}
+
+(function () {
+  var form = document.getElementById('kycUploadForm');
+  if (!form) return;
+  kycUpdateSubmit();
+  form.addEventListener('submit', function (ev) {
+    if (kycMissingDocs().length) { ev.preventDefault(); kycUpdateSubmit(); return; }
+    if (!window.FormData || !window.XMLHttpRequest) return;   // plain form post as before
+    ev.preventDefault();
+    var btn = document.getElementById('kycSubmitBtn');
+    var bar = document.getElementById('kycUploadBar');
+    var text = document.getElementById('kycUploadText');
+    btn.disabled = true;
+    document.getElementById('kycUploadProgress').style.display = 'block';
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action);
+    xhr.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      var pct = Math.round(e.loaded / e.total * 100);
+      bar.style.width = pct + '%';
+      text.textContent = pct < 100 ? 'Uploading… ' + pct + '%' : 'Processing…';
+    };
+    xhr.onload = function () {
+      // The server answers with a redirect to this page; show the page it returned
+      // (with its flash messages) instead of loading it a second time.
+      if (xhr.status >= 200 && xhr.status < 400 && xhr.responseText) {
+        if (xhr.responseURL) history.replaceState(null, '', xhr.responseURL);
+        document.open(); document.write(xhr.responseText); document.close();
+      } else {
+        window.location.href = window.location.href;
+      }
+    };
+    xhr.onerror = function () {
+      btn.disabled = false;
+      text.textContent = 'Upload failed. Please check your connection and try again.';
+      text.style.color = '#dc2626';
+    };
+    xhr.send(new FormData(form));
+  });
+})();
 
 function markNotifRead() {
   fetch('/dealer/api/notifications/mark-read', { method: 'POST' })

@@ -1578,3 +1578,163 @@ class CreditTransaction(db.Model):
     actor         = db.Column(db.String(120))                                # admin name for adjustments
     created_at    = db.Column(db.DateTime, default=_now_ist, index=True)
     updated_at    = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# KYC AUTOMATION (kyc_ai/) — OCR-based verification of the three DealerKYC images.
+#
+# Additive only: dealer_kyc stays the application record and kyc_reviews stays
+# the admin audit trail. Runs and checks are never deleted, so every past
+# verification remains on record. No full Aadhaar or PAN number is stored —
+# only masked values (last four characters).
+# ─────────────────────────────────────────────────────────────────────────────
+class KYCVerificationRun(db.Model):
+    """One automatic verification of a dealer's current KYC documents."""
+    __tablename__ = 'kyc_verification_runs'
+    __table_args__ = (
+        db.Index('ix_kyc_run_dealer_created', 'dealer_id', 'created_at'),
+    )
+
+    id              = db.Column(db.Integer, primary_key=True)
+    dealer_id       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    kyc_id          = db.Column(db.Integer, db.ForeignKey('dealer_kyc.id', ondelete='CASCADE'), nullable=False, index=True)
+    trigger         = db.Column(db.String(30), nullable=False)                 # dealer_submit | admin_rerun
+    status          = db.Column(db.String(20), nullable=False, index=True)     # queued | processing | completed | failed
+    attempts        = db.Column(db.Integer, nullable=False, default=0)
+    engine          = db.Column(db.String(50))
+    document_files  = db.Column(db.Text)                                       # JSON {doc_key: filename} checked in this run
+    decision        = db.Column(db.String(20), index=True)                     # approved | rejected | manual_review
+    decision_applied = db.Column(db.Boolean, nullable=False, default=False)    # True if it changed dealer_kyc
+    aadhaar_number_match = db.Column(db.String(20))
+    name_match      = db.Column(db.String(20))
+    name_match_score = db.Column(db.Float)
+    document_quality = db.Column(db.String(20))
+    report          = db.Column(db.Text)                                       # JSON report, masked values only
+    error           = db.Column(db.Text)
+    requested_by    = db.Column(db.String(100))
+    created_at      = db.Column(db.DateTime, default=_now_ist, index=True)
+    started_at      = db.Column(db.DateTime)
+    finished_at     = db.Column(db.DateTime)
+
+    dealer = db.relationship('User', backref=db.backref(
+        'kyc_verification_runs', lazy='dynamic', cascade='all, delete-orphan'))
+    checks = db.relationship('KYCVerificationCheck', backref='run', lazy=True,
+                             cascade='all, delete-orphan', order_by='KYCVerificationCheck.id')
+
+    def __repr__(self):
+        return f'<KYCVerificationRun dealer_id={self.dealer_id} status={self.status} decision={self.decision}>'
+
+
+class KYCVerificationCheck(db.Model):
+    """Result of one check inside a verification run (the verification log)."""
+    __tablename__ = 'kyc_verification_checks'
+
+    id             = db.Column(db.Integer, primary_key=True)
+    run_id         = db.Column(db.Integer, db.ForeignKey('kyc_verification_runs.id', ondelete='CASCADE'),
+                               nullable=False, index=True)
+    check_type     = db.Column(db.String(40), nullable=False)
+    result         = db.Column(db.String(20), nullable=False)                 # passed | failed | manual_review
+    confidence     = db.Column(db.Float)
+    failure_reason = db.Column(db.Text)
+    created_at     = db.Column(db.DateTime, default=_now_ist)
+
+    def __repr__(self):
+        return f'<KYCVerificationCheck run_id={self.run_id} {self.check_type}={self.result}>'
+
+
+class KYCWorkflowState(db.Model):
+    """Admin requests that dealer_kyc has no columns for: re-upload and further review."""
+    __tablename__ = 'kyc_workflow_state'
+
+    id                    = db.Column(db.Integer, primary_key=True)
+    dealer_id             = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+                                      nullable=False, unique=True)
+    reupload_docs         = db.Column(db.String(100))                         # comma-separated doc keys
+    reupload_reason       = db.Column(db.Text)
+    reupload_requested_by = db.Column(db.String(100))
+    reupload_requested_at = db.Column(db.DateTime)
+    further_review        = db.Column(db.Boolean, nullable=False, default=False)
+    further_review_note   = db.Column(db.Text)
+    further_review_by     = db.Column(db.String(100))
+    further_review_at     = db.Column(db.DateTime)
+    updated_at            = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+    dealer = db.relationship('User', backref=db.backref(
+        'kyc_workflow_state', uselist=False, cascade='all, delete-orphan'))
+
+    @property
+    def reupload_doc_list(self) -> list:
+        return [d for d in (self.reupload_docs or '').split(',') if d]
+
+    def __repr__(self):
+        return f'<KYCWorkflowState dealer_id={self.dealer_id}>'
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AUTOMATIC LEAD DISTRIBUTION (lead_distribution/)
+#
+# Additive only: leads.dealer_id stays the assigned dealer. These tables hold the
+# settings, which dealers take part in round-robin, and an append-only history of
+# every assignment.
+# ─────────────────────────────────────────────────────────────────────────────
+class LeadDistributionSettings(db.Model):
+    """Single row (id=1) with the distribution switches and the round-robin position."""
+    __tablename__ = 'lead_distribution_settings'
+
+    id                  = db.Column(db.Integer, primary_key=True)
+    enabled             = db.Column(db.Boolean, nullable=False, default=True)
+    round_robin_enabled = db.Column(db.Boolean, nullable=False, default=True)
+    vehicle_enabled     = db.Column(db.Boolean, nullable=False, default=True)
+    # Round-robin position: the dealer who received the last round-robin lead.
+    last_dealer_id      = db.Column(db.Integer)
+    round_robin_count   = db.Column(db.Integer, nullable=False, default=0)
+    # Only leads with a higher id are distributed automatically, so turning the
+    # feature on never reassigns leads that already existed.
+    baseline_lead_id    = db.Column(db.Integer, nullable=False, default=0)
+    # Bumped by every assignment; the UPDATE serialises concurrent assignments.
+    lock_counter        = db.Column(db.Integer, nullable=False, default=0)
+    updated_by          = db.Column(db.String(100))
+    updated_at          = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+
+class LeadDistributionDealer(db.Model):
+    """Whether a dealer takes part in round-robin. No row means not participating."""
+    __tablename__ = 'lead_distribution_dealers'
+
+    id            = db.Column(db.Integer, primary_key=True)
+    dealer_id     = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
+                              nullable=False, unique=True)
+    participating = db.Column(db.Boolean, nullable=False, default=False)
+    updated_by    = db.Column(db.String(100))
+    updated_at    = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+    dealer = db.relationship('User', backref=db.backref(
+        'lead_distribution', uselist=False, cascade='all, delete-orphan'))
+
+
+class LeadAssignment(db.Model):
+    """Append-only assignment history. Rows are never updated or deleted.
+
+    lead_id and the dealer ids are plain integers (no foreign keys) and dealer
+    names are copied in, so the history survives deletion of the lead or dealer.
+    """
+    __tablename__ = 'lead_assignments'
+
+    id                   = db.Column(db.Integer, primary_key=True)
+    lead_id              = db.Column(db.Integer, nullable=False, index=True)
+    previous_dealer_id   = db.Column(db.Integer)
+    previous_dealer_name = db.Column(db.String(150))
+    new_dealer_id        = db.Column(db.Integer, index=True)
+    new_dealer_name      = db.Column(db.String(150))
+    assignment_type      = db.Column(db.String(20), nullable=False, index=True)
+    # vehicle | round_robin | manual | unassigned | original
+    vehicle_id           = db.Column(db.Integer)
+    reason               = db.Column(db.Text)
+    admin_name           = db.Column(db.String(100))
+    admin_id             = db.Column(db.Integer)          # sub-admin id; None for the super admin
+    # 'auto:<lead_id>' on the first automatic decision, so a lead is distributed once.
+    auto_key             = db.Column(db.String(40), unique=True)
+    created_at           = db.Column(db.DateTime, default=_now_ist, index=True)
+
+    def __repr__(self):
+        return f'<LeadAssignment lead={self.lead_id} {self.assignment_type} -> {self.new_dealer_id}>'
