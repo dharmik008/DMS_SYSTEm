@@ -352,7 +352,7 @@ def start_app():
     print(_c('1;32', line))
     print(f'  Website       {base}/')
     print(f'  Admin panel   {base}/admin/login')
-    print('  Admin login   username: admin    password: admin123')
+    print('  Admin login   username: ADMIN_USERNAME / password: ADMIN_PASSWORD from .env')
     sms = (os.environ.get('SMS_PROVIDER') or 'console').strip().lower()
     if sms == 'console':
         print('  Dealer/user   sign in with mobile + code. TEST MODE: codes appear in this window')

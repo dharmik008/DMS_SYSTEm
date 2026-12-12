@@ -66,56 +66,31 @@
 {% macro panel(frame_counts, default_frames) %}
 <div class="panel-section">
   <div class="panel-section-header" onclick="toggleSection(this)">
-    <span style="background:var(--gold-accent);color:var(--navy);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex-shrink:0"><i class="fas fa-sync-alt"></i></span>
-    <i class="fas fa-car-side" style="color:var(--gold-accent)"></i> 360° Spin View
+    <span class="step-num">4</span>
+    360° View
     <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
   </div>
   <div class="panel-section-body">
-    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px">
-      Drag the car left or right to turn it; it never turns by itself. Upload photos taken around the car together, or build a set from a walkaround video.
-    </div>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Drag direction</span>
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-        <input type="checkbox" id="spinReverse" style="width:16px;height:16px;accent-color:var(--navy)">
-        <span style="font-size:12px;font-weight:600;color:var(--navy)">Reverse</span>
-      </label>
-    </div>
-
-    <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">BACKGROUND</div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Blur behind the car</span>
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
-        <input type="checkbox" id="spinBlurBg" checked style="width:16px;height:16px;accent-color:var(--navy)">
-        <span style="font-size:12px;font-weight:600;color:var(--navy)">After video upload</span>
-      </label>
-    </div>
-    <button type="button" class="btn btn-outline btn-sm" id="btnSpinBlur" style="width:100%">
-      <i class="fas fa-adjust"></i> Blur Background of This Set
-    </button>
-    <div style="font-size:11px;color:var(--text-secondary);margin:6px 0 12px">
-      Keeps the car sharp and blurs everything around it, parked cars included. Takes a few seconds per frame.
-    </div>
-
-    <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">FROM VIDEO</div>
-    <select id="spinFrameCount" class="view-select" aria-label="Frames to extract">
-      {% for count in frame_counts %}
-      <option value="{{ count }}" {% if count == default_frames %}selected{% endif %}>
-        {{ count }} frames{% if count == default_frames %} (recommended){% endif %}
-      </option>
-      {% endfor %}
-    </select>
     <input type="file" id="spinVideoInput" accept="video/mp4,video/quicktime,video/webm,video/x-msvideo,.mp4,.mov,.m4v,.webm,.avi" style="display:none">
-    <button type="button" class="btn btn-outline btn-sm" id="btnSpinVideo" data-spin-video-upload style="width:100%;margin-top:8px">
-      <i class="fas fa-video"></i> Upload Walkaround Video
-    </button>
-    <div style="font-size:11px;color:var(--text-secondary);margin-top:6px">
-      Walk one slow lap around the car with the camera at headlight height. MP4, MOV, WEBM or AVI, up to 100 MB.
+    <div class="studio-actions">
+      <button type="button" class="btn-studio btn-studio-primary" id="btnSpinVideo" data-spin-video-upload>
+        <i class="fas fa-video"></i> Upload Walkaround Video
+      </button>
     </div>
+    <div class="simple-hint" style="margin:6px 0 10px">Walk one slow lap around the car at headlight height. MP4, MOV, WEBM or AVI, up to 100 MB.</div>
+    <label class="simple-row" for="spinFrameCount">
+      <span>Frames</span>
+      <select id="spinFrameCount" class="view-select simple-select" aria-label="Frames to extract">
+        {% for count in frame_counts %}
+        <option value="{{ count }}" {% if count == default_frames %}selected{% endif %}>
+          {{ count }} frames{% if count == default_frames %} (recommended){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </label>
 
-    <div class="studio-actions" style="margin-top:12px">
-      <button type="button" class="btn-studio btn-studio-primary" id="btnOpenSpin">
+    <div class="studio-actions">
+      <button type="button" class="btn-studio btn-studio-outline" id="btnOpenSpin">
         <i class="fas fa-sync-alt"></i> Open 360° View
       </button>
       {# Only shown when Studio was opened from a vehicle (?vehicle_id=X). #}
@@ -127,6 +102,21 @@
         <i class="fas fa-external-link-alt"></i> Open the vehicle’s 360° page
       </a>
     </div>
+
+    <details class="more-opts">
+      <summary>More options</summary>
+      <label class="simple-row">
+        <span>Blur background after video upload</span>
+        <input type="checkbox" id="spinBlurBg" checked style="width:16px;height:16px;accent-color:var(--navy)">
+      </label>
+      <button type="button" class="btn btn-outline btn-sm" id="btnSpinBlur" style="width:100%">
+        <i class="fas fa-adjust"></i> Blur Background of This Set
+      </button>
+      <label class="simple-row" style="margin-top:10px">
+        <span>Reverse drag direction</span>
+        <input type="checkbox" id="spinReverse" style="width:16px;height:16px;accent-color:var(--navy)">
+      </label>
+    </details>
   </div>
 </div>
 {% endmacro %}

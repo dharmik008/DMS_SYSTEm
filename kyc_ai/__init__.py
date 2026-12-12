@@ -16,7 +16,7 @@ submission is sent to manual review, exactly as before this feature.
 """
 import click
 
-from .routes import admin_kyc_ai_bp, dealer_kyc_ai_bp
+from .routes import admin_kyc_ai_bp, auto_verify, dealer_kyc_ai_bp
 from .service import EXTENSION_KEY, VerificationQueue, configure, overview, requeue_stalled_runs
 
 
@@ -25,6 +25,8 @@ def init_app(app) -> None:
     app.extensions[EXTENSION_KEY] = VerificationQueue(app)
     app.register_blueprint(dealer_kyc_ai_bp, url_prefix='/dealer/kyc')
     app.register_blueprint(admin_kyc_ai_bp, url_prefix='/admin/kyc/automation')
+    from admin.routes import require_permission
+    app.add_url_rule('/admin/kyc/auto-verify', 'kyc_auto_verify', require_permission('kyc')(auto_verify))
     # Lets the existing dealer KYC page show the automation status without changing its route.
     app.add_template_global(overview, 'kyc_ai_overview')
 

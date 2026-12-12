@@ -13,7 +13,8 @@ import json
 from datetime import datetime, timedelta
 from math import ceil
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, send_file, session
+from flask import (Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file,
+                   session, url_for)
 from sqlalchemy import or_
 
 from admin.routes import log_admin_action, require_permission, require_permission_api
@@ -128,11 +129,18 @@ def applications():
     page_rows = rows[(page_num - 1) * PER_PAGE:page_num * PER_PAGE]
 
     return render_template(
-        'admin/kyc_automation_list.html', page='kyc_automation', rows=page_rows,
+        'admin/kyc_automation_list.html', page='kyc', rows=page_rows,
         summary=summary, total=total, page_num=page_num, total_pages=total_pages,
         search=search, status_filter=status_filter,
         date_from=request.args.get('from', ''), date_to=request.args.get('to', ''),
         statuses=WORKFLOW_LABELS, pan_result=_pan_result)
+
+
+def auto_verify():
+    """/admin/kyc/auto-verify: the unified page's own address. ?tab=automation opens that section."""
+    if request.args.get('tab') == 'automation':
+        return redirect(url_for('kyc_ai_admin.applications'))
+    return redirect(url_for('admin.kyc_list'))
 
 
 @admin_kyc_ai_bp.route('/<int:dealer_id>')
@@ -147,7 +155,7 @@ def application_detail(dealer_id: int):
                     if check['result'] != CheckResult.PASSED for doc in check['documents']}
     log_admin_action(f'Viewed KYC verification report for dealer {dealer.name}', 'KYC')
     return render_template(
-        'admin/kyc_automation_detail.html', page='kyc_automation', dealer=dealer, item=item,
+        'admin/kyc_automation_detail.html', page='kyc', dealer=dealer, item=item,
         problem_docs=problem_docs,
         kyc=DealerKYC.query.filter_by(dealer_id=dealer_id).first(), runs=runs,
         doc_keys=DOC_KEYS, doc_labels=DOC_LABELS, check_labels=CHECK_LABELS,

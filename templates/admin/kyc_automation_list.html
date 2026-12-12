@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
-{% block title %}KYC Automation — Caryanams Admin{% endblock %}
-{% block page_title %}KYC Automation{% endblock %}
+{% block title %}KYC Auto Verify — Caryanams Admin{% endblock %}
+{% block page_title %}KYC Auto Verify{% endblock %}
 
 {% macro check_badge(result) -%}
   {%- if result == 'passed' -%}<span class="badge badge-green">Passed</span>
@@ -18,11 +18,11 @@
 {% block content %}
 <div class="page-header">
   <div class="page-header-left">
-    <h1>KYC Automation</h1>
+    <h1>KYC Auto Verify</h1>
     <p>Automatic Aadhaar &amp; PAN verification results, with manual review</p>
   </div>
-  <a href="{{ url_for('admin.kyc_list') }}" class="btn btn-outline btn-sm">Classic KYC list</a>
 </div>
+{% set kyc_tab = 'automation' %}{% include 'admin/_kyc_auto_verify_tabs.html' %}
 
 <div class="stats-grid kycai-stats">
   <div class="stat-card"><div class="stat-value">{{ summary.total }}</div><div class="stat-label">Total KYC Applications</div></div>

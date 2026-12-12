@@ -3,6 +3,7 @@
 {% block page_title %}Lead Management{% endblock %}
 
 {% block content %}
+{% set ld_args = lead_filter_args(request.args) %}
 <div class="page-header">
   <div class="page-header-left">
     <h1>Leads</h1>
@@ -11,17 +12,19 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <button onclick="openImportModal()"
       class="btn btn-outline btn-sm"><i class="fas fa-file-upload"></i> Import File</button>
-    <a href="{{ url_for('admin.all_leads', search=search, stage=stage_filter, dealer_id=dealer_filter, export='csv') }}"
+    <a href="{{ url_for('admin.all_leads', search=search, stage=stage_filter, dealer_id=dealer_filter, export='csv', **ld_args) }}"
       class="btn btn-outline btn-sm"><i class="fas fa-file-csv"></i> Export CSV</a>
-    <a href="{{ url_for('admin.all_leads', search=search, stage=stage_filter, dealer_id=dealer_filter, export='xlsx') }}"
+    <a href="{{ url_for('admin.all_leads', search=search, stage=stage_filter, dealer_id=dealer_filter, export='xlsx', **ld_args) }}"
       class="btn btn-outline btn-sm"><i class="fas fa-file-excel"></i> Export Excel</a>
     <a href="{{ url_for('admin.add_lead') }}" class="btn btn-primary btn-sm">+ Add Lead</a>
   </div>
 </div>
 
+{% include 'admin/_lead_distribution_panel.html' %}
+
 <!-- Filters -->
 <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
-  <input type="text" name="search" value="{{ search }}" placeholder="Search name / phone…"
+  <input type="text" name="search" value="{{ search }}" placeholder="Search name / phone / #lead ID…"
     style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;flex:1;min-width:160px;">
   <select name="stage" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;">
     <option value="">All Stages</option>
@@ -35,8 +38,16 @@
     <option value="{{ d.id }}" {% if dealer_filter|string==d.id|string %}selected{% endif %}>{{ d.display_id or ('D' ~ d.id) }} — {{ d.name }}</option>
     {% endfor %}
   </select>
+  <select name="assignment" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;">
+    <option value="">All Assignments</option>
+    {% for value, label in LEAD_ASSIGNMENT_FILTERS.items() %}
+    <option value="{{ value }}" {% if ld_args.get('assignment') == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <input type="text" name="vehicle" value="{{ ld_args.get('vehicle', '') }}" placeholder="Vehicle / listing ID"
+    style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;width:160px;">
   <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-  {% if search or stage_filter or dealer_filter %}
+  {% if search or stage_filter or dealer_filter or ld_args %}
   <a href="{{ url_for('admin.all_leads') }}" class="btn btn-outline btn-sm">Clear</a>
   {% endif %}
 </form>
@@ -59,6 +70,9 @@
     <button onclick="doBulkAssign()" class="btn btn-primary btn-sm">
       <i class="fas fa-user-check"></i> Assign Selected
     </button>
+    <button onclick="ldAutoAssignSelected()" class="btn btn-outline btn-sm" title="Run vehicle-based / round-robin rules on the selected unassigned leads">
+      <i class="fas fa-random"></i> Auto-assign
+    </button>
     <button onclick="clearSelection()" class="btn btn-outline btn-sm">
       <i class="fas fa-times"></i> Clear
     </button>
@@ -78,11 +92,13 @@
       <tr>
         <th style="width:36px;"></th>
         <th>#</th><th>Customer</th><th>Phone</th><th>Stage</th><th>Source</th>
-        <th>Budget</th><th>Dealer</th><th>Agent</th><th>Created</th><th>Actions</th>
+        <th>Budget</th><th>Vehicle</th><th>Dealer</th><th>Assignment</th><th>Agent</th><th>Created</th><th>Actions</th>
       </tr>
     </thead>
     <tbody>
+      {% set ld_rows = lead_latest_assignments(leads) %}
       {% for l in leads %}
+      {% set ld_row = ld_rows.get(l.id) %}
       <tr id="lead-row-{{ l.id }}">
         <td><input type="checkbox" class="lead-check" value="{{ l.id }}" onchange="onCheckChange()"></td>
         <td style="font-size:12px;color:var(--text-2);">#{{ l.id }}</td>
@@ -102,6 +118,13 @@
         </td>
         <td style="font-size:12px;">{{ l.source or '—' }}</td>
         <td style="font-size:13px;">{{ '₹{:,.0f}'.format(l.budget|float) if l.budget else '—' }}</td>
+        <td style="font-size:12px;">
+          {% if l.vehicle %}
+            <div style="font-weight:600;">{{ l.vehicle.make }} {{ l.vehicle.model }}</div>
+            <div style="font-size:10px;color:var(--text-2);">Listing #{{ l.vehicle_id }}</div>
+          {% elif l.vehicle_id %}<span style="color:var(--text-2);">Listing #{{ l.vehicle_id }}</span>
+          {% else %}<span style="color:var(--text-3);">—</span>{% endif %}
+        </td>
         <td>
           {% if l.dealer %}
             <span style="font-size:12px;font-weight:600;">{{ l.dealer.name }}</span>
@@ -109,6 +132,11 @@
           {% else %}
             <span style="color:var(--text-3);font-size:12px;font-style:italic;">Unassigned</span>
           {% endif %}
+        </td>
+        <td style="font-size:12px;white-space:nowrap;">
+          {% set ld_label = lead_assignment_label(l, ld_row) %}
+          <span class="badge {{ {'Vehicle-Based': 'badge-blue', 'Round-Robin': 'badge-purple', 'Manual': 'badge-gray', 'Unassigned': 'badge-orange'}.get(ld_label, 'badge-gray') }}">{{ ld_label }}</span>
+          {% if ld_row and ld_row.created_at %}<div style="font-size:10px;color:var(--text-2);margin-top:3px;">{{ ld_row.created_at.strftime('%d %b %Y, %H:%M') }}</div>{% endif %}
         </td>
         <td>
           {% if l.agent %}
@@ -135,11 +163,16 @@
                     aria-label="Assign Agent"
                     style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#8b5cf6;color:#ffffff;border:none;cursor:pointer;font-size:14px;flex-shrink:0;transition:opacity .15s;">
               <i class="fas fa-user-tie"></i></button>
-            <button onclick="showSingleDealerModal({{ l.id }}, '{{ l.customer_name }}')"
+            <button onclick="showSingleDealerModal({{ l.id }}, {{ l.customer_name|tojson|forceescape }})"
                     title="Assign Dealer"
                     aria-label="Assign Dealer"
                     style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#22c55e;color:#ffffff;border:none;cursor:pointer;font-size:14px;flex-shrink:0;transition:opacity .15s;">
               <i class="fas fa-building"></i></button>
+            <button onclick="ldShowHistory({{ l.id }})"
+                    title="Assignment History"
+                    aria-label="Assignment History"
+                    style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#64748b;color:#ffffff;border:none;cursor:pointer;font-size:14px;flex-shrink:0;transition:opacity .15s;">
+              <i class="fas fa-history"></i></button>
             <button onclick="deleteLead({{ l.id }})"
                     title="Delete Lead"
                     aria-label="Delete Lead"
@@ -149,7 +182,7 @@
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="11" style="text-align:center;padding:32px;color:var(--text-2);">No leads found.</td></tr>
+      <tr><td colspan="13" style="text-align:center;padding:32px;color:var(--text-2);">No leads found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -160,7 +193,7 @@
 {% if total_pages > 1 %}
 <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:20px;flex-wrap:wrap;">
   {% if current_page > 1 %}
-  <a href="{{ url_for('admin.all_leads', page=current_page-1, search=search, stage=stage_filter, dealer_id=dealer_filter) }}"
+  <a href="{{ url_for('admin.all_leads', page=current_page-1, search=search, stage=stage_filter, dealer_id=dealer_filter, **ld_args) }}"
      class="btn btn-outline btn-sm">← Prev</a>
   {% endif %}
 
@@ -168,7 +201,7 @@
     {% if p == current_page %}
     <span style="padding:6px 12px;border-radius:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;">{{ p }}</span>
     {% elif p <= 2 or p >= total_pages-1 or (p >= current_page-2 and p <= current_page+2) %}
-    <a href="{{ url_for('admin.all_leads', page=p, search=search, stage=stage_filter, dealer_id=dealer_filter) }}"
+    <a href="{{ url_for('admin.all_leads', page=p, search=search, stage=stage_filter, dealer_id=dealer_filter, **ld_args) }}"
        style="padding:6px 12px;border-radius:8px;border:1px solid var(--border);font-size:13px;color:var(--text-1);text-decoration:none;background:var(--bg-surface);">{{ p }}</a>
     {% elif p == 3 and current_page > 5 %}
     <span style="color:var(--text-2);">…</span>
@@ -178,7 +211,7 @@
   {% endfor %}
 
   {% if current_page < total_pages %}
-  <a href="{{ url_for('admin.all_leads', page=current_page+1, search=search, stage=stage_filter, dealer_id=dealer_filter) }}"
+  <a href="{{ url_for('admin.all_leads', page=current_page+1, search=search, stage=stage_filter, dealer_id=dealer_filter, **ld_args) }}"
      class="btn btn-outline btn-sm">Next →</a>
   {% endif %}
   <span style="font-size:12px;color:var(--text-2);margin-left:8px;">Showing {{ (current_page-1)*20+1 }}–{{ [current_page*20, total]|min }} of {{ total }}</span>
@@ -463,6 +496,17 @@ async function startImport() {
   </div>
 </div>
 
+<!-- Assignment History Modal -->
+<div id="ldHistoryModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:var(--bg-surface);border-radius:12px;padding:24px;width:860px;max-width:94vw;max-height:80vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:16px;" id="ldHistoryTitle">Assignment History</h3>
+      <button onclick="document.getElementById('ldHistoryModal').style.display='none'" class="btn btn-outline btn-sm">Close</button>
+    </div>
+    <div id="ldHistoryBody" style="font-size:13px;"></div>
+  </div>
+</div>
+
 <!-- Assign to Dealer Modal -->
 <div id="dealerModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
   <div style="background:var(--bg-surface);border-radius:12px;padding:24px;width:400px;max-width:90vw;">
@@ -477,6 +521,10 @@ async function startImport() {
         <option value="{{ d.id }}">{{ d.display_id or ('D' ~ d.id) }} — {{ d.name }}</option>
         {% endfor %}
       </select>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:13px;color:var(--text-2);">Reason (optional, kept in assignment history)</label>
+      <input type="text" id="dealerModalReason" class="form-control" maxlength="500" style="font-size:13px;margin-top:6px;">
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;">
       <button onclick="closeDealerModal()" class="btn btn-outline btn-sm">Cancel</button>
@@ -521,6 +569,7 @@ function showSingleDealerModal(leadId,name){
   document.getElementById('dealerModalLeadId').value=leadId;
   document.getElementById('dealerModalSubtitle').textContent='Lead: '+name;
   document.getElementById('dealerModalSelect').value='';
+  document.getElementById('dealerModalReason').value='';
   document.getElementById('dealerModal').style.display='flex';
 }
 function closeDealerModal(){document.getElementById('dealerModal').style.display='none';}
@@ -529,7 +578,7 @@ function doSingleDealerAssign(){
   const did=document.getElementById('dealerModalSelect').value;
   if(!did){showToast('Please select a dealer','error');return;}
   fetch('/admin/api/leads/bulk-assign-dealer',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({lead_ids:[parseInt(lid)],dealer_id:parseInt(did)})})
+    body:JSON.stringify({lead_ids:[parseInt(lid)],dealer_id:parseInt(did),reason:document.getElementById('dealerModalReason').value.trim()})})
   .then(r=>r.json()).then(d=>{
     if(d.success){closeDealerModal();showToast(d.message,'success');setTimeout(()=>location.reload(),1200);}
     else showToast(d.message||'Failed','error');
@@ -562,6 +611,32 @@ function doAssign(){
     if(d.success){closeAssignModal();showToast(d.message,'success');location.reload();}
     else showToast(d.message||'Failed','error');
   });
+}
+function ldAutoAssignSelected(){
+  const leadIds = Array.from(document.querySelectorAll('.lead-check:checked')).map(c=>parseInt(c.value));
+  if (!leadIds.length) { showToast('No leads selected','error'); return; }
+  fetch({{ url_for('lead_distribution.auto_assign')|tojson }},{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({lead_ids:leadIds})})
+  .then(r=>r.json()).then(d=>{
+    showToast(d.message||'Failed', d.success?'success':'error');
+    if (d.assigned) setTimeout(()=>location.reload(),1500);
+  });
+}
+function ldText(value){ const span=document.createElement('span'); span.textContent=value==null?'—':value; return span.innerHTML; }
+function ldShowHistory(leadId){
+  const body=document.getElementById('ldHistoryBody');
+  document.getElementById('ldHistoryTitle').textContent='Assignment History — Lead #'+leadId;
+  body.innerHTML='Loading…';
+  document.getElementById('ldHistoryModal').style.display='flex';
+  fetch({{ url_for('lead_distribution.history', lead_id=0)|tojson }}.replace(/0\/history$/, leadId+'/history'))
+  .then(r=>r.json()).then(d=>{
+    if(!d.success){ body.textContent=d.message||'Could not load history.'; return; }
+    if(!d.history.length){ body.innerHTML='<p style="color:var(--text-2);">No assignment changes recorded for this lead. It keeps the dealer it was created with.</p>'; return; }
+    body.innerHTML='<div style="overflow-x:auto;"><table class="table"><thead><tr><th>When</th><th>Type</th><th>From</th><th>To</th><th>By</th><th>Reason</th></tr></thead><tbody>'+
+      d.history.map(h=>'<tr><td style="white-space:nowrap;">'+ldText(h.at)+'</td><td>'+ldText(h.type_label)+'</td><td>'+ldText(h.previous_dealer)+
+        '</td><td>'+ldText(h.new_dealer)+'</td><td>'+ldText(h.by)+'</td><td style="font-size:12px;">'+ldText(h.reason)+'</td></tr>').join('')+
+      '</tbody></table></div>';
+  }).catch(()=>{ body.textContent='Network error.'; });
 }
 function showToast(msg,type){
   const t=document.createElement('div');t.textContent=msg;

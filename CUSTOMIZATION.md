@@ -28,7 +28,7 @@ py -3.12 demo_customization_setup.py --sqlite    # one time: sample dealer → P
 py -3.12 run.py --sqlite
 ```
 
-1. Open http://localhost:5000/admin/login → `admin` / `admin123`.
+1. Open http://localhost:5000/admin/login → log in with `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env`.
 2. Dealers → **Rajesh Motors** → **Customize Website**.
 3. Change anything in the tabs on the left. The draft saves itself and the preview
    on the right refreshes. Switch Desktop / Tablet / Mobile above the preview.

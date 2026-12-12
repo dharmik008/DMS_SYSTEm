@@ -1,0 +1,14 @@
+{# Section tabs of the unified "KYC Auto Verify" page. Set kyc_tab to 'verification' or 'automation'. #}
+<div class="kyc-av-tabs" role="tablist">
+  <a role="tab" href="{{ url_for('admin.kyc_list') }}" aria-selected="{{ 'true' if kyc_tab == 'verification' else 'false' }}"
+     class="kyc-av-tab {% if kyc_tab == 'verification' %}active{% endif %}">KYC Verification</a>
+  <a role="tab" href="{{ url_for('kyc_ai_admin.applications') }}" aria-selected="{{ 'true' if kyc_tab == 'automation' else 'false' }}"
+     class="kyc-av-tab {% if kyc_tab == 'automation' %}active{% endif %}">KYC Automation</a>
+</div>
+<style>
+.kyc-av-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:-4px 0 20px; overflow-x:auto; }
+.kyc-av-tab { padding:10px 16px; font-size:13px; font-weight:600; color:var(--text-2); text-decoration:none;
+              border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+.kyc-av-tab:hover { color:var(--text-1); }
+.kyc-av-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+</style>

@@ -206,8 +206,17 @@ def contact():
         if not name or not email or not message:
             flash('Please fill all required fields', 'error')
             return redirect(url_for('user.contact'))
-        
-        # In a real app, send email or store contact message
+
+        # Saved as a marketplace lead with no dealer; automatic distribution assigns it.
+        try:
+            create_lead_from_inquiry(
+                dealer_id=None, source=SOURCE_MARKETPLACE, inquiry_type='contact', name=name,
+                phone=phone, email=email,
+                message=f'{subject}: {message}' if subject else message)
+        except InquiryError as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('user.contact'))
+
         flash('Thank you for your message! We\'ll get back to you soon.', 'success')
         return redirect(url_for('user.contact'))
     

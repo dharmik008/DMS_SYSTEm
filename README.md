@@ -12,7 +12,7 @@
 That's it. The first start installs everything (a few minutes); after that
 it starts in seconds. Your browser opens automatically.
 
-- Admin panel: `http://localhost:5000/admin/login` — username `admin`, password `admin123`
+- Admin panel: `http://localhost:5000/admin/login` — username and password from `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env`
 - Stop: press **Ctrl+C** in the window, or close it
 
 **Needs:** Python 3.9 – 3.12 (3.12 recommended:

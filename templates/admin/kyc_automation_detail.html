@@ -1,6 +1,6 @@
 {% extends 'admin/base.html' %}
 {% block title %}KYC Report — {{ dealer.name }}{% endblock %}
-{% block page_title %}KYC Verification Report{% endblock %}
+{% block page_title %}KYC Auto Verify — Verification Report{% endblock %}
 
 {% macro check_badge(result) -%}
   {%- if result == 'passed' -%}<span class="badge badge-green">Passed</span>
@@ -21,7 +21,7 @@
     <p>{{ dealer.display_id or ('#' ~ dealer.id) }} · {{ dealer.company_name or 'Independent Dealer' }}</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="{{ url_for('kyc_ai_admin.applications') }}" class="btn btn-outline btn-sm">← All applications</a>
+    <a href="{{ url_for('kyc_ai_admin.applications') }}" class="btn btn-outline btn-sm">← KYC Automation</a>
     <a href="{{ url_for('admin.kyc_detail', dealer_id=dealer.id) }}" class="btn btn-outline btn-sm">Per-document review</a>
   </div>
 </div>

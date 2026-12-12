@@ -1,0 +1,107 @@
+{# Automatic Lead Distribution settings, shown on the existing admin Leads page (lead_distribution/). #}
+{% set ld = lead_distribution_overview() %}
+{% set s = ld.settings %}
+<div class="card" id="leadDistPanel" style="margin-bottom:16px;">
+  <div class="card-header" style="cursor:pointer;" onclick="ldTogglePanel()">
+    <span class="card-title"><i class="fas fa-random" style="margin-right:6px;color:var(--accent);"></i>Automatic Lead Distribution</span>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="badge {{ 'badge-green' if s.enabled else 'badge-gray' }}">{{ 'On' if s.enabled else 'Off' }}</span>
+      {% if ld.unassigned %}
+      <a href="{{ url_for('admin.all_leads', assignment='unassigned') }}" onclick="event.stopPropagation()" class="badge badge-orange" style="text-decoration:none;">{{ ld.unassigned }} unassigned</a>
+      {% endif %}
+      <span style="font-size:12px;color:var(--text-2);">
+        Next round-robin dealer:
+        <strong style="color:var(--text-1);">{{ (ld.next_dealer.display_id or 'D' ~ ld.next_dealer.id) ~ ' — ' ~ ld.next_dealer.name if ld.next_dealer else 'none' }}</strong>
+      </span>
+      <i class="fas fa-chevron-down" id="ldChevron" style="font-size:12px;color:var(--text-2);transition:transform .2s;"></i>
+    </div>
+  </div>
+
+  <div id="ldBody" style="display:none;padding:16px 20px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px;">
+      {% for key, field, title, help in [
+        ('enabled', s.enabled, 'Automatic distribution', 'Assign new marketplace enquiries and leads without a dealer.'),
+        ('vehicle', s.vehicle_enabled, 'Vehicle-based assignment', 'Enquiries about a listing go to the dealer who listed it. Highest priority.'),
+        ('round_robin', s.round_robin_enabled, 'Round-robin', 'Everything else rotates among the participating dealers below.')] %}
+      <label style="display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+        <input type="checkbox" {{ 'checked' if field }} onchange="ldSaveSetting('{{ key }}', this)" style="margin-top:3px;">
+        <span><strong style="font-size:13px;">{{ title }}</strong><br><span style="font-size:12px;color:var(--text-2);">{{ help }}</span></span>
+      </label>
+      {% endfor %}
+    </div>
+
+    <div style="display:flex;gap:24px;flex-wrap:wrap;font-size:12px;color:var(--text-2);margin-bottom:12px;">
+      <span>Round-robin pool: <strong style="color:var(--text-1);">{{ ld.pool_size }} dealer{{ '' if ld.pool_size == 1 else 's' }}</strong></span>
+      <span>Last round-robin lead went to: <strong style="color:var(--text-1);">{{ (ld.last_dealer.display_id or 'D' ~ ld.last_dealer.id) ~ ' — ' ~ ld.last_dealer.name if ld.last_dealer else '—' }}</strong></span>
+      <span>Round-robin leads so far: <strong style="color:var(--text-1);">{{ s.round_robin_count }}</strong></span>
+    </div>
+    {% if s.enabled and s.round_robin_enabled and not ld.pool_size %}
+    <div style="font-size:12px;color:var(--orange);margin-bottom:12px;">No dealer is participating in round-robin yet. Leads without a dealer will stay unassigned until you include dealers below.</div>
+    {% endif %}
+
+    <div class="table-wrapper">
+      <table class="table">
+        <thead>
+          <tr><th>Dealer</th><th>Account</th><th>Round-robin</th><th>Total leads</th>
+              <th>Vehicle-Based</th><th>Round-Robin</th><th>Manual</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for row in ld.rows %}
+          <tr>
+            <td><strong style="font-size:13px;">{{ row.dealer.name }}</strong><div style="font-size:11px;color:var(--accent);">{{ row.dealer.display_id or ('D' ~ row.dealer.id) }}</div></td>
+            <td>{% if row.dealer.is_active %}<span class="badge badge-green">Active</span>{% else %}<span class="badge badge-red">Inactive</span>{% endif %}</td>
+            <td>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" {{ 'checked' if row.participating }} onchange="ldSetParticipation({{ row.dealer.id }}, this)">
+                {{ 'Included' if row.participating else 'Excluded' }}
+              </label>
+              {% if row.participating and not row.dealer.is_active %}<div style="font-size:11px;color:var(--orange);">Skipped while inactive</div>{% endif %}
+            </td>
+            <td style="font-weight:600;">{{ row.total_leads }}</td>
+            <td>{{ row.by_type.get('vehicle', 0) }}</td>
+            <td>{{ row.by_type.get('round_robin', 0) }}</td>
+            <td>{{ row.by_type.get('manual', 0) }}</td>
+            <td><a href="{{ url_for('admin.all_leads', dealer_id=row.dealer.id) }}" style="font-size:12px;color:var(--accent);">View leads</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" style="text-align:center;color:var(--text-2);padding:20px;">No dealers yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:11px;color:var(--text-3);margin:10px 0 0;">
+      Counts by type cover leads assigned since automatic distribution was installed. Dealers' own website enquiries and leads they add themselves always stay with that dealer.
+    </p>
+  </div>
+</div>
+
+<script>
+const LD_SETTINGS_URL = {{ url_for('lead_distribution.update_settings')|tojson }};
+const LD_DEALER_URL = {{ url_for('lead_distribution.set_participation', dealer_id=0)|tojson }};
+function ldTogglePanel() {
+  const body = document.getElementById('ldBody');
+  const open = body.style.display === 'none';
+  body.style.display = open ? 'block' : 'none';
+  document.getElementById('ldChevron').style.transform = open ? 'rotate(180deg)' : '';
+  try { sessionStorage.setItem('ldPanelOpen', open ? '1' : ''); } catch (e) {}
+}
+try { if (sessionStorage.getItem('ldPanelOpen')) ldTogglePanel(); } catch (e) {}
+
+function ldPost(url, body) {
+  return fetch(url, {method: 'POST', credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.json().catch(() => ({success: false, message: 'Request failed (' + r.status + ').'})));
+}
+function ldSaveSetting(key, box) {
+  ldPost(LD_SETTINGS_URL, {[key]: box.checked}).then(d => {
+    showToast(d.message || 'Failed', d.success ? 'success' : 'error');
+    if (d.success) setTimeout(() => location.reload(), 700); else box.checked = !box.checked;
+  });
+}
+function ldSetParticipation(dealerId, box) {
+  ldPost(LD_DEALER_URL.replace(/0$/, dealerId), {participating: box.checked}).then(d => {
+    showToast(d.message || 'Failed', d.success ? 'success' : 'error');
+    if (d.success) setTimeout(() => location.reload(), 700); else box.checked = !box.checked;
+  });
+}
+</script>

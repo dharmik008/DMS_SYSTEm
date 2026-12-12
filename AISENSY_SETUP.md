@@ -80,7 +80,7 @@ user account, and tick the policy box. The page should say
 
 The sample dealer (`dealer@caryanams.com`) has mobile 9876543210. To test with your own
 WhatsApp number, change that dealer's mobile in the admin panel
-(http://localhost:5000/admin/login, admin / admin123) on your local database.
+(http://localhost:5000/admin/login, ADMIN_USERNAME / ADMIN_PASSWORD from .env) on your local database.
 
 ## 5. Run the tests
 

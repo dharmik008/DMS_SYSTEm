@@ -119,6 +119,9 @@ def create_lead_from_inquiry(*, dealer_id: int | None, source: str, inquiry_type
             if lead is None:
                 raise
             return lead, False
+        # Vehicle-based / round-robin assignment; never raises, so the saved lead is kept.
+        from lead_distribution import distribute_pending_leads
+        distribute_pending_leads([lead_id])
         return db.session.get(Lead, lead_id), True
     except SQLAlchemyError as exc:
         db.session.rollback()

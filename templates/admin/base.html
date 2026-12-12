@@ -65,13 +65,7 @@
         <span class="nav-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </span>
-        <span>KYC Verification</span>
-      </a>
-      <a href="{{ url_for('kyc_ai_admin.applications') }}" class="nav-item {% if page=='kyc_automation' %}active{% endif %}">
-        <span class="nav-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        </span>
-        <span>KYC Automation</span>
+        <span>KYC Auto Verify</span>
       </a>
       {% endif %}
       {% if _is_super or 'users' in _perms %}

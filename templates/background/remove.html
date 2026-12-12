@@ -123,8 +123,70 @@ input[type=range]     { width:100%; accent-color:var(--navy); }
 .view-angle-badge { position:absolute; top:8px; right:8px; background:rgba(15,36,68,.85); color:#FFD700; font-size:10px; font-weight:800; padding:3px 8px; border-radius:20px; letter-spacing:.5px; text-transform:uppercase; }
 .view-select      { font-size:11px; font-weight:700; border:1.5px solid var(--border); border-radius:6px; padding:3px 6px; background:var(--surface); color:var(--navy); cursor:pointer; margin-top:4px; width:100%; }
 .view-select:focus{ outline:none; border-color:var(--gold-accent); }
+.step-num   { background:var(--navy); color:#fff; border-radius:50%; width:22px; height:22px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; flex-shrink:0; }
+.panel-section-header.open .step-num { background:var(--gold-accent); color:var(--navy); }
+.simple-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; font-size:12px; font-weight:600; color:var(--text-secondary); cursor:pointer; }
+.simple-select { width:auto !important; min-width:150px; margin:0 !important; padding:7px 10px !important; }
+.simple-hint { font-size:11px; color:var(--text-secondary); margin-top:8px; }
+.more-opts { margin-top:10px; border-top:1px dashed var(--border); padding-top:8px; }
+.more-opts > summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--navy); list-style:none; display:flex; align-items:center; gap:6px; padding:2px 0; user-select:none; }
+.more-opts > summary::-webkit-details-marker { display:none; }
+.more-opts > summary::before { content:'▸'; font-size:11px; transition:transform .15s; display:inline-block; }
+.more-opts[open] > summary::before { transform:rotate(90deg); }
+.more-opts[open] > summary { margin-bottom:8px; }
 .angle-restrict-note { font-size:11px; color:var(--text-secondary); padding:8px 12px; background:rgba(255,215,0,.08); border:1px solid var(--gold-accent); border-radius:8px; margin-bottom:10px; }
 .size-info { font-size:11px; color:var(--text-secondary); padding:4px 0; }
+
+/* ── Car Customization ─────────────────────────────────────────────────────── */
+#canvasBody.cc-has-grid  { align-items:flex-start; overflow-y:auto; }
+.cc-slot                 { background:#0f172a; }
+.cc-stage                { position:relative; width:100%; min-height:240px; display:flex; align-items:center; justify-content:center; padding:34px 0 6px; }
+#ccCanvas                { max-width:100%; max-height:62vh; width:auto; height:auto; display:block; border-radius:6px; touch-action:none;
+                           background:repeating-conic-gradient(#1e293b 0 25%, #273449 0 50%) 50%/18px 18px; }
+.cc-toolbar              { position:absolute; top:6px; right:8px; display:flex; gap:4px; z-index:3; }
+.cc-toolbar button       { border:1px solid rgba(255,255,255,.18); background:rgba(15,23,42,.85); color:#e2e8f0; font-size:11px; font-weight:700;
+                           padding:4px 9px !important; min-height:0 !important; border-radius:7px; cursor:pointer; line-height:1.3; }
+.cc-toolbar button:hover:not(:disabled) { border-color:#FFD700; color:#FFD700; }
+.cc-toolbar button.on    { background:#FFD700; color:#0f2444; border-color:#FFD700; }
+.cc-toolbar button:disabled { opacity:.4; cursor:not-allowed; }
+.cc-busy                 { position:absolute; inset:34px 0 6px; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.45); z-index:2; border-radius:6px; }
+.cc-busy.show            { display:flex; }
+.cc-busy span            { background:rgba(15,23,42,.9); color:#fff; font-size:12px; padding:6px 12px; border-radius:20px; display:flex; gap:8px; align-items:center; }
+.cc-busy i               { width:12px; height:12px; border:2px solid #FFD700; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+.cc-hint                 { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.6); color:#fff; font-size:11px; padding:3px 10px; border-radius:20px; white-space:nowrap; pointer-events:none; max-width:94%; overflow:hidden; text-overflow:ellipsis; }
+.cc-tabs                 { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin-bottom:12px; }
+.cc-tabs button          { padding:7px 2px !important; min-height:0 !important; border:1.5px solid var(--border); border-radius:8px; background:var(--surface);
+                           font-size:11px; font-weight:700; color:var(--navy); cursor:pointer; line-height:1.2; }
+.cc-tabs button.active   { background:var(--navy); color:#fff; border-color:var(--navy); }
+.cc-tabs button .cc-dot  { display:inline-block; width:6px; height:6px; border-radius:50%; background:#22c55e; margin-left:3px; vertical-align:middle; visibility:hidden; }
+.cc-tabs button .cc-dot.on { visibility:visible; }
+.cc-pane                 { display:none; }
+.cc-pane.active          { display:block; }
+.cc-row                  { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; font-size:12px; font-weight:600; color:var(--text-secondary); }
+.cc-row select, .cc-row input[type=text] { flex:1; min-width:0; max-width:170px; }
+.cc-input                { width:100%; font-size:12px; padding:6px 8px; border:1.5px solid var(--border); border-radius:8px; background:var(--surface); color:var(--navy); }
+.cc-seg                  { display:grid; gap:4px; margin-bottom:10px; }
+.cc-seg button           { padding:6px 2px !important; min-height:0 !important; border:1.5px solid var(--border); border-radius:8px; background:var(--surface);
+                           font-size:11px; font-weight:700; color:var(--navy); cursor:pointer; }
+.cc-seg button.active    { border-color:var(--gold-accent); background:var(--gold); }
+.cc-switch               { position:relative; width:34px; height:19px; flex-shrink:0; }
+.cc-switch input         { opacity:0; width:0; height:0; }
+.cc-switch span          { position:absolute; inset:0; background:#cbd5e1; border-radius:20px; transition:.2s; cursor:pointer; }
+.cc-switch span::before  { content:''; position:absolute; width:15px; height:15px; left:2px; top:2px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+.cc-switch input:checked + span { background:var(--navy); }
+.cc-switch input:checked + span::before { transform:translateX(15px); }
+.cc-switch input:focus-visible + span { outline:2px solid var(--gold-accent); outline-offset:2px; }
+.cc-note                 { font-size:11px; color:var(--text-secondary); line-height:1.45; margin:2px 0 10px; }
+.cc-note.cc-ok           { color:#15803d; } .cc-note.cc-warn { color:#b45309; } .cc-note.cc-err { color:#b91c1c; }
+.cc-logo-box             { display:flex; align-items:center; gap:10px; padding:8px; border:1.5px dashed var(--border); border-radius:10px; margin-bottom:8px; }
+.cc-logo-box img         { width:56px; height:40px; object-fit:contain; border-radius:6px; background:repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 50%/10px 10px; }
+.flash.flash-error       { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
+@media (max-width: 640px) {
+  .cc-tabs               { grid-template-columns:repeat(3,1fr); }
+  .cc-toolbar            { top:38px; left:8px; right:8px; justify-content:flex-start; flex-wrap:wrap; }
+  .cc-stage              { padding-top:74px; }
+  .cc-busy               { inset:74px 0 6px; }
+}
 </style>
 {% endblock %}
 
@@ -200,6 +262,20 @@ input[type=range]     { width:100%; accent-color:var(--navy); }
               <span><i class="fas fa-wand-magic-sparkles" style="font-size:28px;display:block;text-align:center;margin-bottom:8px;color:var(--border)"></i>Remove BG to preview</span>
             </div>
           </div>
+          <div class="preview-slot cc-slot" style="grid-column:1/-1" id="ccSlot">
+            <span class="preview-label">Car Customization · Live Preview</span>
+            <div class="cc-stage">
+              <div class="cc-toolbar" role="toolbar" aria-label="Customization history and comparison">
+                <button type="button" id="ccCompare" title="Before / After comparison">Before / After</button>
+                <button type="button" id="ccUndo" disabled title="Undo">↶ Undo</button>
+                <button type="button" id="ccRedo" disabled title="Redo">↷ Redo</button>
+                <button type="button" id="ccReset" disabled title="Remove all customizations from this image">Reset</button>
+              </div>
+              <canvas id="ccCanvas" width="1200" height="800" aria-label="Customized car preview"></canvas>
+              <div class="cc-busy" id="ccBusy"><span><i></i><b id="ccBusyText">Processing…</b></span></div>
+              <div class="cc-hint" id="ccHint">Use the Car Customization panel to edit this image</div>
+            </div>
+          </div>
           <div class="preview-slot" style="grid-column:1/-1">
             <span class="preview-label">Final Composite</span>
             <img id="previewFinal" src="" alt="Final" style="display:none;height:240px;width:100%;object-fit:contain">
@@ -251,86 +327,66 @@ input[type=range]     { width:100%; accent-color:var(--navy); }
   <!-- ═══ RIGHT: Controls Panel ════════════════════════════════════════════ -->
   <div class="studio-panel">
 
-    <!-- View Angle Selector -->
+    <!-- Step 1: Remove Background (view of this photo + engine options) -->
     <div class="panel-section">
       <div class="panel-section-header" onclick="toggleSection(this)">
-        <span style="background:var(--gold-accent);color:var(--navy);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0">⬡</span>
-        <i class="fas fa-camera" style="color:var(--gold-accent)"></i> Image View Angle
+        <span class="step-num">1</span>
+        Remove Background
         <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
       </div>
       <div class="panel-section-body">
-        <div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px">
-          Assign each image's view. BG removal only applies to Front, Back, Left, Right &amp; 360° frames.
-        </div>
-        <select id="viewAngleSelect" class="view-select" onchange="setCurrentAngle(this.value)">
-          <option value="front">🔵 Front View</option>
-          <option value="back">🟢 Back View</option>
-          <option value="left">🟡 Left Side</option>
-          <option value="right">🟠 Right Side</option>
-          <option value="spin">🔄 360° Spin Frame</option>
-          <option value="other">⚪ Other (Interior / Detail)</option>
-        </select>
-        <div style="margin-top:10px;display:grid;grid-template-columns:repeat(2,1fr);gap:6px" id="quickAngleBtns">
-          <button class="btn btn-outline btn-sm" onclick="setAngleForAll('front','back','left','right')">
-            <i class="fas fa-check-double"></i> Auto-assign 4 views
-          </button>
-          <button class="btn btn-outline btn-sm" onclick="showAllAngles()">
-            <i class="fas fa-list"></i> Show angles
+        <label class="simple-row" for="viewAngleSelect">
+          <span>This photo is</span>
+          <select id="viewAngleSelect" class="view-select simple-select" onchange="setCurrentAngle(this.value)">
+            <option value="front">Front</option>
+            <option value="back">Back</option>
+            <option value="left">Left side</option>
+            <option value="right">Right side</option>
+            <option value="spin">360° frame</option>
+            <option value="other">Interior / detail</option>
+          </select>
+        </label>
+        <div class="studio-actions">
+          <button class="btn-studio btn-studio-primary" id="btnRemoveBg" disabled>
+            <i class="fas fa-magic"></i> Remove Background
           </button>
         </div>
-      </div>
-    </div>
-
-    <!-- Step 1: Remove Background -->
-    <div class="panel-section">
-      <div class="panel-section-header" onclick="toggleSection(this)">
-        <span style="background:var(--navy);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0">1</span>
-        <i class="fas fa-eraser" style="color:var(--gold-accent)"></i> Remove Background
-        <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
-      </div>
-      <div class="panel-section-body">
-        <!-- Angle restriction note -->
-        <div class="angle-restrict-note">
-          <i class="fas fa-info-circle" style="color:var(--gold-accent)"></i>
-          Background removal applies to <strong>Front, Back, Left, Right &amp; 360° spin</strong> views only.
-        </div>
-        <!-- Quality -->
-        <div style="margin-bottom:10px">
-          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">QUALITY</div>
+        <details class="more-opts">
+          <summary>More options</summary>
+          <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin:4px 0 6px">QUALITY</div>
           <div class="quality-grid">
             <div class="quality-btn" data-quality="draft">Draft</div>
             <div class="quality-btn active" data-quality="standard">Standard</div>
             <div class="quality-btn" data-quality="high">High</div>
             <div class="quality-btn" data-quality="ultra">Ultra HD</div>
           </div>
-        </div>
-        <!-- Engine -->
-        <div style="margin-bottom:12px">
-          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px">ENGINE</div>
+          <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin:10px 0 6px">ENGINE</div>
           <div class="engine-pills">
             <div class="engine-pill active" data-engine="auto">Auto</div>
             <div class="engine-pill" data-engine="rembg">AI (rembg)</div>
             <div class="engine-pill" data-engine="grabcut">GrabCut</div>
           </div>
-        </div>
-        <div class="studio-actions">
-          <button class="btn-studio btn-studio-primary" id="btnRemoveBg" disabled>
-            <i class="fas fa-magic"></i> Remove Background
-          </button>
-        </div>
+          <div id="quickAngleBtns" style="margin-top:10px;display:grid;grid-template-columns:repeat(2,1fr);gap:6px">
+            <button class="btn btn-outline btn-sm" onclick="setAngleForAll('front','back','left','right')">
+              <i class="fas fa-check-double"></i> Auto-assign 4 views
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="showAllAngles()">
+              <i class="fas fa-list"></i> Show views
+            </button>
+          </div>
+          <div class="simple-hint">Works on Front, Back, Left, Right and 360° photos.</div>
+        </details>
       </div>
     </div>
 
-    <!-- Step 2: Choose Background -->
+    <!-- Step 2: Background (presets, car size, apply) -->
     <div class="panel-section">
       <div class="panel-section-header" onclick="toggleSection(this)">
-        <span style="background:var(--navy);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0">2</span>
-        <i class="fas fa-palette" style="color:var(--gold-accent)"></i> Background Style
+        <span class="step-num">2</span>
+        Choose Background
         <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
       </div>
       <div class="panel-section-body">
-        <!-- Studio presets -->
-        <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px">Studio</div>
         <div class="bg-presets" id="bgPresets">
           {% for bg in backgrounds.studio %}
           <div class="bg-preset {% if loop.first %}active{% endif %}" data-bgid="{{ bg.id }}" data-color="{{ bg.color }}">
@@ -339,88 +395,254 @@ input[type=range]     { width:100%; accent-color:var(--navy); }
           </div>
           {% endfor %}
         </div>
-        <!-- Outdoor presets -->
-        <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin:8px 0 6px;text-transform:uppercase;letter-spacing:.5px">Outdoor</div>
-        <div class="bg-presets">
-          {% for bg in backgrounds.outdoor %}
-          <div class="bg-preset" data-bgid="{{ bg.id }}" data-color="{{ bg.color }}">
-            <div class="bg-dot" style="background:{{ bg.color }}"></div>
-            <span>{{ bg.name }}</span>
+        <details class="more-opts">
+          <summary>More backgrounds</summary>
+          <div class="bg-presets">
+            {% for bg in backgrounds.outdoor %}
+            <div class="bg-preset" data-bgid="{{ bg.id }}" data-color="{{ bg.color }}">
+              <div class="bg-dot" style="background:{{ bg.color }}"></div>
+              <span>{{ bg.name }}</span>
+            </div>
+            {% endfor %}
           </div>
-          {% endfor %}
-        </div>
-        <!-- Color Swatches -->
-        <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin:8px 0 6px;text-transform:uppercase;letter-spacing:.5px">Custom Color</div>
-        <div class="swatch-grid">
-          {% for sw in swatches %}
-          <div class="swatch" style="background:{{ sw }}" data-color="{{ sw }}" title="{{ sw }}" onclick="selectSwatch(this)"></div>
-          {% endfor %}
-          <input type="color" id="customColorPicker" style="width:100%;aspect-ratio:1;border:2px solid var(--border);border-radius:6px;cursor:pointer;padding:2px" title="Custom Color">
-        </div>
-        <!-- Upload Custom BG -->
-        <div style="margin-top:10px">
-          <label style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px">Upload Custom Background</label>
+          <div class="swatch-grid" style="margin-top:8px">
+            {% for sw in swatches %}
+            <div class="swatch" style="background:{{ sw }}" data-color="{{ sw }}" title="{{ sw }}" onclick="selectSwatch(this)"></div>
+            {% endfor %}
+            <input type="color" id="customColorPicker" style="width:100%;aspect-ratio:1;border:2px solid var(--border);border-radius:6px;cursor:pointer;padding:2px" title="Custom Color">
+          </div>
           <input type="file" id="customBgInput" accept="image/*" style="display:none">
-          <button class="btn btn-outline btn-sm" style="width:100%;margin-top:6px" onclick="document.getElementById('customBgInput').click()">
+          <button class="btn btn-outline btn-sm" style="width:100%;margin-top:8px" onclick="document.getElementById('customBgInput').click()">
             <i class="fas fa-image"></i> Upload Background Image
           </button>
           <div id="customBgThumb" style="margin-top:8px;display:none">
             <img id="customBgImg" src="" style="width:100%;height:70px;object-fit:cover;border-radius:8px;border:1.5px solid var(--gold-accent)">
           </div>
-        </div>
-      </div>
-    </div>
+        </details>
 
-    <!-- Step 3: Adjust & Composite -->
-    <div class="panel-section">
-      <div class="panel-section-header" onclick="toggleSection(this)">
-        <span style="background:var(--navy);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0">3</span>
-        <i class="fas fa-sliders-h" style="color:var(--gold-accent)"></i> Adjust & Composite
-        <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
-      </div>
-      <div class="panel-section-body">
-        <div class="slider-group">
+        <div class="slider-group" style="margin-top:12px">
           <div class="slider-label">
             <span>Car Size</span><span id="carSizeVal">78%</span>
           </div>
           <input type="range" id="carSize" min="35" max="95" value="78" oninput="document.getElementById('carSizeVal').textContent=this.value+'%'; _saveImageSettings()">
         </div>
-        <div class="slider-group">
-          <div class="slider-label">
-            <span>Lighting</span><span id="lightingVal">1.0×</span>
+        <details class="more-opts">
+          <summary>Lighting &amp; shadow</summary>
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Lighting</span><span id="lightingVal">1.0×</span>
+            </div>
+            <input type="range" id="lighting" min="0.5" max="1.8" step="0.05" value="1.0" oninput="document.getElementById('lightingVal').textContent=parseFloat(this.value).toFixed(2)+'×'; _saveImageSettings()">
           </div>
-          <input type="range" id="lighting" min="0.5" max="1.8" step="0.05" value="1.0" oninput="document.getElementById('lightingVal').textContent=parseFloat(this.value).toFixed(2)+'×'; _saveImageSettings()">
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Shadow</span>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <label class="simple-row">
+            <span>Shadow</span>
             <input type="checkbox" id="shadowToggle" checked style="width:16px;height:16px;accent-color:var(--navy)">
-            <span style="font-size:12px;font-weight:600;color:var(--navy)">Enabled</span>
           </label>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-          <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Use Studio BG</span>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <label class="simple-row">
+            <span>Use studio photo background</span>
             <input type="checkbox" id="useStaticBg" checked style="width:16px;height:16px;accent-color:var(--navy)" onchange="if(this.checked){document.getElementById('useBlurBg').checked=false;}">
-            <span style="font-size:12px;font-weight:600;color:var(--navy)">ba1_studio.jpg</span>
           </label>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <span style="font-size:12px;font-weight:600;color:var(--text-secondary)">Blur Real Background</span>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <label class="simple-row">
+            <span>Blur real background instead</span>
             <input type="checkbox" id="useBlurBg" style="width:16px;height:16px;accent-color:var(--navy)" onchange="if(this.checked){document.getElementById('useStaticBg').checked=false;}">
-            <span style="font-size:12px;font-weight:600;color:var(--navy)">Like number-plate blur</span>
           </label>
-        </div>
-        <div class="studio-actions">
+        </details>
+        <div class="studio-actions" style="margin-top:12px">
           <button class="btn-studio btn-studio-gold" id="btnApplyBg" disabled>
-            <i class="fas fa-layer-group"></i> Apply Background (This Image Only)
+            <i class="fas fa-layer-group"></i> Apply Background
           </button>
           <!-- Apply to All hidden: background applies only to the selected image, not to other images -->
           <button class="btn-studio btn-studio-outline" id="btnApplyAll" disabled style="display:none;">
             <i class="fas fa-images"></i> Apply to All Images
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Car Customization: blur, car mask, number plate, logo, export -->
+    <div class="panel-section" id="ccPanel">
+      <div class="panel-section-header" onclick="toggleSection(this)">
+        <span class="step-num">3</span>
+        Car Customization
+        <i class="fas fa-chevron-down" style="margin-left:auto;font-size:11px;transition:.2s"></i>
+      </div>
+      <div class="panel-section-body">
+        <div class="cc-tabs" role="tablist">
+          <button type="button" class="active" data-tab="blur" role="tab">Blur<span class="cc-dot" data-dot="blur"></span></button>
+          <button type="button" data-tab="mask" role="tab">Car Mask<span class="cc-dot" data-dot="mask"></span></button>
+          <button type="button" data-tab="plate" role="tab">Plate<span class="cc-dot" data-dot="plate"></span></button>
+          <button type="button" data-tab="logo" role="tab">Logo<span class="cc-dot" data-dot="logo"></span></button>
+          <button type="button" data-tab="export" role="tab">Export</button>
+        </div>
+
+        <!-- 1. Car background blur -->
+        <div class="cc-pane active" data-pane="blur">
+          <label class="cc-row"><span>Blur the background</span><span class="cc-switch"><input type="checkbox" data-cc="blur.enabled"><span></span></span></label>
+          <div class="cc-seg" style="grid-template-columns:repeat(4,1fr)" id="ccBlurLevels">
+            <button type="button" data-level="low">Low</button>
+            <button type="button" data-level="medium">Medium</button>
+            <button type="button" data-level="high">High</button>
+            <button type="button" data-level="custom">Custom</button>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Blur Intensity</span><span data-cc-label="blur.amount">50%</span></div>
+            <input type="range" data-cc="blur.amount" data-suffix="%" min="5" max="100" step="1" value="50">
+          </div>
+        </div>
+
+        <!-- 2. Car masking -->
+        <div class="cc-pane" data-pane="mask">
+          <div class="studio-actions" style="margin-bottom:8px">
+            <button type="button" class="btn-studio btn-studio-primary" id="ccDetectCar" disabled>
+              <i class="fas fa-crosshairs"></i> Detect Car
+            </button>
+          </div>
+          <div class="cc-note" id="ccMaskStatus">Finds the car (uses Remove Background credits).</div>
+          <label class="cc-row"><span>Car masking</span><span class="cc-switch"><input type="checkbox" data-cc="mask.enabled"><span></span></span></label>
+          <div class="cc-row"><span>Background behind the car</span>
+            <select class="cc-input" data-cc="mask.background">
+              <option value="original">Keep original</option>
+              <option value="transparent">Transparent (PNG)</option>
+              <option value="white">White</option>
+              <option value="color">Colour…</option>
+              <option value="image">Image…</option>
+            </select>
+          </div>
+          <div id="ccMaskImageRow" style="display:none;margin-bottom:10px">
+            <input type="file" id="ccBgImageInput" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" style="display:none">
+            <div style="display:flex;gap:10px;align-items:center">
+              <img id="ccBgImagePreview" alt="" style="width:64px;height:42px;object-fit:cover;border-radius:6px;border:1.5px solid var(--border);display:none">
+              <button type="button" class="btn btn-outline btn-sm" id="ccBgImageUpload" style="flex:1"><i class="fas fa-image"></i> Upload Background Image</button>
+            </div>
+            <div class="simple-hint">Used for all photos.</div>
+          </div>
+          <div class="cc-row" id="ccMaskColorRow" style="display:none"><span>Colour</span>
+            <input type="color" data-cc="mask.color" value="#f1f5f9" style="width:44px;height:28px;border:1.5px solid var(--border);border-radius:6px;padding:1px">
+          </div>
+          <details class="more-opts">
+          <summary>Refine edges</summary>
+          <label class="cc-row"><span>Show mask overlay</span><span class="cc-switch"><input type="checkbox" id="ccShowMask"><span></span></span></label>
+          <label class="cc-row"><span>Keep windows &amp; gaps solid</span><span class="cc-switch"><input type="checkbox" data-cc="mask.fillHoles"><span></span></span></label>
+          <div class="slider-group">
+            <div class="slider-label"><span>Grow / Shrink Edge</span><span data-cc-label="mask.grow">0 px</span></div>
+            <input type="range" data-cc="mask.grow" data-suffix=" px" min="-12" max="12" step="1" value="0">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Edge Softness</span><span data-cc-label="mask.feather">1 px</span></div>
+            <input type="range" data-cc="mask.feather" data-suffix=" px" min="0" max="12" step="1" value="1">
+          </div>
+          <div class="cc-seg" style="grid-template-columns:repeat(3,1fr)" id="ccBrushModes">
+            <button type="button" data-brush="off" class="active">No brush</button>
+            <button type="button" data-brush="restore">Restore car</button>
+            <button type="button" data-brush="erase">Erase</button>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Brush Size</span><span id="ccBrushSizeVal">30 px</span></div>
+            <input type="range" id="ccBrushSize" min="4" max="150" step="1" value="30">
+          </div>
+          <div class="simple-hint">Paint on the preview: Restore car brings back missed parts, Erase removes leftover background.</div>
+          </details>
+        </div>
+
+        <!-- 3. Number plate masking -->
+        <div class="cc-pane" data-pane="plate">
+          <div class="studio-actions" style="margin-bottom:8px">
+            <button type="button" class="btn-studio btn-studio-primary" id="ccDetectPlate" disabled>
+              <i class="fas fa-search"></i> Detect Number Plate
+            </button>
+          </div>
+          <div class="cc-note" id="ccPlateStatus">Drag the box to adjust it.</div>
+          <label class="cc-row"><span>Number plate masking</span><span class="cc-switch"><input type="checkbox" data-cc="plate.enabled"><span></span></span></label>
+          <div class="cc-seg" style="grid-template-columns:repeat(3,1fr)" id="ccPlateModes">
+            <button type="button" data-plate="blur">Blur</button>
+            <button type="button" data-plate="hide">Hide</button>
+            <button type="button" data-plate="solid">Solid</button>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Intensity</span><span data-cc-label="plate.intensity">90%</span></div>
+            <input type="range" data-cc="plate.intensity" data-suffix="%" min="20" max="100" step="1" value="90">
+          </div>
+          <div id="ccPlateSolidOpts">
+            <div class="cc-row"><span>Overlay colour</span>
+              <input type="color" data-cc="plate.color" value="#0f2444" style="width:44px;height:28px;border:1.5px solid var(--border);border-radius:6px;padding:1px">
+            </div>
+            <div class="cc-row"><span>Overlay text</span>
+              <input type="text" class="cc-input" data-cc="plate.text" maxlength="24" placeholder="Optional, e.g. dealer name">
+            </div>
+          </div>
+          <details class="more-opts">
+            <summary>Extra coverage</summary>
+            <div class="slider-group">
+              <div class="slider-label"><span>Extra Coverage</span><span data-cc-label="plate.padding">8%</span></div>
+              <input type="range" data-cc="plate.padding" data-suffix="%" min="0" max="40" step="1" value="8">
+            </div>
+          </details>
+        </div>
+
+        <!-- 4. Car logo replacement -->
+        <div class="cc-pane" data-pane="logo">
+          <div class="studio-actions" style="margin-bottom:8px">
+            <button type="button" class="btn-studio btn-studio-primary" id="ccFindLogo" disabled>
+              <i class="fas fa-bullseye"></i> Find Manufacturer Logo
+            </button>
+          </div>
+          <div class="cc-note" id="ccLogoStatus">Upload your logo, then drag the box onto the car's logo.</div>
+          <div class="cc-logo-box">
+            <img id="ccLogoPreview" alt="Replacement logo" style="display:none">
+            <div style="flex:1;font-size:11px;color:var(--text-secondary)" id="ccLogoInfo">Transparent PNG works best. Used for all photos.</div>
+          </div>
+          <input type="file" id="ccLogoInput" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" style="display:none">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+            <button type="button" class="btn btn-outline btn-sm" id="ccLogoUpload"><i class="fas fa-upload"></i> Upload Logo</button>
+            <button type="button" class="btn btn-outline btn-sm" id="ccLogoReset" disabled><i class="fas fa-undo"></i> Reset Original Logo</button>
+          </div>
+          <label class="cc-row"><span>Replace logo</span><span class="cc-switch"><input type="checkbox" data-cc="logo.enabled"><span></span></span></label>
+          <div class="slider-group">
+            <div class="slider-label"><span>Logo Size</span><span data-cc-label="logo.size">90%</span></div>
+            <input type="range" data-cc="logo.size" data-suffix="%" min="20" max="250" step="1" value="90">
+          </div>
+          <details class="more-opts">
+          <summary>Position, rotation &amp; look</summary>
+          <label class="cc-row"><span>Hide the original logo underneath</span><span class="cc-switch"><input type="checkbox" data-cc="logo.cover"><span></span></span></label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <div class="slider-group">
+              <div class="slider-label"><span>Move X</span><span data-cc-label="logo.dx">0%</span></div>
+              <input type="range" data-cc="logo.dx" data-suffix="%" min="-100" max="100" step="1" value="0">
+            </div>
+            <div class="slider-group">
+              <div class="slider-label"><span>Move Y</span><span data-cc-label="logo.dy">0%</span></div>
+              <input type="range" data-cc="logo.dy" data-suffix="%" min="-100" max="100" step="1" value="0">
+            </div>
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Rotation</span><span data-cc-label="logo.rotation">0°</span></div>
+            <input type="range" data-cc="logo.rotation" data-suffix="°" min="-180" max="180" step="1" value="0">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span>Opacity</span><span data-cc-label="logo.opacity">100%</span></div>
+            <input type="range" data-cc="logo.opacity" data-suffix="%" min="10" max="100" step="1" value="100">
+          </div>
+          <label class="cc-row"><span>Match the car's lighting</span><span class="cc-switch"><input type="checkbox" data-cc="logo.shading"><span></span></span></label>
+          </details>
+        </div>
+
+        <!-- 6. Export -->
+        <div class="cc-pane" data-pane="export">
+          <div class="cc-seg" style="grid-template-columns:1fr 1fr" id="ccFormats">
+            <button type="button" data-format="jpg" class="active">JPG</button>
+            <button type="button" data-format="png">PNG</button>
+          </div>
+          <div class="cc-note" id="ccFormatNote"></div>
+          <div class="studio-actions">
+            <button type="button" class="btn-studio btn-studio-gold" id="ccDownload" disabled>
+              <i class="fas fa-download"></i> Download Image
+            </button>
+          </div>
+          <div class="cc-note" id="ccExportInfo"></div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" id="ccApplyAll" style="width:100%;margin-top:12px" disabled>
+          <i class="fas fa-clone"></i> Apply these settings to all photos
+        </button>
       </div>
     </div>
 
@@ -565,6 +787,7 @@ function showUploadedImages(data) {
   document.getElementById('btnBatchProcess').disabled  = false;
   document.getElementById('batchCount').textContent    = images.length;
   window.studio360.imagesChanged();
+  if (window.carCustomizer) window.carCustomizer.onImagesChanged();
 }
 
 // ─── View Angle Management ────────────────────────────────────────────────────
@@ -593,6 +816,17 @@ function showAllAngles() {
 }
 
 // ─── Thumbnail Strip ──────────────────────────────────────────────────────────
+// Cut-outs (nobg_*.png) are saved in static/processed/, but the single
+// remove-bg endpoint links them under /static/images/uploads/ and the batch
+// endpoint returns the file's disk path. Turn both into the real public URL.
+function cutoutUrl(url) {
+  if (!url) return url;
+  url = url.replace(/\\/g, '/');
+  const inStatic = url.lastIndexOf('/static/');
+  if (inStatic > 0) url = url.slice(inStatic);
+  return url.replace(/^\/static\/images\/uploads\/(nobg_[^/?#]+)/, '/static/processed/$1');
+}
+
 const VIEW_ANGLE_LABELS = { front: 'Front', back: 'Back', left: 'Left', right: 'Right', spin: '360°', other: 'Other' };
 const VIEW_ANGLES_WITH_BG = new Set(['front', 'back', 'left', 'right', 'spin']);
 
@@ -675,6 +909,7 @@ function selectImage(idx) {
 
   // Restore per-image lighting & car-size slider values
   _restoreImageSettings(img.id);
+  if (window.carCustomizer) window.carCustomizer.onSelect();
 }
 
 // ─── Remove Background ────────────────────────────────────────────────────────
@@ -704,14 +939,15 @@ document.getElementById('btnRemoveBg').addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) { alert(data.error || 'Failed'); hideOverlay(); return; }
 
-    img.nobg_url = data.nobg_url;
+    img.nobg_url = cutoutUrl(data.nobg_url);
     img.bg_removed = data.bg_removed;
-    document.getElementById('previewNobg').src           = data.nobg_url + '?t=' + Date.now();
+    document.getElementById('previewNobg').src           = img.nobg_url + '?t=' + Date.now();
     document.getElementById('previewNobg').style.display  = 'block';
     document.getElementById('nobgPlaceholder').style.display = 'none';
     document.getElementById('btnApplyBg').disabled       = false;
     document.getElementById('btnApplyAll').disabled      = false;
     renderThumbs();
+    if (window.carCustomizer) window.carCustomizer.refresh();
     flashSuccess(data.bg_removed ? `Background removed (${data.method})` : 'Original kept (no BG detected)');
   } catch(e) {
     alert('Error: ' + e.message);
@@ -742,13 +978,14 @@ document.getElementById('btnBatchProcess').addEventListener('click', async () =>
     data.results.forEach(r => {
       const img = images.find(i => i.id === r.id);
       if (img && r.success && r.nobg_path) {
-        img.nobg_url = '/'+r.nobg_path.replace(/\\/g,'/');
+        img.nobg_url = cutoutUrl('/'+r.nobg_path.replace(/\\/g,'/'));
         img.bg_removed = r.bg_removed;
       }
     });
     selectImage(activeIdx);
     renderThumbs();
     flashSuccess(`Batch done: ${data.done}/${data.total} processed`);
+    if (window.carCustomizer) window.carCustomizer.refresh();
   } catch(e) {
     alert('Error: ' + e.message);
   }
@@ -919,6 +1156,7 @@ document.getElementById('btnClearAll').addEventListener('click', () => {
   const badge = document.getElementById('viewAngleBadge');
   if (badge) badge.style.display = 'none';
   window.studio360.imagesChanged();
+  if (window.carCustomizer) window.carCustomizer.onImagesChanged();
 });
 
 // ─── Download + Gallery ───────────────────────────────────────────────────────
@@ -994,12 +1232,29 @@ async function saveToInventory() {
 }
 
 // ─── Collapse Sections ────────────────────────────────────────────────────────
-function toggleSection(header) {
+function setSectionOpen(header, open) {
   const body = header.nextElementSibling;
   const icon = header.querySelector('.fa-chevron-down');
-  body.classList.toggle('collapsed');
-  if (icon) icon.style.transform = body.classList.contains('collapsed') ? 'rotate(-90deg)' : '';
+  body.classList.toggle('collapsed', !open);
+  header.classList.toggle('open', open);
+  if (icon) icon.style.transform = open ? '' : 'rotate(-90deg)';
 }
+
+// One section open at a time, so the panel stays short.
+function toggleSection(header) {
+  const opening = header.nextElementSibling.classList.contains('collapsed');
+  if (opening) {
+    document.querySelectorAll('.studio-panel .panel-section-header').forEach(other => {
+      if (other !== header) setSectionOpen(other, false);
+    });
+  }
+  setSectionOpen(header, opening);
+}
+
+// Start with only step 1 open.
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.studio-panel .panel-section-header').forEach((header, i) => setSectionOpen(header, i === 0));
+});
 
 // ─── Overlay ─────────────────────────────────────────────────────────────────
 function showOverlay(text, sub) {
@@ -1021,6 +1276,1115 @@ function flashSuccess(msg) {
   fc.appendChild(div);
   setTimeout(() => div.remove(), 5000);
 }
+
+function flashError(msg) {
+  const div = document.createElement('div');
+  div.className = 'flash flash-error';
+  div.innerHTML = '<i class="fas fa-exclamation-circle"></i> <span></span> <button onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>';
+  div.querySelector('span').textContent = msg;
+  let fc = document.querySelector('.flash-container');
+  if (!fc) { fc = document.createElement('div'); fc.className = 'flash-container'; document.querySelector('.page-content').prepend(fc); }
+  fc.appendChild(div);
+  setTimeout(() => div.remove(), 8000);
+}
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// Car Customization — background blur, car masking, number-plate masking and
+// logo replacement on the selected Studio image.
+//
+// Detection reuses the existing Studio endpoints: the car mask is the cut-out
+// from /studio/api/remove-bg/<id>, and the plate box comes from
+// /studio/api/detect-plate/<id>. All effects are drawn in the browser on top
+// of the untouched original, so every effect can be undone and the original
+// upload is never modified.
+// ═══════════════════════════════════════════════════════════════════════════
+window.carCustomizer = (function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
+  const PREVIEW_MAX_SIDE = 1400;
+  const EXPORT_MAX_SIDE = 8000;
+  const MASK_WORK_MAX_SIDE = 2400;
+  const BLUR_LEVELS = { low: 25, medium: 50, high: 80 };
+  const LOGO_MAX_BYTES = 5 * 1024 * 1024;
+  const BG_IMAGE_MAX_BYTES = 15 * 1024 * 1024;
+  const HISTORY_LIMIT = 60;
+  const DEFAULTS = {
+    blur: { enabled: false, level: 'medium', amount: 50 },
+    mask: { enabled: false, background: 'original', color: '#f1f5f9', fillHoles: true, grow: 0, feather: 1, strokes: [] },
+    plate: { enabled: false, mode: 'blur', intensity: 90, padding: 8, color: '#0f2444', text: '', box: null },
+    logo: { enabled: false, cover: true, box: null, size: 90, dx: 0, dy: 0, rotation: 0, opacity: 100, shading: true },
+  };
+
+  // ── Per-image state with undo / redo ──────────────────────────────────────
+  const sessions = new Map();          // image id → { history: [json], index, state }
+  function session(img) {
+    if (!sessions.has(img.id)) {
+      const json = JSON.stringify(DEFAULTS);
+      sessions.set(img.id, { history: [json], index: 0, state: JSON.parse(json) });
+    }
+    return sessions.get(img.id);
+  }
+  function active() { return images[activeIdx] || null; }
+  function state() { const img = active(); return img ? session(img).state : null; }
+  function commit() {
+    const img = active();
+    if (!img) return;
+    const s = session(img);
+    const json = JSON.stringify(s.state);
+    if (json === s.history[s.index]) return;
+    s.history = s.history.slice(0, s.index + 1);
+    s.history.push(json);
+    if (s.history.length > HISTORY_LIMIT) s.history.shift();
+    s.index = s.history.length - 1;
+    updateUi();
+  }
+  function travel(step) {
+    const img = active();
+    if (!img) return;
+    const s = session(img);
+    const next = s.index + step;
+    if (next < 0 || next >= s.history.length) return;
+    s.index = next;
+    s.state = JSON.parse(s.history[next]);
+    syncControls();
+    refresh();
+  }
+  function getPath(obj, path) { return path.split('.').reduce((o, k) => (o ? o[k] : undefined), obj); }
+  function setPath(obj, path, value) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    keys.reduce((o, k) => o[k], obj)[last] = value;
+  }
+
+  // ── Images ────────────────────────────────────────────────────────────────
+  const imageCache = new Map();
+  function loadImage(url) {
+    if (!url) return Promise.resolve(null);
+    if (!imageCache.has(url)) {
+      imageCache.set(url, new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => { imageCache.delete(url); reject(new Error('Could not load the image')); };
+        el.src = url;
+      }));
+    }
+    return imageCache.get(url);
+  }
+  function canvasOf(w, h) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    return c;
+  }
+
+  // Canvas filter support, tested by drawing (some Safari versions accept the
+  // property but ignore it).
+  const canvasFilterWorks = (() => {
+    try {
+      const c = canvasOf(9, 1);
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      cx.filter = 'blur(2px)';
+      cx.fillRect(4, 0, 1, 1);
+      return cx.getImageData(1, 0, 1, 1).data[3] > 0;
+    } catch (e) {
+      return false;
+    }
+  })();
+  function drawBlurred(ctx, source, x, y, w, h, radius) {
+    if (radius < 0.5) { ctx.drawImage(source, x, y, w, h); return; }
+    if (canvasFilterWorks) {
+      ctx.save();
+      ctx.filter = `blur(${radius}px)`;
+      ctx.drawImage(source, x, y, w, h);
+      ctx.restore();
+      return;
+    }
+    // Fallback: scale down and back up.
+    const factor = Math.max(1.5, radius / 2);
+    const small = canvasOf(w / factor, h / factor);
+    const sc = small.getContext('2d');
+    sc.imageSmoothingQuality = 'high';
+    sc.drawImage(source, 0, 0, small.width, small.height);
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(small, x, y, w, h);
+    ctx.restore();
+  }
+
+  // ── Car mask ──────────────────────────────────────────────────────────────
+  // Separable box blur on an alpha channel; three passes approximate a Gaussian.
+  function blurAlpha(alpha, w, h, radius, passes) {
+    const r = Math.round(radius);
+    if (r < 1) return alpha;
+    let src = alpha, dst = new Uint8ClampedArray(alpha.length);
+    for (let p = 0; p < passes; p++) {
+      for (let y = 0; y < h; y++) {                         // horizontal
+        const row = y * w;
+        let sum = 0;
+        for (let x = -r; x <= r; x++) sum += src[row + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          dst[row + x] = sum / (2 * r + 1);
+          sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+        }
+      }
+      [src, dst] = [dst, src];
+      for (let x = 0; x < w; x++) {                         // vertical
+        let sum = 0;
+        for (let y = -r; y <= r; y++) sum += src[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          dst[y * w + x] = sum / (2 * r + 1);
+          sum += src[Math.min(h - 1, y + r + 1) * w + x] - src[Math.max(0, y - r) * w + x];
+        }
+      }
+      [src, dst] = [dst, src];
+    }
+    return src;
+  }
+  // Make transparent areas fully enclosed by the car (windows, gaps between
+  // spokes) solid, so the background effect never eats into the car.
+  function fillHoles(alpha, w, h) {
+    const outside = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let head = 0, tail = 0;
+    const push = i => { if (!outside[i] && alpha[i] < 128) { outside[i] = 1; queue[tail++] = i; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (head < tail) {
+      const i = queue[head++], x = i % w;
+      if (x > 0) push(i - 1);
+      if (x < w - 1) push(i + 1);
+      if (i >= w) push(i - w);
+      if (i < (h - 1) * w) push(i + w);
+    }
+    for (let i = 0; i < alpha.length; i++) if (!outside[i] && alpha[i] < 255) alpha[i] = 255;
+  }
+
+  const maskCache = new Map();
+  // Returns a canvas whose alpha is the refined car mask, at most maxSide pixels.
+  async function buildMask(img, mask, maxSide) {
+    const cutout = await loadImage(img.nobg_url);
+    const key = JSON.stringify([img.nobg_url, maxSide, mask.fillHoles, mask.grow, mask.feather, mask.strokes]);
+    if (maskCache.has(key)) return maskCache.get(key);
+    const scale = Math.min(1, maxSide / Math.max(cutout.naturalWidth, cutout.naturalHeight));
+    const c = canvasOf(cutout.naturalWidth * scale, cutout.naturalHeight * scale);
+    const w = c.width, h = c.height;
+    const cx = c.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(cutout, 0, 0, w, h);
+    for (const stroke of mask.strokes) {
+      cx.save();
+      cx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+      cx.strokeStyle = '#fff';
+      cx.lineCap = cx.lineJoin = 'round';
+      cx.lineWidth = Math.max(1, stroke.size * w);
+      cx.beginPath();
+      stroke.points.forEach(([px, py], i) => (i ? cx.lineTo(px * w, py * h) : cx.moveTo(px * w, py * h)));
+      if (stroke.points.length === 1) cx.lineTo(stroke.points[0][0] * w + 0.01, stroke.points[0][1] * h);
+      cx.stroke();
+      cx.restore();
+    }
+    const data = cx.getImageData(0, 0, w, h);
+    let alpha = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = data.data[i * 4 + 3];
+    if (mask.fillHoles) fillHoles(alpha, w, h);
+    const pxScale = w / cutout.naturalWidth;               // settings are in original-image pixels
+    if (mask.grow) {
+      const blurred = blurAlpha(alpha, w, h, Math.abs(mask.grow) * pxScale, 1);
+      const grow = mask.grow > 0;
+      for (let i = 0; i < alpha.length; i++) {
+        const v = blurred[i];
+        alpha[i] = grow ? Math.min(255, v * 6) : Math.max(0, (v - 214) * 6.2);
+      }
+    }
+    if (mask.feather) alpha = blurAlpha(alpha, w, h, mask.feather * pxScale, 3);
+    for (let i = 0; i < alpha.length; i++) {
+      data.data[i * 4] = data.data[i * 4 + 1] = data.data[i * 4 + 2] = 255;
+      data.data[i * 4 + 3] = alpha[i];
+    }
+    cx.putImageData(data, 0, 0);
+    if (maskCache.size > 8) maskCache.delete(maskCache.keys().next().value);
+    maskCache.set(key, c);
+    return c;
+  }
+
+  // ── Fill an area from its surroundings (push-pull inpainting) ─────────────
+  // hole[i] = 1 marks pixels to replace. Works on an ImageData in place.
+  function inpaint(imageData, hole) {
+    let w = imageData.width, h = imageData.height;
+    const px = imageData.data;
+    let level = { w, h, c: new Float32Array(w * h * 3), wt: new Float32Array(w * h) };
+    for (let i = 0; i < w * h; i++) {
+      if (!hole[i]) { level.c[i * 3] = px[i * 4]; level.c[i * 3 + 1] = px[i * 4 + 1]; level.c[i * 3 + 2] = px[i * 4 + 2]; level.wt[i] = 1; }
+    }
+    const levels = [level];
+    while (level.w > 1 || level.h > 1) {                    // push: average valid pixels into coarser levels
+      const nw = Math.ceil(level.w / 2), nh = Math.ceil(level.h / 2);
+      const next = { w: nw, h: nh, c: new Float32Array(nw * nh * 3), wt: new Float32Array(nw * nh) };
+      for (let y = 0; y < level.h; y++) {
+        for (let x = 0; x < level.w; x++) {
+          const i = y * level.w + x, wt = level.wt[i];
+          if (!wt) continue;
+          const j = (y >> 1) * nw + (x >> 1);
+          next.c[j * 3] += level.c[i * 3] * wt; next.c[j * 3 + 1] += level.c[i * 3 + 1] * wt; next.c[j * 3 + 2] += level.c[i * 3 + 2] * wt;
+          next.wt[j] += wt;
+        }
+      }
+      for (let j = 0; j < nw * nh; j++) {
+        const wt = next.wt[j];
+        if (wt) { next.c[j * 3] /= wt; next.c[j * 3 + 1] /= wt; next.c[j * 3 + 2] /= wt; next.wt[j] = Math.min(1, wt); }
+      }
+      levels.push(next);
+      level = next;
+    }
+    for (let l = levels.length - 2; l >= 0; l--) {          // pull: fill gaps from the coarser level
+      const fine = levels[l], coarse = levels[l + 1];
+      for (let y = 0; y < fine.h; y++) {
+        for (let x = 0; x < fine.w; x++) {
+          const i = y * fine.w + x, wt = fine.wt[i];
+          if (wt >= 1) continue;
+          const fx = Math.min(coarse.w - 1, Math.max(0, (x + 0.5) / 2 - 0.5));
+          const fy = Math.min(coarse.h - 1, Math.max(0, (y + 0.5) / 2 - 0.5));
+          const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(coarse.w - 1, x0 + 1), y1 = Math.min(coarse.h - 1, y0 + 1);
+          const ax = fx - x0, ay = fy - y0;
+          for (let k = 0; k < 3; k++) {
+            const v = (coarse.c[(y0 * coarse.w + x0) * 3 + k] * (1 - ax) + coarse.c[(y0 * coarse.w + x1) * 3 + k] * ax) * (1 - ay)
+                    + (coarse.c[(y1 * coarse.w + x0) * 3 + k] * (1 - ax) + coarse.c[(y1 * coarse.w + x1) * 3 + k] * ax) * ay;
+            fine.c[i * 3 + k] = fine.c[i * 3 + k] * wt + v * (1 - wt);
+          }
+          fine.wt[i] = 1;
+        }
+      }
+    }
+    const base = levels[0];
+    for (let i = 0; i < w * h; i++) {
+      if (hole[i]) { px[i * 4] = base.c[i * 3]; px[i * 4 + 1] = base.c[i * 3 + 1]; px[i * 4 + 2] = base.c[i * 3 + 2]; px[i * 4 + 3] = 255; }
+    }
+  }
+  // Replace the pixels inside `box` (an ellipse or rectangle) with a fill from
+  // the area around it, softened at the seam. `strength` 0–1 blends the result.
+  function fillFromSurroundings(ctx, box, shape, strength) {
+    // A thin ring around the hole, so the fill matches the panel it sits on.
+    const margin = Math.max(5, Math.max(box.w, box.h) * 0.18);
+    const rx = Math.max(0, Math.floor(box.x - margin)), ry = Math.max(0, Math.floor(box.y - margin));
+    const rw = Math.min(ctx.canvas.width - rx, Math.ceil(box.w + margin * 2));
+    const rh = Math.min(ctx.canvas.height - ry, Math.ceil(box.h + margin * 2));
+    if (rw < 3 || rh < 3) return;
+    // Work on a reduced copy for speed, then scale the fill back up.
+    const work = Math.min(1, 220 / Math.max(rw, rh));
+    const ww = Math.max(3, Math.round(rw * work)), wh = Math.max(3, Math.round(rh * work));
+    const small = canvasOf(ww, wh);
+    const sc = small.getContext('2d', { willReadFrequently: true });
+    sc.drawImage(ctx.canvas, rx, ry, rw, rh, 0, 0, ww, wh);
+    const data = sc.getImageData(0, 0, ww, wh);
+    const hole = new Uint8Array(ww * wh);
+    const cx = (box.x + box.w / 2 - rx) * work, cy = (box.y + box.h / 2 - ry) * work;
+    const hx = (box.w / 2) * work + 1, hy = (box.h / 2) * work + 1;
+    for (let y = 0; y < wh; y++) {
+      for (let x = 0; x < ww; x++) {
+        const dx = (x + 0.5 - cx) / hx, dy = (y + 0.5 - cy) / hy;
+        const inside = shape === 'ellipse' ? dx * dx + dy * dy <= 1 : Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        if (inside) hole[y * ww + x] = 1;
+      }
+    }
+    inpaint(data, hole);
+    sc.putImageData(data, 0, 0);
+    // Soft-edged clip so the fill blends into the paintwork.
+    const patch = canvasOf(rw, rh);
+    const pc = patch.getContext('2d');
+    pc.imageSmoothingQuality = 'high';
+    pc.drawImage(small, 0, 0, rw, rh);
+    const edge = canvasOf(rw, rh);
+    const ec = edge.getContext('2d');
+    const feather = Math.max(2, Math.min(box.w, box.h) * 0.12);
+    ec.fillStyle = '#fff';
+    ec.beginPath();
+    if (shape === 'ellipse') ec.ellipse(box.x + box.w / 2 - rx, box.y + box.h / 2 - ry, box.w / 2 + feather / 2, box.h / 2 + feather / 2, 0, 0, Math.PI * 2);
+    else ec.rect(box.x - rx - feather / 2, box.y - ry - feather / 2, box.w + feather, box.h + feather);
+    ec.fill();
+    const softEdge = canvasOf(rw, rh);
+    drawBlurred(softEdge.getContext('2d'), edge, 0, 0, rw, rh, feather / 2);
+    pc.globalCompositeOperation = 'destination-in';
+    pc.drawImage(softEdge, 0, 0);
+    ctx.save();
+    ctx.globalAlpha = strength;
+    ctx.drawImage(patch, rx, ry);
+    ctx.restore();
+  }
+
+  // ── Effects ───────────────────────────────────────────────────────────────
+  // Fills W×H with the image, cropping the overflow, like CSS object-fit: cover.
+  function drawCover(ctx, image, W, H) {
+    const scale = Math.max(W / image.naturalWidth, H / image.naturalHeight);
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    ctx.drawImage(image, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  function scaledBox(box, s) { return box && { x: box.x * s, y: box.y * s, w: box.w * s, h: box.h * s }; }
+  function padBox(box, pct, W, H) {
+    const px = box.w * pct / 100, py = box.h * pct / 100;
+    const x = Math.max(0, box.x - px), y = Math.max(0, box.y - py);
+    return { x, y, w: Math.min(W - x, box.w + px * 2), h: Math.min(H - y, box.h + py * 2) };
+  }
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawPlateMask(ctx, plate, box) {
+    const strength = plate.intensity / 100;
+    if (plate.mode === 'hide') {
+      // "Hide" always removes the plate completely; intensity applies to Blur and Solid.
+      fillFromSurroundings(ctx, box, 'rect', 1);
+      return;
+    }
+    if (plate.mode === 'solid') {
+      ctx.save();
+      ctx.globalAlpha = strength;
+      roundRectPath(ctx, box.x, box.y, box.w, box.h, Math.min(box.w, box.h) * 0.12);
+      ctx.fillStyle = plate.color;
+      ctx.fill();
+      if (plate.text) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(plate.color);
+        const n = m ? parseInt(m[1], 16) : 0;
+        const light = ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = light ? '#0f172a' : '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let size = box.h * 0.55;
+        ctx.font = `800 ${size}px Poppins, "Segoe UI", Arial, sans-serif`;
+        const width = ctx.measureText(plate.text).width;
+        if (width > box.w * 0.88) size *= (box.w * 0.88) / width;
+        ctx.font = `800 ${size}px Poppins, "Segoe UI", Arial, sans-serif`;
+        ctx.fillText(plate.text, box.x + box.w / 2, box.y + box.h / 2);
+      }
+      ctx.restore();
+      return;
+    }
+    // Blur: pixelate then blur, so even the lowest setting is unreadable.
+    const factor = 6 + strength * 18;
+    const small = canvasOf(box.w / factor, box.h / factor);
+    small.getContext('2d').drawImage(ctx.canvas, box.x, box.y, box.w, box.h, 0, 0, small.width, small.height);
+    ctx.save();
+    roundRectPath(ctx, box.x, box.y, box.w, box.h, Math.min(box.w, box.h) * 0.1);
+    ctx.clip();
+    ctx.imageSmoothingQuality = 'high';
+    drawBlurred(ctx, small, box.x, box.y, box.w, box.h, Math.max(1, box.h * 0.08 * strength));
+    ctx.restore();
+  }
+  function luminanceOf(ctx, box) {
+    const w = Math.max(1, Math.round(box.w)), h = Math.max(1, Math.round(box.h));
+    const probe = canvasOf(8, 8);
+    const pc = probe.getContext('2d', { willReadFrequently: true });
+    pc.drawImage(ctx.canvas, box.x, box.y, w, h, 0, 0, 8, 8);
+    const d = pc.getImageData(0, 0, 8, 8).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+    return sum / 64;
+  }
+  function drawReplacementLogo(ctx, logo, box) {
+    if (!logoImage) return;
+    const ratio = (logoImage.naturalHeight || 1) / (logoImage.naturalWidth || 1);
+    const w = box.w * logo.size / 100, h = w * ratio;
+    const cx = box.x + box.w / 2 + (logo.dx / 100) * box.w;
+    const cy = box.y + box.h / 2 + (logo.dy / 100) * box.h;
+    const layer = canvasOf(w, h);
+    const lc = layer.getContext('2d');
+    lc.imageSmoothingQuality = 'high';
+    lc.drawImage(logoImage, 0, 0, layer.width, layer.height);
+    if (logo.shading) {
+      // Approximate the car's lighting: darker surroundings darken the badge,
+      // and a soft top-light gradient reads as a moulded badge.
+      const lum = luminanceOf(ctx, box);
+      lc.globalCompositeOperation = 'source-atop';
+      lc.fillStyle = `rgba(0,0,0,${Math.max(0, 0.55 - lum) * 0.6})`;
+      lc.fillRect(0, 0, layer.width, layer.height);
+      const g = lc.createLinearGradient(0, 0, 0, layer.height);
+      g.addColorStop(0, 'rgba(255,255,255,.22)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0)');
+      g.addColorStop(1, 'rgba(0,0,0,.2)');
+      lc.fillStyle = g;
+      lc.fillRect(0, 0, layer.width, layer.height);
+    }
+    ctx.save();
+    ctx.globalAlpha = logo.opacity / 100;
+    ctx.translate(cx, cy);
+    ctx.rotate(logo.rotation * Math.PI / 180);
+    if (logo.shading) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = Math.max(1, h * 0.06); ctx.shadowOffsetY = Math.max(0.5, h * 0.03); }
+    ctx.drawImage(layer, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  // ── Composition ───────────────────────────────────────────────────────────
+  // Draws the customized image at W×H. `preview` adds the mask overlay and the
+  // edit boxes, which never appear in downloads.
+  async function render(ctx, W, H, img, st, preview) {
+    const original = await loadImage(img.original_url);
+    const s = W / original.naturalWidth;
+    const hasCutout = !!img.nobg_url;
+    const replaceBg = st.mask.enabled && st.mask.background !== 'original';
+    const wantsMask = hasCutout && (st.blur.enabled || replaceBg || (preview && preview.showMask));
+    const mask = wantsMask ? await buildMask(img, st.mask, preview ? Math.min(MASK_WORK_MAX_SIDE, Math.max(W, H)) : MASK_WORK_MAX_SIDE) : null;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingQuality = 'high';
+    const carOnTop = mask && (replaceBg || st.blur.enabled);
+    if (mask && replaceBg) {
+      if (st.mask.background === 'image' && bgImage) {
+        drawCover(ctx, bgImage, W, H);
+      } else if (st.mask.background === 'image') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+      } else if (st.mask.background !== 'transparent') {
+        ctx.fillStyle = st.mask.background === 'white' ? '#ffffff' : st.mask.color;
+        ctx.fillRect(0, 0, W, H);
+      }
+    } else if (mask && st.blur.enabled) {
+      // Blur only what is behind the car: punch the car out first, so its
+      // colours do not bleed into the background as a halo.
+      const radius = (st.blur.amount / 100) * 0.03 * Math.max(W, H);
+      drawBlurred(ctx, original, 0, 0, W, H, radius * 1.4);
+      const bgOnly = canvasOf(W, H);
+      const bc = bgOnly.getContext('2d');
+      bc.drawImage(original, 0, 0, W, H);
+      bc.globalCompositeOperation = 'destination-out';
+      bc.drawImage(mask, 0, 0, W, H);
+      drawBlurred(ctx, bgOnly, 0, 0, W, H, radius);
+    } else {
+      ctx.drawImage(original, 0, 0, W, H);
+    }
+    if (carOnTop) {
+      // The car is drawn from the original photo, so its own pixels and edges are untouched.
+      const car = canvasOf(W, H);
+      const cc = car.getContext('2d');
+      cc.imageSmoothingQuality = 'high';
+      cc.drawImage(original, 0, 0, W, H);
+      cc.globalCompositeOperation = 'destination-in';
+      cc.drawImage(mask, 0, 0, W, H);
+      ctx.drawImage(car, 0, 0);
+    }
+
+    if (st.logo.enabled && st.logo.box) {
+      const box = scaledBox(st.logo.box, s);
+      if (st.logo.cover) fillFromSurroundings(ctx, box, 'ellipse', 1);
+      drawReplacementLogo(ctx, st.logo, box);
+    }
+    if (st.plate.enabled && st.plate.box) {
+      drawPlateMask(ctx, st.plate, padBox(scaledBox(st.plate.box, s), st.plate.padding, W, H));
+    }
+
+    if (preview) {
+      if (preview.showMask && mask) {
+        const tint = canvasOf(W, H);
+        const tc = tint.getContext('2d');
+        tc.fillStyle = 'rgba(239,68,68,.45)';
+        tc.fillRect(0, 0, W, H);
+        tc.globalCompositeOperation = 'destination-out';
+        tc.drawImage(mask, 0, 0, W, H);
+        ctx.drawImage(tint, 0, 0);
+      }
+      const box = preview.tab === 'plate' ? st.plate.box : preview.tab === 'logo' ? st.logo.box : null;
+      if (box) drawEditBox(ctx, scaledBox(box, s), preview.tab === 'logo' ? 'ellipse' : 'rect');
+    }
+    return { scale: s, original };
+  }
+  function drawEditBox(ctx, b, shape) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#FFD700';
+    ctx.shadowColor = 'rgba(0,0,0,.7)';
+    ctx.shadowBlur = 3;
+    ctx.beginPath();
+    if (shape === 'ellipse') ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+    ctx.rect(b.x, b.y, b.w, b.h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#FFD700';
+    ctx.fillRect(b.x + b.w - 6, b.y + b.h - 6, 12, 12);              // resize handle
+    ctx.restore();
+  }
+
+  // ── Live preview ──────────────────────────────────────────────────────────
+  const canvas = $('ccCanvas');
+  const cctx = canvas.getContext('2d');
+  let tab = 'blur';
+  let brush = 'off';
+  let compare = false, split = 0.5;
+  let showMask = false;
+  let lastScale = 1;
+  let renderToken = 0, frame = 0, busyTimer = 0;
+  let format = 'jpg';
+  let logoImage = null;          // replacement logo, shared by all images in this session
+  let bgImage = null;            // background behind the masked car, shared by all images
+
+  function setBusy(on, text) {
+    clearTimeout(busyTimer);
+    if (on) {
+      $('ccBusyText').textContent = text || 'Processing…';
+      busyTimer = setTimeout(() => $('ccBusy').classList.add('show'), text ? 0 : 150);
+    } else {
+      $('ccBusy').classList.remove('show');
+    }
+  }
+  function refresh() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(renderPreview);
+  }
+  async function renderPreview() {
+    const img = active();
+    if (!img) return;
+    const token = ++renderToken;
+    setBusy(true);
+    try {
+      const original = await loadImage(img.original_url);
+      const scale = Math.min(1, PREVIEW_MAX_SIDE / Math.max(original.naturalWidth, original.naturalHeight));
+      const W = Math.round(original.naturalWidth * scale), H = Math.round(original.naturalHeight * scale);
+      const buffer = canvasOf(W, H);
+      const bctx = buffer.getContext('2d', { willReadFrequently: true });
+      await render(bctx, W, H, img, session(img).state, { tab, showMask });
+      if (token !== renderToken) return;
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      cctx.clearRect(0, 0, W, H);
+      cctx.drawImage(buffer, 0, 0);
+      if (compare) {
+        const x = Math.round(W * split);
+        cctx.save();
+        cctx.beginPath(); cctx.rect(0, 0, x, H); cctx.clip();
+        cctx.clearRect(0, 0, x, H);
+        cctx.drawImage(original, 0, 0, W, H);
+        cctx.restore();
+        cctx.save();
+        cctx.fillStyle = '#FFD700'; cctx.fillRect(x - 1.5, 0, 3, H);
+        cctx.beginPath(); cctx.arc(x, H / 2, 14, 0, Math.PI * 2); cctx.fill();
+        cctx.fillStyle = '#0f2444'; cctx.font = '700 14px Arial'; cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+        cctx.fillText('⇔', x, H / 2 + 1);
+        cctx.font = '700 13px Poppins, Arial, sans-serif';
+        cctx.fillStyle = 'rgba(15,23,42,.75)';
+        cctx.fillRect(8, 8, 62, 22); cctx.fillRect(W - 62, 8, 54, 22);
+        cctx.fillStyle = '#fff';
+        cctx.fillText('Before', 39, 19); cctx.fillText('After', W - 35, 19);
+        cctx.restore();
+      }
+      lastScale = scale;
+      updateHint();
+    } catch (e) {
+      console.error('[car customization]', e);
+      flashError('The preview could not be drawn: ' + e.message);
+    } finally {
+      if (token === renderToken) setBusy(false);
+    }
+  }
+  function updateHint() {
+    const st = state(), img = active();
+    let text = 'Use the Car Customization panel to edit this image';
+    if (compare) text = 'Drag the divider to compare before and after';
+    else if (tab === 'mask' && brush !== 'off') text = brush === 'restore' ? 'Paint over parts of the car to keep them' : 'Paint over background to remove it';
+    else if (tab === 'plate' && st && st.plate.box) text = 'Drag the box onto the plate · drag its corner to resize';
+    else if (tab === 'logo' && st && st.logo.box) text = 'Drag the box onto the logo · drag its corner to resize';
+    else if ((tab === 'blur' || tab === 'mask') && img && !img.nobg_url) text = 'Press Detect Car (Car Mask tab) or switch an effect on to find the car';
+    $('ccHint').textContent = text;
+  }
+
+  // Pointer: compare divider, edit boxes, mask brush.
+  let drag = null;
+  function pointFor(event) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (event.clientX - r.left) * (canvas.width / r.width), y: (event.clientY - r.top) * (canvas.height / r.height), rect: r };
+  }
+  canvas.addEventListener('pointerdown', event => {
+    const st = state();
+    if (!st) return;
+    const p = pointFor(event);
+    if (compare) {
+      drag = { kind: 'split' };
+    } else if (tab === 'mask' && brush !== 'off' && active().nobg_url) {
+      const stroke = { mode: brush, size: (Number($('ccBrushSize').value) / p.rect.width), points: [[p.x / canvas.width, p.y / canvas.height]] };
+      st.mask.strokes.push(stroke);
+      drag = { kind: 'brush', stroke };
+      refresh();
+    } else {
+      const key = tab === 'plate' ? 'plate' : tab === 'logo' ? 'logo' : null;
+      const box = key && st[key].box;
+      if (box) {
+        const b = scaledBox(box, lastScale);
+        const handle = 14 * (canvas.width / p.rect.width);
+        const onHandle = Math.abs(p.x - (b.x + b.w)) <= handle && Math.abs(p.y - (b.y + b.h)) <= handle;
+        const inside = p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
+        if (onHandle || inside) drag = { kind: onHandle ? 'resize' : 'move', key, start: p, box: Object.assign({}, box) };
+      }
+    }
+    if (drag) { canvas.setPointerCapture(event.pointerId); event.preventDefault(); }
+  });
+  canvas.addEventListener('pointermove', event => {
+    const p = pointFor(event);
+    if (!drag) {
+      const st = state();
+      const key = tab === 'plate' ? 'plate' : tab === 'logo' ? 'logo' : null;
+      let cursor = compare ? 'ew-resize' : (tab === 'mask' && brush !== 'off') ? 'crosshair' : 'default';
+      if (!compare && key && st && st[key].box) {
+        const b = scaledBox(st[key].box, lastScale);
+        const handle = 14 * (canvas.width / p.rect.width);
+        if (Math.abs(p.x - (b.x + b.w)) <= handle && Math.abs(p.y - (b.y + b.h)) <= handle) cursor = 'nwse-resize';
+        else if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) cursor = 'move';
+      }
+      canvas.style.cursor = cursor;
+      return;
+    }
+    const st = state();
+    if (drag.kind === 'split') {
+      split = Math.min(0.98, Math.max(0.02, p.x / canvas.width));
+    } else if (drag.kind === 'brush') {
+      drag.stroke.points.push([p.x / canvas.width, p.y / canvas.height]);
+    } else {
+      const dx = (p.x - drag.start.x) / lastScale, dy = (p.y - drag.start.y) / lastScale;
+      const box = st[drag.key].box;
+      const maxW = canvas.width / lastScale, maxH = canvas.height / lastScale;
+      if (drag.kind === 'move') {
+        box.x = Math.min(maxW - drag.box.w, Math.max(0, drag.box.x + dx));
+        box.y = Math.min(maxH - drag.box.h, Math.max(0, drag.box.y + dy));
+      } else {
+        box.w = Math.min(maxW - drag.box.x, Math.max(12, drag.box.w + dx));
+        box.h = Math.min(maxH - drag.box.y, Math.max(8, drag.box.h + dy));
+      }
+    }
+    refresh();
+  });
+  function endPointer() {
+    if (!drag) return;
+    const kind = drag.kind;
+    drag = null;
+    if (kind !== 'split') commit();
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+  function labelFor(input) {
+    const label = document.querySelector(`[data-cc-label="${input.dataset.cc}"]`);
+    if (label) label.textContent = `${input.value}${input.dataset.suffix || ''}`;
+  }
+  function syncControls() {
+    const st = state() || JSON.parse(JSON.stringify(DEFAULTS));
+    document.querySelectorAll('[data-cc]').forEach(input => {
+      const value = getPath(st, input.dataset.cc);
+      if (input.type === 'checkbox') input.checked = !!value; else input.value = value == null ? '' : value;
+      labelFor(input);
+    });
+    document.querySelectorAll('#ccBlurLevels button').forEach(b => b.classList.toggle('active', b.dataset.level === st.blur.level));
+    document.querySelectorAll('#ccPlateModes button').forEach(b => b.classList.toggle('active', b.dataset.plate === st.plate.mode));
+    $('ccPlateSolidOpts').style.display = st.plate.mode === 'solid' ? 'block' : 'none';
+    $('ccMaskColorRow').style.display = st.mask.background === 'color' ? 'flex' : 'none';
+    $('ccMaskImageRow').style.display = st.mask.background === 'image' ? 'block' : 'none';
+    if (!st.plate.box) setStatus('ccPlateStatus', '', 'Drag the box to adjust it.');
+    if (!st.logo.box) setStatus('ccLogoStatus', '', 'Upload your logo, then drag the box onto the car\'s logo.');
+    updateUi();
+  }
+  function updateUi() {
+    const img = active(), st = state();
+    const has = !!img;
+    const s = img ? session(img) : null;
+    $('ccUndo').disabled = !s || s.index === 0;
+    $('ccRedo').disabled = !s || s.index >= s.history.length - 1;
+    $('ccReset').disabled = !s || s.history[s.index] === JSON.stringify(DEFAULTS);
+    $('ccCompare').disabled = !has;
+    $('ccCompare').classList.toggle('on', compare);
+    ['ccDetectCar', 'ccDetectPlate', 'ccFindLogo', 'ccDownload'].forEach(id => { $(id).disabled = !has; });
+    $('ccApplyAll').disabled = images.length < 2;
+    $('ccLogoReset').disabled = !(st && st.logo.enabled);
+    document.querySelectorAll('[data-cc]').forEach(input => { input.disabled = !has; });
+    if (st) {
+      const dots = { blur: st.blur.enabled, mask: st.mask.enabled, plate: st.plate.enabled, logo: st.logo.enabled };
+      Object.entries(dots).forEach(([k, on]) => document.querySelector(`[data-dot="${k}"]`).classList.toggle('on', on));
+      const transparent = st.mask.enabled && st.mask.background === 'transparent';
+      $('ccFormatNote').textContent = transparent && format === 'jpg'
+        ? 'JPG cannot be transparent, so the background will be white. Choose PNG to keep it transparent.' : '';
+      $('ccFormatNote').className = 'cc-note' + (transparent && format === 'jpg' ? ' cc-warn' : '');
+      if (img) {
+        const nobg = img.nobg_url;
+        setStatus('ccMaskStatus', nobg ? 'ok' : '', nobg ? 'Car detected.' : 'Finds the car (uses Remove Background credits).');
+      }
+    }
+    updateHint();
+  }
+  function setStatus(id, kind, text) {
+    const el = $(id);
+    el.className = 'cc-note' + (kind ? ' cc-' + kind : '');
+    el.textContent = text;
+  }
+
+  function needsCar(path, value) {
+    return value === true && (path === 'blur.enabled' || path === 'mask.enabled');
+  }
+  async function onInput(event) {
+    const input = event.target, st = state();
+    if (!st) return;
+    const path = input.dataset.cc;
+    const value = input.type === 'checkbox' ? input.checked : input.type === 'range' ? Number(input.value) : input.value;
+    setPath(st, path, value);
+    labelFor(input);
+    if (path === 'blur.amount') {
+      const preset = Object.entries(BLUR_LEVELS).find(([, v]) => v === value);
+      st.blur.level = preset ? preset[0] : 'custom';
+      document.querySelectorAll('#ccBlurLevels button').forEach(b => b.classList.toggle('active', b.dataset.level === st.blur.level));
+    }
+    if (path === 'mask.background') {
+      $('ccMaskColorRow').style.display = value === 'color' ? 'flex' : 'none';
+      $('ccMaskImageRow').style.display = value === 'image' ? 'block' : 'none';
+      if (value === 'image' && !bgImage && event.type === 'change') $('ccBgImageInput').click();
+    }
+    if (event.type === 'change' || input.type === 'checkbox') commit();
+    if (needsCar(path, value) && !active().nobg_url) await detectCar();
+    if (path === 'plate.enabled' && value && !st.plate.box) await detectPlate();
+    if (path === 'logo.enabled' && value) {
+      if (!logoImage) { flashError('Upload the replacement logo first.'); st.logo.enabled = false; input.checked = false; commit(); return; }
+      if (!st.logo.box) await findLogo();
+    }
+    updateUi();
+    refresh();
+  }
+  document.querySelectorAll('[data-cc]').forEach(input => {
+    input.addEventListener('input', onInput);
+    if (input.type !== 'checkbox') input.addEventListener('change', onInput);
+  });
+
+  document.querySelectorAll('.cc-tabs button').forEach(button => button.addEventListener('click', () => {
+    tab = button.dataset.tab;
+    document.querySelectorAll('.cc-tabs button').forEach(b => b.classList.toggle('active', b === button));
+    document.querySelectorAll('.cc-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tab));
+    refresh();
+  }));
+  document.querySelectorAll('#ccBlurLevels button').forEach(button => button.addEventListener('click', async () => {
+    const st = state();
+    if (!st) return;
+    st.blur.level = button.dataset.level;
+    if (BLUR_LEVELS[button.dataset.level]) st.blur.amount = BLUR_LEVELS[button.dataset.level];
+    st.blur.enabled = true;
+    syncControls();
+    commit();
+    if (!active().nobg_url) await detectCar();
+    refresh();
+  }));
+  document.querySelectorAll('#ccPlateModes button').forEach(button => button.addEventListener('click', async () => {
+    const st = state();
+    if (!st) return;
+    st.plate.mode = button.dataset.plate;
+    st.plate.enabled = true;
+    syncControls();
+    commit();
+    if (!st.plate.box) await detectPlate();
+    refresh();
+  }));
+  document.querySelectorAll('#ccBrushModes button').forEach(button => button.addEventListener('click', () => {
+    brush = button.dataset.brush;
+    document.querySelectorAll('#ccBrushModes button').forEach(b => b.classList.toggle('active', b === button));
+    if (brush !== 'off' && !(active() && active().nobg_url)) flashError('Detect the car first, then refine the mask with the brush.');
+    if (brush !== 'off') { compare = false; showMask = true; $('ccShowMask').checked = true; }
+    updateUi();
+    refresh();
+  }));
+  $('ccBrushSize').addEventListener('input', () => { $('ccBrushSizeVal').textContent = $('ccBrushSize').value + ' px'; });
+  $('ccShowMask').addEventListener('change', async () => {
+    showMask = $('ccShowMask').checked;
+    if (showMask && active() && !active().nobg_url) await detectCar();
+    refresh();
+  });
+  $('ccCompare').addEventListener('click', () => { compare = !compare; updateUi(); refresh(); });
+  $('ccUndo').addEventListener('click', () => travel(-1));
+  $('ccRedo').addEventListener('click', () => travel(1));
+  $('ccReset').addEventListener('click', () => {
+    const img = active();
+    if (!img) return;
+    session(img).state = JSON.parse(JSON.stringify(DEFAULTS));
+    commit();
+    syncControls();
+    refresh();
+    flashSuccess('All customizations removed from this image (Undo brings them back).');
+  });
+  document.addEventListener('keydown', event => {
+    if (!active() || !(event.ctrlKey || event.metaKey) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) { event.preventDefault(); travel(-1); }
+    if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); travel(1); }
+  });
+
+  // ── Detection (existing Studio endpoints) ─────────────────────────────────
+  async function detectCar() {
+    const img = active();
+    if (!img) return false;
+    if (img.nobg_url) { refresh(); return true; }
+    setBusy(true, 'Detecting the car…');
+    try {
+      const res = await fetch(`/studio/api/remove-bg/${encodeURIComponent(img.id)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quality: selectedQuality, engine: selectedEngine }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || `server error ${res.status}`);
+      if (!data.bg_removed) throw new Error('no car could be separated from the background in this photo. Try another engine or quality above.');
+      img.nobg_url = cutoutUrl(data.nobg_url);
+      img.bg_removed = true;
+      selectImage(activeIdx);        // updates the existing No Background preview too
+      renderThumbs();
+      flashSuccess('Car detected.');
+      return true;
+    } catch (e) {
+      flashError('Car detection failed: ' + e.message);
+      return false;
+    } finally {
+      setBusy(false);
+      updateUi();
+    }
+  }
+  async function detectPlate() {
+    const img = active(), st = state();
+    if (!img) return false;
+    setBusy(true, 'Finding the number plate…');
+    try {
+      const res = await fetch(`/studio/api/detect-plate/${encodeURIComponent(img.id)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok && !data.img_width) throw new Error(data.message || `server error ${res.status}`);
+      const original = await loadImage(img.original_url);
+      // The server measures the stored original; scale in case sizes differ.
+      const sx = original.naturalWidth / (data.img_width || original.naturalWidth);
+      const sy = original.naturalHeight / (data.img_height || original.naturalHeight);
+      if (data.detected) {
+        st.plate.box = { x: data.x * sx, y: data.y * sy, w: data.width * sx, h: data.height * sy };
+        setStatus('ccPlateStatus', 'ok', 'Plate found. Drag the box if it needs adjusting.');
+      } else {
+        const w = original.naturalWidth * 0.2, h = w * 0.26;
+        st.plate.box = { x: (original.naturalWidth - w) / 2, y: original.naturalHeight * 0.66, w, h };
+        setStatus('ccPlateStatus', 'warn', 'Plate not found automatically. Drag the box over the plate.');
+      }
+      st.plate.enabled = true;
+      tab = 'plate';
+      document.querySelector('.cc-tabs button[data-tab="plate"]').click();
+      syncControls();
+      commit();
+      return true;
+    } catch (e) {
+      flashError('Plate detection failed: ' + e.message);
+      return false;
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  }
+  async function findLogo() {
+    const img = active(), st = state();
+    if (!img) return;
+    if (!st.plate.box) {
+      const wasEnabled = st.plate.enabled;
+      await detectPlate();
+      st.plate.enabled = wasEnabled;        // finding the logo should not switch plate masking on
+      document.querySelector('.cc-tabs button[data-tab="logo"]').click();
+    }
+    const original = await loadImage(img.original_url);
+    const p = st.plate.box;
+    // Typical badge: about a quarter of the plate's width, centred above it.
+    const bw = Math.max(20, p.w * 0.27), bh = bw * 0.7;
+    st.logo.box = {
+      x: Math.max(0, Math.min(original.naturalWidth - bw, p.x + p.w / 2 - bw / 2)),
+      y: Math.max(0, p.y - p.h * 0.9 - bh),
+      w: bw, h: bh,
+    };
+    setStatus('ccLogoStatus', 'warn', 'Logo position estimated. Drag the box onto the exact logo.');
+    syncControls();
+    commit();
+    refresh();
+  }
+  $('ccDetectCar').addEventListener('click', detectCar);
+  $('ccDetectPlate').addEventListener('click', detectPlate);
+  $('ccFindLogo').addEventListener('click', () => { document.querySelector('.cc-tabs button[data-tab="logo"]').click(); findLogo(); });
+
+  // ── Replacement logo ──────────────────────────────────────────────────────
+  function readAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+  $('ccLogoUpload').addEventListener('click', () => $('ccLogoInput').click());
+  $('ccLogoInput').addEventListener('change', async function () {
+    const file = this.files[0];
+    this.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) && !/\.(png|jpe?g|webp|svg)$/i.test(file.name)) {
+      flashError('The logo must be a PNG, JPG, WebP or SVG image.');
+      return;
+    }
+    if (file.size > LOGO_MAX_BYTES) { flashError('The logo is larger than 5 MB.'); return; }
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      const el = await loadImage(dataUrl);
+      if (!el.naturalWidth) { el.width = 300; el.height = 300; }     // SVG without a size
+      logoImage = el;
+      $('ccLogoPreview').src = dataUrl;
+      $('ccLogoPreview').style.display = 'block';
+      $('ccLogoInfo').textContent = file.name;
+      const st = state();
+      if (st) {
+        st.logo.enabled = true;
+        if (!st.logo.box) await findLogo();
+        syncControls();
+        commit();
+        refresh();
+      }
+      flashSuccess('Replacement logo loaded.');
+    } catch (e) {
+      flashError('This logo file could not be read.');
+    }
+  });
+  $('ccLogoReset').addEventListener('click', () => {
+    const st = state();
+    if (!st) return;
+    st.logo.enabled = false;
+    syncControls();
+    commit();
+    refresh();
+    flashSuccess('Original logo restored.');
+  });
+
+  $('ccBgImageUpload').addEventListener('click', () => $('ccBgImageInput').click());
+  $('ccBgImageInput').addEventListener('change', async function () {
+    const file = this.files[0];
+    this.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+      flashError('The background must be a PNG, JPG or WebP image.');
+      return;
+    }
+    if (file.size > BG_IMAGE_MAX_BYTES) { flashError('The background image is larger than 15 MB.'); return; }
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      bgImage = await loadImage(dataUrl);
+      $('ccBgImagePreview').src = dataUrl;
+      $('ccBgImagePreview').style.display = 'block';
+      const st = state();
+      if (st) {
+        st.mask.enabled = true;
+        st.mask.background = 'image';
+        syncControls();
+        commit();
+        if (!active().nobg_url) await detectCar();
+        refresh();
+      }
+      flashSuccess('Background image loaded.');
+    } catch (e) {
+      flashError('This background image could not be read.');
+    }
+  });
+
+  // ── Apply to all photos ───────────────────────────────────────────────────
+  // Copies the effect settings to every other photo. Plate and logo boxes are
+  // per photo, so they are found again when that photo is opened. Plates and
+  // badges are only on front/back shots, and interior shots have no car outline.
+  const VIEWS_WITH_PLATE = new Set(['front', 'back']);
+  function settingsForOtherPhoto(source, target, viewAngle) {
+    const copy = JSON.parse(JSON.stringify(source));
+    copy.mask.strokes = target.mask.strokes;
+    copy.plate.box = target.plate.box;
+    copy.logo.box = target.logo.box;
+    if (!logoImage) copy.logo.enabled = false;
+    if (!VIEWS_WITH_PLATE.has(viewAngle)) {
+      copy.plate = target.plate;
+      copy.logo = target.logo;
+    }
+    if (viewAngle === 'other') {
+      copy.blur = target.blur;
+      copy.mask = target.mask;
+    }
+    return copy;
+  }
+  $('ccApplyAll').addEventListener('click', () => {
+    const current = active(), st = state();
+    if (!current || !st) return;
+    let needCar = 0;
+    for (const img of images) {
+      if (img.id === current.id) continue;
+      const s = session(img);
+      s.state = settingsForOtherPhoto(st, s.state, img.view_angle || 'front');
+      s.history = s.history.slice(0, s.index + 1);
+      s.history.push(JSON.stringify(s.state));
+      if (s.history.length > HISTORY_LIMIT) s.history.shift();
+      s.index = s.history.length - 1;
+      if ((s.state.blur.enabled || s.state.mask.enabled) && !img.nobg_url) needCar++;
+    }
+    renderThumbs();
+    flashSuccess(needCar
+      ? `Applied to all photos (plate and logo on front/back views only). Open each of the other ${needCar} photo(s) and click Detect Car to finish blur or masking.`
+      : 'Applied to all photos (plate and logo on front/back views only). Open a photo to check it before downloading.');
+  });
+  // A photo that received settings from "Apply to all" still needs its own
+  // plate and logo positions. Plate detection is free, so it runs on its own.
+  async function completeAppliedSettings() {
+    const st = state();
+    if (!st) return;
+    if (st.plate.enabled && !st.plate.box) await detectPlate();
+    if (st.logo.enabled && !st.logo.box && logoImage) await findLogo();
+  }
+
+  // ── Export ────────────────────────────────────────────────────────────────
+  document.querySelectorAll('#ccFormats button').forEach(button => button.addEventListener('click', () => {
+    format = button.dataset.format;
+    document.querySelectorAll('#ccFormats button').forEach(b => b.classList.toggle('active', b === button));
+    updateUi();
+  }));
+  $('ccDownload').addEventListener('click', async () => {
+    const img = active();
+    if (!img) return;
+    setBusy(true, 'Preparing full-resolution image…');
+    try {
+      const original = await loadImage(img.original_url);
+      const scale = Math.min(1, EXPORT_MAX_SIDE / Math.max(original.naturalWidth, original.naturalHeight));
+      const W = Math.round(original.naturalWidth * scale), H = Math.round(original.naturalHeight * scale);
+      let out = canvasOf(W, H);
+      await render(out.getContext('2d', { willReadFrequently: true }), W, H, img, session(img).state, null);
+      if (format === 'jpg') {
+        const flat = canvasOf(W, H);
+        const fc = flat.getContext('2d');
+        fc.fillStyle = '#ffffff';
+        fc.fillRect(0, 0, W, H);
+        fc.drawImage(out, 0, 0);
+        out = flat;
+      }
+      const blob = await new Promise(resolve => out.toBlob(resolve, format === 'png' ? 'image/png' : 'image/jpeg', 0.95));
+      if (!blob) throw new Error('the browser could not create the file (the image may be too large)');
+      const name = `${String(img.car_name || 'car').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'car'}_customized.${format}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setStatus('ccExportInfo', 'ok', `Downloaded ${name} · ${W} × ${H} px${scale < 1 ? ' (reduced from the original to stay within browser limits)' : ' (original resolution)'}.`);
+    } catch (e) {
+      flashError('Download failed: ' + e.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  // ── Hooks used by the existing Studio code ────────────────────────────────
+  function onSelect() {
+    document.getElementById('canvasBody').classList.toggle('cc-has-grid', images.length > 0);
+    syncControls();
+    refresh();
+    completeAppliedSettings();
+  }
+  function onImagesChanged() {
+    const ids = new Set(images.map(img => img.id));
+    for (const id of [...sessions.keys()]) if (!ids.has(id)) sessions.delete(id);
+    document.getElementById('canvasBody').classList.toggle('cc-has-grid', images.length > 0);
+    syncControls();
+    if (images.length) refresh();
+  }
+
+  syncControls();
+  return { onSelect, onImagesChanged, refresh };
+})();
 </script>
 {{ spin360.script() }}
 {% endblock %}
