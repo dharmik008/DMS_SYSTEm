@@ -9,7 +9,9 @@ ai_engine.py  -  AI wala poora kaam yaha hai (pehle alag FastAPI service thi, ab
 import io
 import logging
 import math
+import os
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
@@ -26,7 +28,9 @@ log = logging.getLogger("ai_engine")
 # Caryanams Studio). inspect_upload() enforces config.MAX_IMAGE_PIXELS on every upload instead.
 
 RED = (220, 38, 38)
-AMBER = (234, 128, 8)
+YELLOW = (234, 179, 8)        # "possible" damage (was orange)
+AMBER = YELLOW               # old name, still used by services.py
+LABEL_ON_YELLOW = (31, 41, 55)   # dark text: white is unreadable on yellow
 
 
 class ImageProblem(Exception):
@@ -49,7 +53,7 @@ class Detection:
     votes: int = 0            # dobara-check (alag zoom + ulti photo) me kitni baar wapas mila
     glare: float = 0.0        # box ka kitna hissa tadke ki safed chamak hai (0-1)
     shadow: bool = False      # ped ki chhaaya / reflection jaisa pattern hai aur crack lines nahi (shattered_glass)
-    level: str = "confirmed"  # "confirmed" (laal, bharosemand) ya "possible" (narangi, aankh se check karo)
+    level: str = "confirmed"  # "confirmed" (laal, bharosemand) ya "possible" (peela, aankh se check karo)
     force_possible: bool = False   # galat naam theek kiya (lamp -> dent) -> hamesha "possible"
 
 
@@ -315,6 +319,36 @@ class CarLocator:
 car_locator = CarLocator()
 
 
+# ------------------------------------------------------------------ speed: saare CPU cores
+_CV_THREADS = os.cpu_count() or 1
+_cv_lock = threading.Lock()
+_cv_users = 0                       # kitne analysis abhi chal rahe hain
+_cv_users_prev = [1]               # pehle wali OpenCV thread setting (wapas lagane ke liye)
+
+
+@contextmanager
+def all_cpu_cores():
+    """
+    `import ultralytics` OpenCV ko 1 thread par band kar deta hai (cv2.setNumThreads(0), sirf training
+    ke liye). Isse HD enhance (denoise) ~3.5x slow hota tha. Analysis ke dauraan OpenCV ko saare cores
+    do, baad me wapas waisa hi. Result pixel-by-pixel same rehta hai.
+    """
+    global _cv_users
+    with _cv_lock:
+        if _cv_users == 0:
+            _cv_users_prev[0] = cv2.getNumThreads()
+            cv2.setNumThreads(_CV_THREADS)
+        _cv_users += 1
+    try:
+        yield
+    finally:
+        with _cv_lock:
+            _cv_users -= 1
+            if _cv_users == 0:
+                cv2.setNumThreads(_cv_users_prev[0])
+
+
+
 # ------------------------------------------------------------------ poora analysis
 def analyze_photo(pil: Image.Image, conf: float, keep_rejected: bool = False):
     """
@@ -323,6 +357,24 @@ def analyze_photo(pil: Image.Image, conf: float, keep_rejected: bool = False):
     6. background dhundhla karke numbered boxes banao.
     Return: (detections [original pixel me], hd_car_photo, annotated_photo, CarRegion)
     """
+    with all_cpu_cores():
+        return _analyze_photo(pil, conf, keep_rejected)
+
+
+def warm_up() -> None:
+    """Model ka pehla predict hamesha slow hota hai (setup). App start par ek baar khaali photo se chala do."""
+    blank = Image.new("RGB", (config.IMAGE_SIZE, config.IMAGE_SIZE), (128, 128, 128))
+    try:
+        if detector.ready:
+            for size in {config.IMAGE_SIZE, config.IMAGE_SIZE_HD, config.VERIFY_IMAGE_SIZE}:
+                detector._run([blank], config.CONFIDENCE_THRESHOLD, imgsz=size)
+        if car_locator.ready:
+            car_locator.locate(blank)
+    except Exception:
+        log.exception("Model warm-up failed (analysis still works, the first photo is just slower)")
+
+
+def _analyze_photo(pil: Image.Image, conf: float, keep_rejected: bool = False):
     region = car_locator.locate(pil)
     cx1, cy1, cx2, cy2 = region.box
     car = pil.crop(region.box) if region.box != (0, 0, *pil.size) else pil
@@ -665,7 +717,7 @@ def annotate(image: Image.Image, detections: List[Detection], sx: float = 1.0, s
     font = _font(max(12, round(max(w, h) / 55)))
     for n, d in enumerate(detections, start=1):
         x1, y1, x2, y2 = (d.x1 - ox) * sx, (d.y1 - oy) * sy, (d.x2 - ox) * sx, (d.y2 - oy) * sy
-        color = AMBER if d.level == "possible" else RED
+        color = YELLOW if d.level == "possible" else RED
         draw_box(draw, (x1, y1, x2, y2), thickness, color)
         text = f"#{n} {d.label}" + (" ?" if d.level == "possible" else "")
         l, t, r, b = draw.textbbox((0, 0), text, font=font)
@@ -673,7 +725,8 @@ def annotate(image: Image.Image, detections: List[Detection], sx: float = 1.0, s
         ty = y1 - th if y1 - th >= 0 else y1       # label photo ke andar hi rahe
         tx = min(x1, max(0, w - tw))
         draw.rectangle([tx, ty, tx + tw, ty + th], fill=color)
-        draw.text((tx + 4, ty + 2 - t), text, fill=(255, 255, 255), font=font)
+        ink = LABEL_ON_YELLOW if color == YELLOW else (255, 255, 255)
+        draw.text((tx + 4, ty + 2 - t), text, fill=ink, font=font)
     return out
 
 

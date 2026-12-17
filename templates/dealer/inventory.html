@@ -5,45 +5,76 @@
 {% block page_title %}Vehicle Inventory{% endblock %}
 
 {% block content %}
-<!-- Filter Bar -->
-<form method="GET">
-<div class="filter-bar">
-  <div class="search-box" style="flex:1;min-width:220px">
-    <i class="fas fa-search"></i>
-    <input type="text" name="search" placeholder="Search make, model, reg number..." value="{{ search }}">
+<!-- Filter Bar: same parameters as before (search, status, fuel, aging); the query is unchanged -->
+{% set fuel_choices = ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'] %}
+{% if fuel_filter and fuel_filter not in fuel_choices %}{% set fuel_choices = fuel_choices + [fuel_filter] %}{% endif %}
+{% set aging_choices = [2, 4, 6, 8, 12] %}{# the dead-stock popup thresholds #}
+{% if aging_filter and aging_filter not in aging_choices %}{% set aging_choices = (aging_choices + [aging_filter]) | sort %}{% endif %}
+{% set ns = namespace(status_label=status_filter) %}
+{% for opt in status_options('vehicle') %}{% if opt.value == status_filter %}{% set ns.status_label = opt.label %}{% endif %}{% endfor %}
+{% set any_filter = search or status_filter or fuel_filter or aging_filter %}
+{% macro inventory_url(without) -%}
+  {{ url_for('dealer.inventory',
+             search=None if without == 'search' else (search or None),
+             status=None if without == 'status' else (status_filter or None),
+             fuel=None if without == 'fuel' else (fuel_filter or None),
+             aging=None if without == 'aging' else (aging_filter or None)) }}
+{%- endmacro %}
+<form method="GET" class="inv-filters" role="search" aria-label="Filter inventory">
+  <div class="inv-filters-row">
+    <div class="inv-search{{ ' is-active' if search }}">
+      <i class="fas fa-search" aria-hidden="true"></i>
+      <input type="search" name="search" value="{{ search }}" placeholder="Search make, model, year, colour, fuel, reg number…"
+             aria-label="Search make, model or registration number" autocomplete="off" enterkeyhint="search">
+      {% if search %}<a class="inv-search-clear" href="{{ inventory_url('search') }}" aria-label="Clear search"><i class="fas fa-xmark" aria-hidden="true"></i></a>{% endif %}
+    </div>
+    <div class="inv-selects">
+      <label class="inv-select{{ ' is-active' if status_filter }}">
+        <span>Status</span>
+        <select name="status" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for opt in status_options('vehicle') %}
+          <option value="{{ opt.value }}" {% if status_filter == opt.value %}selected{% endif %}>{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="inv-select{{ ' is-active' if fuel_filter }}">
+        <span>Fuel</span>
+        <select name="fuel" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for fuel in fuel_choices %}<option value="{{ fuel }}" {% if fuel_filter == fuel %}selected{% endif %}>{{ fuel }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="inv-select{{ ' is-active' if aging_filter }}">
+        <span>On lot</span>
+        <select name="aging" onchange="this.form.submit()">
+          <option value="">Any time</option>
+          {% for months in aging_choices %}<option value="{{ months }}" {% if aging_filter == months %}selected{% endif %}>Over {{ months }} months</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="inv-actions">
+      <button type="submit" class="btn btn-navy inv-apply"><i class="fas fa-filter" aria-hidden="true"></i> Apply</button>
+      <a href="{{ url_for('dealer.add_vehicle') }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Add Vehicle</a>
+    </div>
   </div>
-  <select name="status" onchange="this.form.submit()" style="width:140px">
-    <option value="">All Status</option>
-    {% for opt in status_options('vehicle') %}
-    <option value="{{ opt.value }}" {% if status_filter == opt.value %}selected{% endif %}>{{ opt.label }}</option>
-    {% endfor %}
-  </select>
-  <select name="fuel" onchange="this.form.submit()" style="width:130px">
-    <option value="">All Fuel</option>
-    <option value="Petrol" {% if fuel_filter == 'Petrol' %}selected{% endif %}>Petrol</option>
-    <option value="Diesel" {% if fuel_filter == 'Diesel' %}selected{% endif %}>Diesel</option>
-    <option value="Electric" {% if fuel_filter == 'Electric' %}selected{% endif %}>Electric</option>
-    <option value="Hybrid" {% if fuel_filter == 'Hybrid' %}selected{% endif %}>Hybrid</option>
-    <option value="CNG" {% if fuel_filter == 'CNG' %}selected{% endif %}>CNG</option>
-  </select>
-  <button type="submit" class="btn btn-navy"><i class="fas fa-filter"></i> Filter</button>
-  <a href="{{ url_for('dealer.add_vehicle') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Vehicle</a>
-</div>
+  <div class="inv-active" aria-live="polite">
+    <span class="inv-count"><b>{{ vehicles['total'] }}</b> vehicle{{ '' if vehicles['total'] == 1 else 's' }}{{ ' match' if any_filter }}</span>
+    {% if any_filter %}
+    <span class="inv-chips">
+      {% if search %}<a class="inv-chip" href="{{ inventory_url('search') }}" aria-label="Remove search filter">Search: “{{ search }}” <i class="fas fa-xmark" aria-hidden="true"></i></a>{% endif %}
+      {% if status_filter %}<a class="inv-chip" href="{{ inventory_url('status') }}" aria-label="Remove status filter">Status: {{ ns.status_label }} <i class="fas fa-xmark" aria-hidden="true"></i></a>{% endif %}
+      {% if fuel_filter %}<a class="inv-chip" href="{{ inventory_url('fuel') }}" aria-label="Remove fuel filter">Fuel: {{ fuel_filter }} <i class="fas fa-xmark" aria-hidden="true"></i></a>{% endif %}
+      {% if aging_filter %}<a class="inv-chip inv-chip-aging" href="{{ inventory_url('aging') }}" aria-label="Remove time on lot filter">On lot over {{ aging_filter }} months <i class="fas fa-xmark" aria-hidden="true"></i></a>{% endif %}
+    </span>
+    <a class="inv-clear" href="{{ url_for('dealer.inventory') }}"><i class="fas fa-rotate-left" aria-hidden="true"></i> Clear all filters</a>
+    {% endif %}
+    {# Opens the stock summary popup (dealer/_inventory_alerts.html) — only on click #}
+    <button type="button" class="ia-summary-btn" id="iaSummaryBtn" aria-haspopup="dialog">
+      <i class="fas fa-chart-pie" aria-hidden="true"></i> Stock summary
+    </button>
+  </div>
 </form>
-
-{# Active aging filter — set by the "View Vehicles" button on a dead-stock popup #}
-{% if aging_filter %}
-<div style="display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 14px;
-            border-radius:var(--radius);background:#FFF1E6;border:1px solid #FBD5B5">
-  <i class="fas fa-hourglass-half" style="color:#9A4208"></i>
-  <span style="font-size:13.5px;color:#9A4208">
-    Showing vehicles on the lot longer than <strong>{{ aging_filter }} months</strong>
-    &mdash; {{ vehicles['total'] }} vehicle{{ '' if vehicles['total'] == 1 else 's' }}.
-  </span>
-  <a href="{{ url_for('dealer.inventory') }}" class="btn btn-sm btn-outline"
-     style="margin-left:auto">Clear filter</a>
-</div>
-{% endif %}
 
 
 {# Plan allowance. Shown always, turning amber near the cap and red at it, so

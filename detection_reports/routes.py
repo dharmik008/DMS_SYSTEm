@@ -141,9 +141,14 @@ def purchase_order(report_id: int):
 def purchase_verify(report_id: int):
     report = _report(report_id)
     data = request.get_json(silent=True) or {}
-    service.verify_payment(report, g.user, data.get('razorpay_order_id'), data.get('razorpay_payment_id'),
-                           data.get('razorpay_signature'))
-    return jsonify(success=True, redirect_url=url_for('.view', report_id=report.id))
+    purchase, _newly_paid = service.verify_payment(report, g.user, data.get('razorpay_order_id'),
+                                                   data.get('razorpay_payment_id'), data.get('razorpay_signature'))
+    from payments.sources import receipt_for_source
+    receipt = receipt_for_source('detection_report_purchases', purchase.id)
+    if receipt is not None:
+        flash(f'Payment successful. Your receipt {receipt.receipt_number} is saved in your account.', 'success')
+    return jsonify(success=True, redirect_url=url_for('.view', report_id=report.id),
+                   receipt_number=receipt.receipt_number if receipt is not None else None)
 
 
 @reports_bp.post('/<int:report_id>/purchase/failed')

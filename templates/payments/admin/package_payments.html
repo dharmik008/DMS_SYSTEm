@@ -1,0 +1,102 @@
+{% extends 'payments/admin/_layout.html' %}
+{% block pm_title %}Package Payment{% endblock %}
+
+{% block pm_content %}
+{# Subscription packages (Starter / Growth / Pro). Two sources, deliberately merged:
+   dealer_payments covers Free and Demo activations that never reach a gateway,
+   payment_orders covers Razorpay attempts including abandoned ones. Either alone under-reports. #}
+<div class="pm-head">
+  <div>
+    <h2><i class="fas fa-cubes"></i> Package Payment</h2>
+    <p>Payments for subscription packages and what they activated: validity and whether the package is in force. API credit purchases are under Credit Payment.</p>
+  </div>
+</div>
+
+<div class="pm-mini-stats pm-tab-stats">
+  <div><div class="v">₹{{ '{:,.0f}'.format(p.collected) }}</div><div class="l">Collected (settled only)</div></div>
+  <div><div class="v">₹{{ '{:,.0f}'.format(p.this_month) }}</div><div class="l">This month</div></div>
+  <div><div class="v">{{ '{:,}'.format(p.paid) }}</div><div class="l">Paid package payments</div></div>
+  <div><div class="v">{{ '{:,}'.format(p.pending) }}</div><div class="l">Pending / created</div></div>
+  <div><div class="v"{% if p.failed %} style="color:var(--red)"{% endif %}>{{ '{:,}'.format(p.failed) }}</div><div class="l">Failed</div></div>
+  <div><div class="v">{{ '{:,}'.format(p.active) }}</div><div class="l">Active packages</div></div>
+  <div><div class="v">{{ '{:,}'.format(p.expired) }}</div><div class="l">Expired packages</div></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <form method="GET" action="{{ url_for('admin_payments.overview') }}">
+    <input type="hidden" name="tab" value="package">
+    <div class="pm-search">
+      <input type="search" name="search" value="{{ f.search }}" aria-label="Search package payments"
+             placeholder="Dealer name, email or transaction ID">
+      <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i> Search</button>
+    </div>
+    <div class="pm-filters">
+      <div><label for="k-plan">Package</label>
+        <select id="k-plan" name="plan"><option value="">All</option>
+          {% for plan in data.plans %}<option value="{{ plan }}" {{ 'selected' if f.plan == plan }}>{{ plan|title }}</option>{% endfor %}</select></div>
+      <div><label for="k-status">Payment status</label>
+        <select id="k-status" name="status"><option value="">All</option>
+          {% for st in data.statuses %}<option value="{{ st }}" {{ 'selected' if f.status == st }}>{{ st }}</option>{% endfor %}</select></div>
+      <div><label for="k-method">Method</label>
+        <select id="k-method" name="method"><option value="">All</option>
+          {% for m in data.methods %}<option value="{{ m }}" {{ 'selected' if f.method == m }}>{{ m }}</option>{% endfor %}</select></div>
+      <div><label for="k-source">Source</label>
+        <select id="k-source" name="source">
+          {% for key, label in [('all', 'All'), ('subscription', 'Subscription'), ('gateway', 'Razorpay order')] %}
+          <option value="{{ key }}" {{ 'selected' if f.source == key }}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="pm-actions"><button class="btn btn-primary btn-sm" type="submit">Apply</button>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.overview', tab='package') }}">Reset</a></div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Package payments · {{ '{:,}'.format(total) }}</div>
+    <span class="td-muted" style="font-size:.78rem">Page {{ page_num }} of {{ pages }}</span>
+  </div>
+  {% if rows %}
+  <div class="table-wrapper"><table class="pm-table pm-compact">
+    <thead><tr>
+      <th>Purchase date</th><th>Dealer</th><th>Package &amp; price</th><th>Payment amount</th><th>Payment status</th>
+      <th>Transaction ID</th><th>Package validity</th><th>Activation status</th><th>Receipt &amp; invoice</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% set st = (r.status or '')|lower %}
+      <tr>
+        <td>{{ r.when.strftime('%d %b %Y') if r.when else '—' }}<span class="pm-sub">{{ r.when.strftime('%I:%M %p') if r.when else '' }}</span></td>
+        <td class="wrap"><strong>{{ r.dealer.company_name or r.dealer.name }}</strong><span class="pm-sub">{{ r.dealer.email }}</span></td>
+        <td><strong>{{ r.plan|title }}</strong><span class="pm-sub">{{ ('₹' ~ '{:,.0f}'.format(r.package_price) ~ ' / month') if r.package_price else 'Free' }}</span></td>
+        <td><strong>₹{{ '{:,.0f}'.format(r.amount) }}</strong><span class="pm-sub">{{ r.method }} · {{ r.source }}{% if r.also_gateway %} + gateway{% endif %}</span></td>
+        <td><span class="badge {{ 'badge-green' if st in ['paid','active','success','captured'] else ('badge-red' if st == 'failed' else ('badge-orange' if st in ['pending','created'] else 'badge-gray')) }}">{{ r.status }}</span></td>
+        <td class="pm-mono">{{ r.reference }}</td>
+        <td class="pm-validity">{% if r.validity %}
+              {{ r.validity.start.strftime('%d %b %Y') }} → {{ r.validity.end.strftime('%d %b %Y') if r.validity.end else 'no end date' }}
+              <span class="pm-sub">{% if r.validity.days %}{{ r.validity.days }} days · {% endif %}{% if r.validity.days_left is none %}open-ended{% elif r.validity.days_left >= 0 %}{{ r.validity.days_left }} days left{% else %}ended {{ -r.validity.days_left }} days ago{% endif %}</span>
+            {% else %}—{% endif %}</td>
+        <td><span class="badge badge-{{ r.activation[1] }}">{{ r.activation[0] }}</span></td>
+        <td><div class="pm-docs">
+          {% if r.ledger and r.ledger.receipt and can_see_payments %}<a class="pm-yes" href="#" data-receipt-url="{{ url_for('admin_payments.receipt_view', number=r.ledger.receipt.receipt_number, format='json') }}"><i class="fas fa-check-circle"></i> {{ r.ledger.receipt.receipt_number }}</a>
+          {% elif r.ledger and r.ledger.receipt %}<span class="pm-mono">{{ r.ledger.receipt.receipt_number }}</span>
+          {% else %}<span class="pm-no" title="Receipts are issued for paid packages; free activations have none">No receipt</span>{% endif %}
+          {% if r.invoice %}<a class="btn btn-outline btn-xs" href="{{ url_for('admin.payment_invoice', source=r.source_key, record_id=r.id) }}" title="Tax invoice"><i class="fas fa-file-invoice"></i> Invoice</a>{% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if pages > 1 %}
+  <div class="pm-pages">
+    {% if page_num > 1 %}<a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.overview', tab='package', page=page_num - 1, **page_args) }}">&larr; Prev</a>{% endif %}
+    {% for n in range([1, page_num - 3]|max, [pages, page_num + 3]|min + 1) %}
+      <a class="btn btn-xs {{ 'btn-primary' if n == page_num else 'btn-outline' }}" href="{{ url_for('admin_payments.overview', tab='package', page=n, **page_args) }}">{{ n }}</a>
+    {% endfor %}
+    {% if page_num < pages %}<a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.overview', tab='package', page=page_num + 1, **page_args) }}">Next &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="pm-empty"><i class="fas fa-cubes"></i>No package payments{{ ' match these filters' if page_args }}.</div>
+  {% endif %}
+</div>
+{% endblock %}

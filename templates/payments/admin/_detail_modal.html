@@ -1,0 +1,41 @@
+{# "View details" popup for a payment. Links with data-payment-detail="<url ?modal=1>" open it;
+   without JavaScript they open the full details page (their href). #}
+<div class="modal-overlay" id="paymentDetailModal" role="dialog" aria-modal="true" aria-labelledby="paymentDetailTitle">
+  <div class="modal modal-lg pm-modal-xl">
+    <div class="modal-header">
+      <h3 id="paymentDetailTitle">Payment details</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn btn-outline btn-xs" id="paymentDetailPage" href="#">Open as page</a>
+        <button type="button" class="modal-close" data-detail-close aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div class="pm-modal-body" id="paymentDetailBody"></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var modal = document.getElementById('paymentDetailModal');
+  var body = document.getElementById('paymentDetailBody');
+  function close() { modal.classList.remove('open'); body.innerHTML = ''; }
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-payment-detail]');
+    if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('paymentDetailPage').href = link.getAttribute('href');
+      body.innerHTML = '<div class="pm-empty"><i class="fas fa-spinner fa-spin"></i>Loading…</div>';
+      modal.classList.add('open');
+      fetch(link.getAttribute('data-payment-detail'), { credentials: 'same-origin' })
+        .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, t: t }; }); })
+        .then(function (res) { body.innerHTML = res.ok ? res.t : '<div class="pm-empty">Could not load this payment.</div>'; })
+        .catch(function () { body.innerHTML = '<div class="pm-empty">Could not load this payment.</div>'; });
+      return;
+    }
+    if (e.target === modal || e.target.closest('[data-detail-close]')) close();
+  });
+  document.addEventListener('keydown', function (e) {
+    var receiptOpen = document.querySelector('.rcpt-modal.rcpt-open');
+    if (e.key === 'Escape' && modal.classList.contains('open') && !receiptOpen) close();
+  });
+})();
+</script>

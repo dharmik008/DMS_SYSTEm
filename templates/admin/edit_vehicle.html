@@ -15,7 +15,13 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
         <div class="form-group">
           <label>Make / Brand *</label>
-          <input type="text" name="brand" class="form-control" value="{{ vehicle.make }}" required>
+          {% set current_make = normalise_make(vehicle.make) %}
+          <select name="brand" class="form-control" required>
+            <option value="" disabled {{ 'selected' if not current_make }}>Select brand</option>
+            {% for m in make_options(current_make) %}
+            <option value="{{ m }}" {{ 'selected' if m == current_make }}>{{ m }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label>Model *</label>
@@ -23,7 +29,12 @@
         </div>
         <div class="form-group">
           <label>Year *</label>
-          <input type="number" name="year" class="form-control" value="{{ vehicle.year }}" required>
+          {% set current_year = vehicle.year|int %}
+          <select name="year" class="form-control" required>
+            {% for y in year_options(current_year) %}
+            <option value="{{ y }}" {{ 'selected' if y == current_year }}>{{ y }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label>Fuel Type</label>

@@ -150,6 +150,23 @@ def _minisite_enabled(dealer: User) -> bool:
     return plan_has_feature(getattr(dealer, 'subscription_plan', None), 'mini_website')
 
 
+def _site_dealer(website_name: str):
+    """The dealer whose website this URL shows, or None (page not found).
+
+    The public site needs the Pro plan. A Website Customization preview link
+    (signed, for one dealer) also opens the pages before that, so the editor can
+    show the real design; it opens pages only and takes no enquiries.
+    """
+    from customization.service import PREVIEW_PARAM, preview_dealer_id
+    preview_id = preview_dealer_id(request.args.get(PREVIEW_PARAM))
+    if preview_id and request.method == 'GET':
+        dealer = User.query.filter_by(id=preview_id, role='dealer').first()
+        if dealer and website_name.lower() in {(dealer.website_name or '').lower(), (dealer.name or '').lower()}:
+            return dealer
+    dealer = _get_dealer_by_wname(website_name)
+    return dealer if _minisite_enabled(dealer) else None
+
+
 def _dealer_logo_ctx(dealer: User) -> dict:
     """Return logo display context for templates."""
     if dealer.website_logo:
@@ -208,6 +225,32 @@ def _build_vehicle_dict(v: Vehicle) -> dict:
     return d
 
 
+# ─── Which cars the website shows ─────────────────────────────────────────────
+
+def _public_vehicles(dealer_id):
+    """
+    Every car of this dealer that is still in stock: Available, Reserved or
+    Trade-In, in any spelling ('Available', 'trade in'), plus older rows with
+    no status. Sold cars are left out. A car added in the DMS appears here as
+    soon as it is saved.
+    """
+    from utils.inventory_alerts import IN_STOCK_STATUSES
+    status = func.lower(func.replace(func.replace(func.coalesce(Vehicle.status, ''), ' ', '-'), '_', '-'))
+    return Vehicle.query.filter(
+        Vehicle.dealer_id == dealer_id,
+        or_(status.in_(IN_STOCK_STATUSES), status == ''),
+    )
+
+
+def _hero_vehicle(dealer_id):
+    """The newest car with a photo, for the home page hero; the newest car if none has one."""
+    newest = (_public_vehicles(dealer_id)
+              .order_by(Vehicle.created_at.desc(), Vehicle.id.desc())
+              .limit(12).all())
+    cars = [_build_vehicle_dict(v) for v in newest]
+    return next((c for c in cars if c.get('display_image_url')), cars[0] if cars else None)
+
+
 # ─── Auth decorator for dashboard ────────────────────────────────────────────
 
 def _require_dealer_auth(website_name_param='website_name'):
@@ -238,22 +281,21 @@ def _require_dealer_auth(website_name_param='website_name'):
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/')
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>')
 def home(dealer_name, website_name):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
+    # Featured cars first, then the newest, six in all.
+    newest_first = (Vehicle.created_at.desc(), Vehicle.id.desc())
     featured = (
-        Vehicle.query
-        .filter_by(dealer_id=dealer.id, status='available', featured=True)
-        .order_by(Vehicle.created_at.desc())
-        .limit(6).all()
+        _public_vehicles(dealer.id).filter(Vehicle.featured.is_(True))
+        .order_by(*newest_first).limit(6).all()
     )
-    if len(featured) < 3:
+    if len(featured) < 6:
         extra = (
-            Vehicle.query
-            .filter_by(dealer_id=dealer.id, status='available', featured=False)
-            .order_by(Vehicle.created_at.desc())
-            .limit(6 - len(featured)).all()
+            _public_vehicles(dealer.id)
+            .filter(or_(Vehicle.featured.is_(False), Vehicle.featured.is_(None)))
+            .order_by(*newest_first).limit(6 - len(featured)).all()
         )
         featured = featured + extra
 
@@ -265,6 +307,8 @@ def home(dealer_name, website_name):
         dealer=dealer,
         website_name=website_name, dealer_name=dealer_name,
         featured=featured_dicts,
+        hero_car=_hero_vehicle(dealer.id),
+        total_vehicles=_public_vehicles(dealer.id).count(),
         **logo_ctx,
     )
 
@@ -273,8 +317,8 @@ def home(dealer_name, website_name):
 
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/inventory')
 def inventory(dealer_name, website_name):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
     brand        = request.args.get('brand', '').strip()
@@ -286,7 +330,7 @@ def inventory(dealer_name, website_name):
     page         = request.args.get('page', 1, type=int)
     per_page     = 12
 
-    q = Vehicle.query.filter_by(dealer_id=dealer.id, status='available')
+    q = _public_vehicles(dealer.id)
 
     if brand:
         q = q.filter(Vehicle.make.ilike(f'%{brand}%'))
@@ -304,18 +348,17 @@ def inventory(dealer_name, website_name):
     elif sort == 'price_desc':
         q = q.order_by(Vehicle.price.desc())
     else:
-        q = q.order_by(Vehicle.created_at.desc())
+        q = q.order_by(Vehicle.created_at.desc(), Vehicle.id.desc())
 
     pagination = q.paginate(page=page, per_page=per_page, error_out=False)
     vehicles   = [_build_vehicle_dict(v) for v in pagination.items]
 
-    brands = [
-        r[0] for r in db.session.query(Vehicle.make)
-        .filter_by(dealer_id=dealer.id, status='available')
-        .distinct().order_by(Vehicle.make).all()
-    ]
+    brands = sorted({v.make for v in _public_vehicles(dealer.id).with_entities(Vehicle.make) if v.make},
+                    key=str.casefold)
 
     logo_ctx = _dealer_logo_ctx(dealer)
+    filters = {'brand': brand, 'fuel': fuel, 'transmission': transmission,
+               'min_price': min_price, 'max_price': max_price, 'sort': sort}
 
     return render_template(
         'minisite/inventory.html',
@@ -324,8 +367,8 @@ def inventory(dealer_name, website_name):
         vehicles=vehicles,
         pagination=pagination,
         brands=brands,
-        filters={'brand': brand, 'fuel': fuel, 'transmission': transmission,
-                 'min_price': min_price, 'max_price': max_price, 'sort': sort},
+        filters=filters,
+        filter_args={k: v for k, v in filters.items() if v not in (None, '')},
         **logo_ctx,
     )
 
@@ -334,8 +377,8 @@ def inventory(dealer_name, website_name):
 
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/car/<int:car_id>')
 def car_detail(dealer_name, website_name, car_id):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
     vehicle_obj = Vehicle.query.filter_by(id=car_id, dealer_id=dealer.id).first()
@@ -346,10 +389,8 @@ def car_detail(dealer_name, website_name, car_id):
     logo_ctx = _dealer_logo_ctx(dealer)
 
     similar = (
-        Vehicle.query
+        _public_vehicles(dealer.id)
         .filter(
-            Vehicle.dealer_id == dealer.id,
-            Vehicle.status == 'available',
             Vehicle.id != car_id,
             or_(Vehicle.make == vehicle_obj.make, Vehicle.fuel_type == vehicle_obj.fuel_type)
         )
@@ -371,11 +412,11 @@ def car_detail(dealer_name, website_name, car_id):
 
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/about')
 def about(dealer_name, website_name):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
-    total_vehicles = Vehicle.query.filter_by(dealer_id=dealer.id, status='available').count()
+    total_vehicles = _public_vehicles(dealer.id).count()
     logo_ctx       = _dealer_logo_ctx(dealer)
 
     return render_template(
@@ -391,8 +432,8 @@ def about(dealer_name, website_name):
 
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/contact', methods=['GET', 'POST'])
 def contact(dealer_name, website_name):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
     if request.method == 'POST':
@@ -420,14 +461,13 @@ def contact(dealer_name, website_name):
 
 @minisite_bp.route('/caryanams/<dealer_name>/<website_name>/deals')
 def featured_deals(dealer_name, website_name):
-    dealer = _get_dealer_by_wname(website_name)
-    if not dealer or not _minisite_enabled(dealer):
+    dealer = _site_dealer(website_name)
+    if dealer is None:
         return render_template('minisite/404.html'), 404
 
     featured = (
-        Vehicle.query
-        .filter_by(dealer_id=dealer.id, status='available', featured=True)
-        .order_by(Vehicle.created_at.desc())
+        _public_vehicles(dealer.id).filter(Vehicle.featured.is_(True))
+        .order_by(Vehicle.created_at.desc(), Vehicle.id.desc())
         .all()
     )
     featured_dicts = [_build_vehicle_dict(v) for v in featured]

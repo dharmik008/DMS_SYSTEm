@@ -1,9 +1,10 @@
 """
 test_add_vehicle_spin_video.py — the optional 360° video on Add Vehicle.
 
-Covers measuring a video's length, the 10 / 20 / 30 second rule, building the
-vehicle's 360° view when it is saved, and keeping the existing Add Vehicle
-behaviour when no video (or a bad one) is sent.
+Covers measuring a video's length, the 10 / 20 / 30 second rule, and the flow
+Add Vehicle → Caryanams Studio → back to the vehicle: the exterior photos and the
+360° video go to Studio, and Finish puts every photo back in its own slot and
+saves the 360° view (background/vehicle_flow.py).
 
     pytest test_add_vehicle_spin_video.py
 """
@@ -20,7 +21,8 @@ from PIL import Image
 import utils.sms
 from app import create_app
 from background.spin360 import DEFAULT_FRAME_COUNT, video_duration_seconds
-from models import DealerKYC, User, Vehicle, VehicleSpinFrame, db
+from background.routes import StudioImage
+from models import DealerKYC, User, Vehicle, VehicleImage, VehicleSpinFrame, db
 from utils.vehicle_spin import spin_video_duration_allowed
 
 SAMPLE_DEALER_EMAIL = 'dealer@caryanams.com'  # created by models.seed_demo_data()
@@ -81,6 +83,7 @@ def app(tmp_path, monkeypatch):
     app = create_app()
     app.config['TESTING'] = True
     app.config['UPLOAD_FOLDER'] = str(tmp_path / 'uploads')
+    app.config['PENDING_SPIN_VIDEO_FOLDER'] = str(tmp_path / 'pending_videos')
     os.makedirs(app.config['UPLOAD_FOLDER'])
     with app.app_context():
         dealer_id = User.query.filter_by(email=SAMPLE_DEALER_EMAIL).one().id
@@ -144,6 +147,11 @@ def spin_frame_count(app, vehicle_id) -> int:
         return VehicleSpinFrame.query.filter_by(vehicle_id=vehicle_id).count()
 
 
+def credit_balance(app):
+    with app.app_context():
+        return User.query.filter_by(email=SAMPLE_DEALER_EMAIL).one().credit_balance
+
+
 # ── Measuring and checking length ─────────────────────────────────────────────
 
 @pytest.mark.parametrize('seconds, fps', [(10, 10), (20, 24), (30, 30)])
@@ -171,23 +179,94 @@ def test_add_vehicle_form_offers_the_360_video_only_when_adding(dealer, app):
     assert 'name="spin_video"' not in edit_page
 
 
-def test_saving_with_a_video_builds_the_vehicles_360_view(app, dealer, tmp_path):
+def flow(client, vehicle_id, step=''):
+    url = f'/studio/api/vehicle-flow/{vehicle_id}' + (f'/{step}' if step else '')
+    return client.post(url) if step else client.get(url)
+
+
+def test_add_vehicle_opens_studio_with_the_exterior_photos(app, dealer):
+    response = add_vehicle(dealer)
+
+    vehicle_id = newest_vehicle_id(app)
+    assert response.request.path == '/studio/' and f'add_vehicle={vehicle_id}' in response.request.url
+    html = response.get_data(as_text=True)
+    assert 'Vehicle details saved' in html and 'id="vehicleFlowBar"' in html
+    data = flow(dealer, vehicle_id).get_json()
+    assert [p['slot'] for p in data['photos']] == ['front', 'rear', 'right_side', 'left_side']
+    assert [p['view_angle'] for p in data['photos']] == ['front', 'back', 'right', 'left']
+    assert data['has_video'] is False and data['spin'] == []
+    # Asking again returns the same Studio images, never new copies.
+    assert [p['id'] for p in flow(dealer, vehicle_id).get_json()['photos']] == [p['id'] for p in data['photos']]
+
+
+def test_finish_puts_edited_photos_back_in_their_own_slots(app, dealer, tmp_path):
+    add_vehicle(dealer)
+    vehicle_id = newest_vehicle_id(app)
+    photos = {p['slot']: p['id'] for p in flow(dealer, vehicle_id).get_json()['photos']}
+    with app.app_context():
+        before = {img.image_type: img.filename for img in VehicleImage.query.filter_by(vehicle_id=vehicle_id)}
+        edited = tmp_path / 'edited_front.png'          # what Studio leaves after an edit
+        Image.new('RGB', (8, 8), 'red').save(edited)
+        db.session.get(StudioImage, photos['front']).processed_path = str(edited)
+        db.session.commit()
+
+    result = flow(dealer, vehicle_id, 'finish').get_json()
+
+    assert result['ok'] and result['photos_updated'] == ['Front View']
+    assert result['redirect'] == f'/dealer/inventory/{vehicle_id}'
+    with app.app_context():
+        after = {img.image_type: img.filename for img in VehicleImage.query.filter_by(vehicle_id=vehicle_id)}
+        assert after['front'] != before['front']
+        assert db.session.get(Vehicle, vehicle_id).image_filename == after['front']   # still the main photo
+        for slot in ('rear', 'right_side', 'left_side', 'engine', 'boot', 'interior'):
+            assert after[slot] == before[slot], slot                                   # untouched
+        saved = Path(app.config['UPLOAD_FOLDER']) / after['front']
+        assert Image.open(saved).getpixel((0, 0)) == (255, 0, 0)
+    assert 'Vehicle added successfully' in dealer.get(result['redirect']).get_data(as_text=True)
+
+
+def test_saving_with_a_video_builds_the_360_view_in_studio(app, dealer, tmp_path):
     video = write_video(tmp_path / 'walkaround.avi', 10)
 
-    response = add_vehicle(dealer, spin_video=video_field(video))
+    add_vehicle(dealer, spin_video=video_field(video))
 
-    html = response.get_data(as_text=True)
-    assert 'Vehicle added successfully' in html
-    assert '360° view created from your video.' in html
     vehicle_id = newest_vehicle_id(app)
-    assert spin_frame_count(app, vehicle_id) == DEFAULT_FRAME_COUNT
+    assert spin_frame_count(app, vehicle_id) == 0              # not built until Studio
+    assert credit_balance(app) == 1000
+    assert flow(dealer, vehicle_id).get_json()['has_video'] is True
+    frames = flow(dealer, vehicle_id, 'spin-video').get_json()
+    assert len(frames) == DEFAULT_FRAME_COUNT and all(f['view_angle'] == 'spin' for f in frames)
+    assert credit_balance(app) == 960
+    again = flow(dealer, vehicle_id, 'spin-video').get_json()       # second click: same set, no charge
+    assert [f['id'] for f in again] == [f['id'] for f in frames]
+    assert credit_balance(app) == 960
 
+    result = flow(dealer, vehicle_id, 'finish').get_json()
+
+    assert result['spin_frames'] == DEFAULT_FRAME_COUNT
+    assert spin_frame_count(app, vehicle_id) == DEFAULT_FRAME_COUNT
     detail = dealer.get(f'/dealer/inventory/{vehicle_id}').get_data(as_text=True)
     assert f'href="/dealer/inventory/{vehicle_id}/360"' in detail
     viewer = dealer.get(f'/dealer/inventory/{vehicle_id}/360').get_data(as_text=True)
     frame_urls = SPIN_URL.findall(viewer)
     assert len(frame_urls) == DEFAULT_FRAME_COUNT
     assert all(dealer.get(url).status_code == 200 for url in frame_urls[:3])
+    assert not list(Path(app.config['PENDING_SPIN_VIDEO_FOLDER']).iterdir())   # video cleaned up
+
+
+def test_another_dealer_cannot_use_the_flow(app, dealer):
+    add_vehicle(dealer)
+    vehicle_id = newest_vehicle_id(app)
+    stranger = app.test_client()
+    assert flow(stranger, vehicle_id).status_code == 401
+    with app.app_context():
+        other = User(name='Other Motors', email='other@example.com', password_hash='x', role='dealer')
+        db.session.add(other)
+        db.session.flush()
+        db.session.get(Vehicle, vehicle_id).dealer_id = other.id
+        db.session.commit()
+    assert flow(dealer, vehicle_id).status_code == 404
+    assert flow(dealer, vehicle_id, 'finish').status_code == 404
 
 
 @pytest.mark.parametrize('seconds', [5, 15, 40])
@@ -217,29 +296,32 @@ def test_bad_video_file_is_rejected_before_anything_is_saved(app, dealer, conten
 
 
 def test_vehicle_is_kept_when_the_360_conversion_fails(app, dealer, tmp_path):
-    # Right length, but too few frames for a spin, so it fails after the save.
+    # Right length, but too few frames for a spin, so it fails in Studio after the save.
     video = write_video(tmp_path / 'walkaround.avi', 10, fps=3)
     before = vehicle_count(app)
 
-    response = add_vehicle(dealer, spin_video=video_field(video))
+    add_vehicle(dealer, spin_video=video_field(video))
 
-    html = response.get_data(as_text=True)
-    assert 'Vehicle added successfully' in html
-    assert 'its 360° view could not be created' in html
+    vehicle_id = newest_vehicle_id(app)
     assert vehicle_count(app) == before + 1
-    assert spin_frame_count(app, newest_vehicle_id(app)) == 0
+    response = flow(dealer, vehicle_id, 'spin-video')
+    assert response.status_code == 422
+    assert flow(dealer, vehicle_id, 'finish').get_json()['ok']
+    assert spin_frame_count(app, vehicle_id) == 0
 
 
 def test_saving_without_a_video_works_as_before(app, dealer):
     before = vehicle_count(app)
 
-    response = add_vehicle(dealer)
+    html = add_vehicle(dealer).get_data(as_text=True)
 
-    html = response.get_data(as_text=True)
-    assert 'Vehicle added successfully' in html
-    assert '360° view created' not in html and 'could not be created' not in html
+    assert 'Vehicle details saved' in html
     assert vehicle_count(app) == before + 1
-    assert spin_frame_count(app, newest_vehicle_id(app)) == 0
+    vehicle_id = newest_vehicle_id(app)
+    with app.app_context():
+        assert VehicleImage.query.filter_by(vehicle_id=vehicle_id).count() == 7   # all seven photos saved
+    assert flow(dealer, vehicle_id, 'finish').get_json()['photos_updated'] == []   # nothing edited: originals kept
+    assert spin_frame_count(app, vehicle_id) == 0
 
 
 def test_starter_plan_can_build_a_360_view_from_add_vehicle(app, sign_in, tmp_path):
@@ -248,25 +330,24 @@ def test_starter_plan_can_build_a_360_view_from_add_vehicle(app, sign_in, tmp_pa
     assert 'name="spin_video"' in starter.get('/dealer/inventory/add').get_data(as_text=True)
     video = write_video(tmp_path / 'walkaround.avi', 10)
 
-    response = add_vehicle(starter, spin_video=video_field(video))
+    add_vehicle(starter, spin_video=video_field(video))
 
-    assert 'Vehicle added successfully' in response.get_data(as_text=True)
-    assert spin_frame_count(app, newest_vehicle_id(app)) > 0
+    vehicle_id = newest_vehicle_id(app)
+    assert flow(starter, vehicle_id, 'spin-video').status_code == 200
+    flow(starter, vehicle_id, 'finish')
+    assert spin_frame_count(app, vehicle_id) > 0
 
 
 # ── Credits (credits/): the 360° view costs 40, charged only when it is created ──
-def credit_balance(app):
-    with app.app_context():
-        return User.query.filter_by(email=SAMPLE_DEALER_EMAIL).one().credit_balance
-
-
 def test_a_created_360_view_costs_40_credits(app, dealer, tmp_path):
     add_vehicle(dealer, spin_video=video_field(write_video(tmp_path / 'walkaround.avi', 10)))
+    flow(dealer, newest_vehicle_id(app), 'spin-video')
     assert credit_balance(app) == 960
 
 
 def test_a_failed_360_view_is_refunded(app, dealer, tmp_path):
     add_vehicle(dealer, spin_video=video_field(write_video(tmp_path / 'walkaround.avi', 10, fps=3)))
+    flow(dealer, newest_vehicle_id(app), 'spin-video')
     assert credit_balance(app) == 1000
 
 

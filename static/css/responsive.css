@@ -1969,8 +1969,8 @@ input[name="customer_phone"] {
   letter-spacing: 0.5px;
 }
 
-input[name="phone"]:invalid,
-input[name="customer_phone"]:invalid {
+input[name="phone"]:not(:placeholder-shown):invalid,
+input[name="customer_phone"]:not(:placeholder-shown):invalid {
   border-color: #e53e3e !important;
   background: #fff5f5 !important;
 }
@@ -2017,4 +2017,44 @@ div[id$="_phone_error"] {
     flex-wrap: wrap !important;
     gap: 6px !important;
   }
+}
+
+/* ── Dropdowns: one rounded design with a chevron for every <select> ──────
+   Background colour is left alone so light and dark themes keep theirs; the
+   arrow uses !important because some pages set an inline `background:`
+   shorthand that would otherwise hide it. Status pills draw their own caret. */
+select:not([multiple]):not([size]):not(.select-native) {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 10px 6px !important;
+  padding-right: 34px !important;
+  border-radius: 10px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+select:not([multiple]):not([size]):not(.select-native):hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+select:not([multiple]):not([size]):not(.select-native):focus-visible {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, .2);
+}
+select:not([multiple]):not([size]):not(.select-native):disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+select::-ms-expand { display: none; }
+.status-pill select {
+  background-image: none !important;
+  padding-right: 28px !important;
+  border-radius: 20px;
+}
+.status-pill select:focus-visible {
+  box-shadow: 0 0 0 3px rgba(0, 35, 102, 0.18);
 }

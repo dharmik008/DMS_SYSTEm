@@ -18,7 +18,7 @@
     <!-- Status Dropdown -->
     <div style="position:relative;display:inline-block;">
       <select id="statusSelect" onchange="setDealerStatus({{ dealer.id }}, this.value)"
-        style="padding:6px 32px 6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;cursor:pointer;appearance:auto;">
+        style="padding:6px 32px 6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px;cursor:pointer;">
         <option value="active"   {% if dealer.is_active %}selected{% endif %}>✅ Active</option>
         <option value="suspended"{% if not dealer.is_active %}selected{% endif %}>🚫 Suspended</option>
       </select>

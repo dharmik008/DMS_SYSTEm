@@ -40,6 +40,17 @@ def load_images(inspection_id: int) -> list:
     return images
 
 
+def inspection_for(user_id: int, inspection_id) -> dict | None:
+    """One dealer's inspection, or None (also before the Detection Model was ever opened)."""
+    try:
+        insp_id = int(inspection_id)
+    except (TypeError, ValueError):
+        return None
+    if not config.DB_PATH.exists():
+        return None
+    return db.one("SELECT * FROM inspections WHERE id=? AND user_id=?", (insp_id, user_id))
+
+
 def load_notes(inspection_id: int) -> list:
     return db.query("SELECT * FROM notes WHERE inspection_id=? ORDER BY id DESC", (inspection_id,))
 
@@ -108,7 +119,7 @@ def zoom_jpeg(img: dict, det: dict) -> bytes:
     cy2 = img.get("car_y2") or img["height"] or pil.height
     sx, sy = pil.width / max(1, cx2 - cx1), pil.height / max(1, cy2 - cy1)
     box = ((det["x1"] - cx1) * sx, (det["y1"] - cy1) * sy, (det["x2"] - cx1) * sx, (det["y2"] - cy1) * sy)
-    color = ai_engine.AMBER if det.get("level") == "possible" else ai_engine.RED
+    color = ai_engine.YELLOW if det.get("level") == "possible" else ai_engine.RED
     return ai_engine.to_jpeg_bytes(enhance.zoom_crop(pil, box, color), 92)
 
 
@@ -213,14 +224,17 @@ def list_inspections(user_id=None, q="", status="", page=1, limit=10) -> dict:
     if status:
         where.append("i.status=?")
         args.append(status)
-    if q:
-        like = like_pattern(q)
-        where.append("(i.inspection_code LIKE ? ESCAPE '\\' OR i.title LIKE ? ESCAPE '\\' OR i.brand LIKE ? ESCAPE '\\' "
-                     "OR i.model LIKE ? ESCAPE '\\' OR i.registration_number LIKE ? ESCAPE '\\')")
-        args += [like] * 5
+    # Every word must appear in some field: "2020 creta", "swift GJ01"…
+    fields = ("i.inspection_code", "i.title", "i.brand", "i.model", "i.variant",
+              "CAST(i.year AS TEXT)", "i.registration_number", "i.fuel_type",
+              "i.transmission", "i.color", "i.status", "u.name", "u.email")
+    for word in (q or "").split()[:8]:
+        like = like_pattern(word)
+        where.append("(" + " OR ".join(f"{f} LIKE ? ESCAPE '\\'" for f in fields) + ")")
+        args += [like] * len(fields)
     clause = ("WHERE " + " AND ".join(where)) if where else ""
 
-    total = db.one(f"SELECT COUNT(*) AS n FROM inspections i {clause}", args)["n"]
+    total = db.one(f"SELECT COUNT(*) AS n FROM inspections i JOIN users u ON u.id=i.user_id {clause}", args)["n"]
     pages = max(1, -(-total // limit))
     page = min(max(1, page), pages)
     rows = db.query(f"""

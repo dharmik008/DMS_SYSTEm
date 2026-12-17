@@ -1,0 +1,62 @@
+{% extends 'payments/admin/_layout.html' %}
+{% import 'payments/admin/_macros.html' as ui %}
+{% block pm_title %}{{ c.name }} — purchase history{% endblock %}
+
+{% block pm_content %}
+<p style="margin-bottom:12px"><a class="pm-link" href="{{ url_for('admin_payments.overview', tab='transactions') }}">&larr; All transactions</a></p>
+<div class="card" style="margin-bottom:16px">
+  <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
+    <div>
+      <div class="pm-mono">{{ c.code }} · #{{ c.id }}</div>
+      <div style="font-family:var(--font-display);font-size:1.3rem;font-weight:700">{{ c.name }}</div>
+      <div class="td-muted" style="font-size:.85rem">{{ c.email }}{% if c.phone %} · {{ c.phone }}{% endif %}{% if c.company %} · {{ c.company }}{% endif %}</div>
+      <div style="margin-top:6px">
+        <span class="badge badge-blue">{{ (c.role or 'customer')|title }}</span>
+        {% if not c.exists %}<span class="badge badge-gray">Account deleted — history kept</span>{% endif %}
+      </div>
+    </div>
+    {% if c.exists %}
+    <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
+      {% if c.role == 'dealer' %}<a class="btn btn-outline btn-sm" href="{{ url_for('admin.view_dealer', dealer_id=c.id) }}">Dealer profile</a>{% endif %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_credits.transactions', search=c.email) }}">Credit ledger</a>
+    </div>
+    {% endif %}
+  </div>
+  <div class="pm-mini-stats" style="margin-top:16px">
+    <div><div class="v">{{ totals.purchases }}</div><div class="l">Total purchases</div></div>
+    <div><div class="v">{{ '{:,}'.format(totals.credits) }}</div><div class="l">Total credits purchased</div></div>
+    <div><div class="v">{{ '{:,}'.format(c.balance) if c.balance is not none else '—' }}</div><div class="l">Current credit balance</div></div>
+    <div><div class="v">{{ totals.payments }}</div><div class="l">All payment attempts</div></div>
+    <div><div class="v">{{ format_inr(totals.real_paise) }}</div><div class="l">Paid (real)</div></div>
+    <div><div class="v">{{ format_inr(totals.demo_paise) }}</div><div class="l">Demo value (not revenue)</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Complete purchase history</div></div>
+  {% if rows %}
+  <div class="table-wrapper"><table class="pm-table pm-sticky-action">
+    <thead><tr><th>Purchase date</th><th>Payment ID</th><th>Purchased</th><th>Credits</th><th>Amount</th><th>Method</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Mode</th><th></th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr>
+        <td>{{ p.date.strftime('%d %b %Y, %I:%M %p') }}</td>
+        <td class="pm-mono">{{ p.code }}</td>
+        <td>{{ p.item_name }}<span class="pm-sub">{{ p.type_label }}</span></td>
+        <td>{{ '{:,}'.format(p.credits) if p.credits else '—' }}</td>
+        <td><strong>{{ p.amount }}</strong></td>
+        <td>{{ p.method }}</td>
+        <td class="pm-mono">{{ p.transaction_id or '—' }}</td>
+        <td>{% if p.receipt_number %}<a class="pm-link pm-mono" href="#" data-receipt-url="{{ url_for('admin_payments.receipt_view', number=p.receipt_number, format='json') }}">{{ p.receipt_number }}</a>{% else %}<span class="pm-no">—</span>{% endif %}</td>
+        <td>{{ ui.status_badge(p.status, p.status_label) }}</td>
+        <td>{{ ui.mode_badge(p.mode) }}</td>
+        <td><a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.transaction_detail', payment_id=p.id) }}"
+               data-payment-detail="{{ url_for('admin_payments.transaction_detail', payment_id=p.id, modal=1) }}">View details</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="pm-empty"><i class="fas fa-shopping-basket"></i>This customer has not made any payments.</div>{% endif %}
+</div>
+{% include 'payments/admin/_detail_modal.html' %}
+{% endblock %}

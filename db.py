@@ -20,6 +20,7 @@ from models import db, User, Agent, Vehicle, Lead, Deal, Document, VehicleImage,
 from models import DealStatusHistory
 from utils.deal_history import DealStatusConflict, record_status_event
 from utils.statuses import DEAL, resolve_status, same_status, status_values
+from utils.search import apply_search, contains_any
 
 # ========== USER FUNCTIONS ==========
 
@@ -325,6 +326,15 @@ def vehicle_get(vehicle_id):
     return data
 
 
+# What a buyer or dealer may type to find a car. Seller details are added only
+# on the dealer's own inventory, never on the public listings.
+VEHICLE_SEARCH_COLUMNS = (
+    Vehicle.make, Vehicle.model, Vehicle.variant, Vehicle.year, Vehicle.color,
+    Vehicle.fuel_type, Vehicle.transmission, Vehicle.condition, Vehicle.status,
+    Vehicle.registration_number, Vehicle.price, Vehicle.mileage,
+)
+
+
 def vehicles_get_by_dealer(dealer_id, status=None, search='', fuel=None, page=1,
                            per_page=12, aging=0, exclude_sold=False):
     query = Vehicle.query.filter_by(dealer_id=dealer_id)
@@ -345,14 +355,9 @@ def vehicles_get_by_dealer(dealer_id, status=None, search='', fuel=None, page=1,
         cutoff = _now_ist() - timedelta(days=int(aging) * DAYS_PER_MONTH)
         query = query.filter(Vehicle.created_at < cutoff,
                              Vehicle.status.in_(IN_STOCK_STATUSES))
-    if search:
-        query = query.filter(
-            or_(
-                Vehicle.make.ilike(f'%{search}%'),
-                Vehicle.model.ilike(f'%{search}%'),
-                Vehicle.registration_number.ilike(f'%{search}%')
-            )
-        )
+    # Any detail of the car: "2020 creta", "white diesel", "MH03", a price…
+    query = apply_search(query, search, *VEHICLE_SEARCH_COLUMNS,
+                         Vehicle.vin_number, Vehicle.seller_name, Vehicle.seller_phone)
 
     total = query.count()
     paginated = query.order_by(Vehicle.created_at.desc()).offset(
@@ -374,7 +379,7 @@ def vehicles_public(make='', fuel='', transmission='', condition='', min_price=N
     # Exclude vehicles that have a deal with status finalized or delivered
     sold_vehicle_ids = db.session.query(Deal.vehicle_id).filter(
         Deal.status.in_(['finalized', 'delivered'])
-    ).subquery()
+    ).scalar_subquery()
     query = Vehicle.query.filter(
         Vehicle.status == 'available',
         Vehicle.approval_status == 'approved',
@@ -397,14 +402,7 @@ def vehicles_public(make='', fuel='', transmission='', condition='', min_price=N
         query = query.filter(Vehicle.year >= min_year)
     if max_year:
         query = query.filter(Vehicle.year <= max_year)
-    if search:
-        query = query.filter(
-            or_(
-                Vehicle.make.ilike(f'%{search}%'),
-                Vehicle.model.ilike(f'%{search}%'),
-                Vehicle.variant.ilike(f'%{search}%')
-            )
-        )
+    query = apply_search(query, search, *VEHICLE_SEARCH_COLUMNS)
 
     if sort == 'price_asc':
         query = query.order_by(Vehicle.price.asc())
@@ -435,7 +433,7 @@ def vehicles_public(make='', fuel='', transmission='', condition='', min_price=N
 def vehicles_featured(limit=6):
     sold_vehicle_ids = db.session.query(Deal.vehicle_id).filter(
         Deal.status.in_(['finalized', 'delivered'])
-    ).subquery()
+    ).scalar_subquery()
     vehicles = Vehicle.query.filter(
         Vehicle.status == 'available',
         Vehicle.featured == True,
@@ -448,7 +446,7 @@ def vehicles_featured(limit=6):
 def vehicles_latest(limit=8):
     sold_vehicle_ids = db.session.query(Deal.vehicle_id).filter(
         Deal.status.in_(['finalized', 'delivered'])
-    ).subquery()
+    ).scalar_subquery()
     vehicles = Vehicle.query.filter(
         Vehicle.status == 'available',
         Vehicle.approval_status == 'approved',
@@ -460,7 +458,7 @@ def vehicles_latest(limit=8):
 def vehicles_makes_count():
     sold_vehicle_ids = db.session.query(Deal.vehicle_id).filter(
         Deal.status.in_(['finalized', 'delivered'])
-    ).subquery()
+    ).scalar_subquery()
     results = db.session.query(Vehicle.make, func.count(Vehicle.id)).filter(
         Vehicle.status == 'available',
         Vehicle.approval_status == 'approved',
@@ -472,7 +470,7 @@ def vehicles_makes_count():
 def vehicles_similar(vehicle_id, make, limit=4):
     sold_vehicle_ids = db.session.query(Deal.vehicle_id).filter(
         Deal.status.in_(['finalized', 'delivered'])
-    ).subquery()
+    ).scalar_subquery()
     vehicles = Vehicle.query.filter(
         Vehicle.status == 'available',
         Vehicle.approval_status == 'approved',
@@ -580,19 +578,26 @@ def lead_get(lead_id):
     return None
 
 
+LEAD_SEARCH_COLUMNS = (
+    Lead.customer_name, Lead.customer_phone, Lead.customer_email, Lead.customer_city,
+    Lead.source, Lead.stage, Lead.assigned_to, Lead.notes, Lead.inquiry_type,
+)
+
+
+def lead_vehicle_match(word):
+    """A lead also matches on the car it is about (make, model, year, reg)."""
+    cars = db.session.query(Vehicle.id).filter(contains_any(
+        word, Vehicle.make, Vehicle.model, Vehicle.variant,
+        Vehicle.registration_number, Vehicle.year))
+    return Lead.vehicle_id.in_(cars)
+
+
 def leads_get_by_dealer(dealer_id, stage=None, search='', page=1, per_page=20):
     query = Lead.query.filter_by(dealer_id=dealer_id)
 
     if stage and stage != '':
         query = query.filter_by(stage=stage)
-    if search:
-        query = query.filter(
-            or_(
-                Lead.customer_name.ilike(f'%{search}%'),
-                Lead.customer_phone.ilike(f'%{search}%'),
-                Lead.customer_email.ilike(f'%{search}%')
-            )
-        )
+    query = apply_search(query, search, *LEAD_SEARCH_COLUMNS, extra=lead_vehicle_match)
 
     total = query.count()
     paginated = query.order_by(Lead.created_at.desc()).offset(
@@ -946,14 +951,15 @@ def cds_list_all(filters: dict = None) -> list:
         if filters.get('dealer_id'):
             q = q.filter(CentralDocumentStorage.dealer_id == filters['dealer_id'])
         if filters.get('search'):
-            term = f"%{filters['search']}%"
-            q = q.filter(
-                db.or_(
-                    CentralDocumentStorage.file_name.ilike(term),
-                    CentralDocumentStorage.original_name.ilike(term),
-                    CentralDocumentStorage.document_type.ilike(term),
-                )
-            )
+            def dealer_match(word):
+                dealers = db.session.query(User.id).filter(
+                    contains_any(word, User.name, User.company_name))
+                return CentralDocumentStorage.dealer_id.in_(dealers)
+
+            q = apply_search(q, filters['search'],
+                             CentralDocumentStorage.file_name, CentralDocumentStorage.original_name,
+                             CentralDocumentStorage.document_type, CentralDocumentStorage.module_name,
+                             CentralDocumentStorage.status, extra=dealer_match)
 
     records = q.order_by(CentralDocumentStorage.created_at.desc()).all()
     return records
@@ -1120,17 +1126,17 @@ def reassign_display_ids(role: str = None) -> None:
     from models import User
     from sqlalchemy import text
 
-    # Ensure display_id column exists using a database-independent inspector.
+    # Ensure display_id column exists (safety for fresh DBs)
+    # Uses information_schema instead of SQLite PRAGMA table_info
     try:
-        from sqlalchemy import inspect
-        inspector = inspect(db.engine)
-        if inspector.has_table('users'):
-            columns = {col['name'] for col in inspector.get_columns('users')}
-            if 'display_id' not in columns:
-                with db.engine.begin() as conn:
-                    conn.execute(text(
-                        "ALTER TABLE users ADD COLUMN display_id TEXT"
-                    ))
+        with db.engine.connect() as conn:
+            _col_exists = conn.execute(text("""
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE table_name = 'users' AND column_name = 'display_id'
+            """)).scalar()
+            if not _col_exists:
+                conn.execute(text("ALTER TABLE users ADD COLUMN display_id TEXT"))
+                conn.commit()
     except Exception:
         pass
 

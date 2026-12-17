@@ -4,7 +4,7 @@
 {% block page_title %}{{ action }} Vehicle{% endblock %}
 
 {% block content %}
-<div style="max-width:960px">
+<div class="form-page">
   {# novalidate: the photo and document checks below and the server decide.
      The browser's own number checks were never applied to this form. #}
   <form method="POST" enctype="multipart/form-data" id="vehicleForm" novalidate>
@@ -16,7 +16,13 @@
         <div class="form-grid">
           <div class="form-group">
             <label>Make / Brand *</label>
-            <input type="text" name="make" placeholder="e.g. Maruti, Hyundai, Tata" value="{{ vehicle['make'] if vehicle else '' }}" required>
+            {% set current_make = normalise_make(vehicle['make']) if vehicle else '' %}
+            <select name="make" required>
+              <option value="" disabled {{ 'selected' if not current_make }}>Select make</option>
+              {% for m in make_options(current_make) %}
+              <option value="{{ m }}" {{ 'selected' if m == current_make }}>{{ m }}</option>
+              {% endfor %}
+            </select>
           </div>
           <div class="form-group">
             <label>Model *</label>
@@ -28,7 +34,12 @@
           </div>
           <div class="form-group">
             <label>Year *</label>
-            <input type="number" name="year" min="1980" max="2026" value="{{ vehicle['year'] if vehicle else 2023 }}" required>
+            {% set current_year = (vehicle['year'] if vehicle else 2023)|int %}
+            <select name="year" required>
+              {% for y in year_options(current_year) %}
+              <option value="{{ y }}" {{ 'selected' if y == current_year }}>{{ y }}</option>
+              {% endfor %}
+            </select>
           </div>
           <div class="form-group">
             <label>Color</label>
@@ -65,16 +76,6 @@
           <div class="form-group">
             <label>Asking Price (₹) *</label>
             <input type="number" name="price" min="0" step="1000" placeholder="e.g. 850000" value="{{ vehicle['price'] if vehicle else '' }}" required>
-            {% if action == 'Add' %}
-            {# Price Predictions: price grid range for the make, model, year and mileage above #}
-            <div class="pp-predict" id="ppPredict" data-api="{{ url_for('price_prediction.page') }}api/">
-              <div class="pp-predict-title"><i class="fas fa-tags"></i> Predicted Price</div>
-              <select id="ppPredictVariant" aria-label="Price grid variant" disabled>
-                <option value="">Enter make, model and year above</option>
-              </select>
-              <div id="ppPredictResult" aria-live="polite"></div>
-            </div>
-            {% endif %}
           </div>
           <!-- v29.2 Cost & Profit fields -->
           <div class="form-group">
@@ -92,6 +93,19 @@
               {{ status_ui.options('vehicle', vehicle['status'] if vehicle else none) }}
             </select>
           </div>
+          {% if action == 'Add' %}
+          {# Price Predictions: price grid range for the make, model, year and mileage above.
+             Its own cell, so it sits under Asking Price without stretching that row. #}
+          <div class="form-group pp-predict-cell">
+            <div class="pp-predict" id="ppPredict" data-api="{{ url_for('price_prediction.page') }}api/">
+              <div class="pp-predict-title"><i class="fas fa-tags"></i> Predicted Price</div>
+              <select id="ppPredictVariant" aria-label="Price grid variant" disabled>
+                <option value="">Enter make, model and year above</option>
+              </select>
+              <div id="ppPredictResult" aria-live="polite"></div>
+            </div>
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -396,14 +410,15 @@
           {% endif %}
         </div><!-- /.vph-gallery-card -->
 
-        <!-- ── Primary override (thin strip) ─────────────────────── -->
+        {% if vehicle %}
+        <!-- ── Primary override (Edit Vehicle only; a new vehicle uses its Front View) ── -->
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb">
           <div style="font-size:11px;font-weight:700;color:#9ca3af;text-transform:uppercase;
                       letter-spacing:.06em;margin-bottom:8px">
             <i class="fas fa-star" style="color:var(--gold-accent,#f59e0b)"></i>
-            {% if vehicle %}Override Primary Photo{% else %}Primary Photo (auto-set from Front View){% endif %}
+            Override Primary Photo
           </div>
-          {% if vehicle and vehicle.get('image_filename') and vehicle['image_filename'] not in ('default_car.jpg','None','') %}
+          {% if vehicle.get('image_filename') and vehicle['image_filename'] not in ('default_car.jpg','None','') %}
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
             <img src="{{ url_for('static', filename='images/uploads/' + vehicle['image_filename']) }}"
                  style="height:68px;width:88px;object-fit:cover;border-radius:8px;border:2px solid var(--gold-accent,#f59e0b)"
@@ -421,10 +436,8 @@
           {% endif %}
           <input type="file" name="image" id="primaryImageInput" accept="image/*"
                  style="padding:8px;font-size:12px">
-          <div style="font-size:11px;color:#9ca3af;margin-top:4px">
-            Leave blank — Front View is automatically used as primary for new vehicles.
-          </div>
         </div>
+        {% endif %}
 
       </div>
     </div><!-- /.card Vehicle Photos -->
@@ -493,7 +506,7 @@
           </div>
         </div>
         <div style="font-size:11px;color:#9ca3af;margin-top:10px">
-          The 360° view is built automatically when you save the vehicle.
+          After you save, Caryanams Studio opens with this video so you can build and edit the 360° view, then save it to the vehicle.
         </div>
 
         <script>
@@ -677,7 +690,7 @@
     {% if not vehicle and feature_allowed('studio') %}
     <div id="spinVideoProcessing" hidden role="status" style="margin-top:12px;font-size:13px;color:#6b7280">
       <i class="fas fa-sync-alt fa-spin" style="color:var(--gold-accent,#f59e0b)"></i>
-      Saving the vehicle and building its 360° view. This can take up to a minute — please keep this page open.
+      Saving the vehicle. Caryanams Studio opens next for the exterior photos and the 360° view — please keep this page open.
     </div>
     {% endif %}
 

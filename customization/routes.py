@@ -1,11 +1,12 @@
 """
 customization/routes.py — the website customization editor.
 
-    /admin/dealers/<id>/customize     Caryanams admin, any dealer (permission: customization)
-    /dealer/customize                 the signed-in dealer, own site only (plan feature: customization)
-    /customize/preview/sidebar        sidebar preview for the editor (signed link, draft only)
+    /admin/dealers/<id>/customize     Caryanams admin, any dealer (permission: customization):
+                                      the mini-website AND the dealer panel sidebar, theme and dashboard
+    /customize/preview/sidebar        sidebar preview for the admin editor (signed link, draft only)
 
-Both editors share one template and the same POST actions:
+Dealers no longer edit their own design: the Design & Branding editor was removed
+from the dealer side. The editor takes these POST actions:
     draft    save the editor's settings as the draft (JSON)   → preview updates
     publish  make the draft live
     discard  drop unpublished changes
@@ -16,15 +17,12 @@ from __future__ import annotations
 
 import hmac
 import secrets
-from functools import wraps
-
-from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session,
+from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request, session,
                    url_for)
 
 from admin.routes import is_super_admin, log_admin_action, require_permission, require_permission_api
-from dealer.routes import dealer_required, kyc_required, log_dealer_action
 from models import User
-from subscription_features import feature_required, plan_has_feature
+from subscription_features import plan_has_feature
 
 from . import schema, service
 
@@ -59,19 +57,21 @@ def _dealer_or_404(dealer_id: int) -> User:
     return dealer
 
 
-def _preview_urls(dealer: User) -> dict:
+def _preview_urls(dealer: User, admin: bool) -> dict:
+    """Pages the editor previews. Without a website name the mini-website address uses the
+    dealer name (as its own links do), so the real design always shows."""
     token = service.preview_token(dealer.id)
-    pages = {}
-    if dealer.website_name:
-        kwargs = {'dealer_name': dealer.name, 'website_name': dealer.website_name, service.PREVIEW_PARAM: token}
-        pages = {
-            'Home': url_for('minisite.home', **kwargs),
-            'Inventory': url_for('minisite.inventory', **kwargs),
-            'Featured Deals': url_for('minisite.featured_deals', **kwargs),
-            'About': url_for('minisite.about', **kwargs),
-            'Contact': url_for('minisite.contact', **kwargs),
-        }
-    pages['Dealer sidebar'] = url_for('customization.sidebar_preview', token=token)
+    kwargs = {'dealer_name': dealer.name, 'website_name': dealer.website_name or dealer.name,
+              service.PREVIEW_PARAM: token}
+    pages = {
+        'Home': url_for('minisite.home', **kwargs),
+        'Inventory': url_for('minisite.inventory', **kwargs),
+        'Featured Deals': url_for('minisite.featured_deals', **kwargs),
+        'About': url_for('minisite.about', **kwargs),
+        'Contact': url_for('minisite.contact', **kwargs),
+    }
+    if admin:
+        pages['Dealer panel & dashboard'] = url_for('customization.sidebar_preview', token=token)
     return pages
 
 
@@ -79,16 +79,19 @@ def _render_editor(dealer: User, *, layout: str, action_url: str, back_url: str,
     state = service.editor_state(dealer.id)
     plan_ok = service.dealer_has_feature(dealer)
     site_ok = plan_has_feature(dealer.subscription_plan, 'mini_website') and bool(dealer.website_name)
+    admin = audience == 'admin'
     return render_template(
-        'customization/editor.html', layout=layout, dealer=dealer, state=state, sections=schema.SECTIONS,
+        'customization/editor.html', layout=layout, dealer=dealer, state=state,
+        sections=schema.SECTIONS if admin else schema.SITE_SECTIONS,
         social_networks=schema.SOCIAL_NETWORKS, action_url=action_url, back_url=back_url,
-        audience=audience, preview_urls=_preview_urls(dealer), plan_ok=plan_ok, site_ok=site_ok,
+        audience=audience, preview_urls=_preview_urls(dealer, admin), plan_ok=plan_ok, site_ok=site_ok,
         csrf_token=_csrf_token(), asset_url=service.asset_url,
         page='customization' if audience == 'admin' else 'dealers',
         can_change_plans=audience == 'admin' and _may_change_plans())
 
 
-def _handle_action(dealer: User, action: str, editor: str, audit) -> tuple:
+def _handle_action(dealer: User, action: str, editor: str, audit, *, admin: bool) -> tuple:
+    """admin=False (the dealer's own editor) leaves the dealer panel sections untouched."""
     if action not in ACTIONS:
         abort(404)
     if not _csrf_ok():
@@ -98,7 +101,7 @@ def _handle_action(dealer: User, action: str, editor: str, audit) -> tuple:
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             return jsonify(ok=False, message='Invalid settings.'), 400
-        errors = service.save_draft(dealer.id, payload.get('settings'), editor)
+        errors = service.save_draft(dealer.id, payload.get('settings'), editor, admin=admin)
         if errors:
             return jsonify(ok=False, message='Some values need fixing.',
                            errors={e.path: e.message for e in errors}), 422
@@ -110,20 +113,20 @@ def _handle_action(dealer: User, action: str, editor: str, audit) -> tuple:
         if upload is None:
             return jsonify(ok=False, message='Choose an image file.'), 400
         try:
-            value = service.save_upload(dealer.id, kind, upload)
+            value = service.save_upload(dealer.id, kind, upload, admin=admin)
         except service.UploadError as exc:
             return jsonify(ok=False, message=str(exc)), 422
         return jsonify(ok=True, value=value, url=service.asset_url(value))
 
     if action == 'publish':
-        version = service.publish(dealer.id, editor)
+        version = service.publish(dealer.id, editor, admin=admin)
         audit(f'Published website design v{version}')
         return jsonify(ok=True, message=f'Published (version {version}).', version=version)
     if action == 'discard':
-        service.discard_draft(dealer.id, editor)
+        service.discard_draft(dealer.id, editor, admin=admin)
         audit('Discarded unpublished website design changes')
         return jsonify(ok=True, message='Unpublished changes discarded.', reload=True)
-    service.reset_to_basic(dealer.id, editor)
+    service.reset_to_basic(dealer.id, editor, admin=admin)
     audit('Reset website design to Basic')
     return jsonify(ok=True, message='Website reset to the Basic design.', reload=True)
 
@@ -223,38 +226,7 @@ def admin_action(dealer_id: int, action: str):
     def audit(message):
         log_admin_action(message, 'Customization', description=f'Dealer #{dealer.id} {dealer.name}')
 
-    return _handle_action(dealer, action, _admin_editor_name(), audit)
-
-
-# ─── Dealer (own site) ───────────────────────────────────────────────────────
-def _signed_in_dealer(f):
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        dealer = User.query.get(g.user['id'])
-        if dealer is None:
-            abort(404)
-        return f(dealer, *args, **kwargs)
-    return wrapper
-
-
-@customization_bp.route('/dealer/customize')
-@dealer_required
-@kyc_required
-@feature_required(service.FEATURE)
-@_signed_in_dealer
-def dealer_editor(dealer: User):
-    return _render_editor(dealer, layout='dealer/base.html',
-                          action_url=url_for('customization.dealer_action', action='ACTION'),
-                          back_url=url_for('dealer.website_settings'), audience='dealer')
-
-
-@customization_bp.post('/dealer/customize/<action>')
-@dealer_required
-@feature_required(service.FEATURE)
-@_signed_in_dealer
-def dealer_action(dealer: User, action: str):
-    return _handle_action(dealer, action, f'dealer:{dealer.id}',
-                          lambda message: log_dealer_action(message, 'Website'))
+    return _handle_action(dealer, action, _admin_editor_name(), audit, admin=True)
 
 
 # ─── Sidebar preview (opened inside the editor) ──────────────────────────────

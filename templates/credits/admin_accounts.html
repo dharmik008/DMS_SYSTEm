@@ -3,9 +3,14 @@
 {% block page_title %}Credits{% endblock %}
 
 {% block content %}
+{# These credit tools are part of Payment &amp; Credit Management (Payment Overview → Credit Payment). #}
+{% if session.get('admin_logged_in') or 'payments' in session.get('sub_admin_permissions', []) %}
+<a class="pm-link pm-back" href="{{ url_for('admin_payments.overview', tab='credit') }}" style="display:inline-flex;gap:6px;margin-bottom:14px;font-size:.85rem;font-weight:600">&larr; Payment &amp; Credit Management · Credit Payment</a>
+{% endif %}
 <div class="stats-grid mb-24">
   <div class="stat-card"><div class="stat-value">{{ totals.outstanding }}</div><div class="stat-label">Credits in all balances</div></div>
   <div class="stat-card"><div class="stat-value">{{ totals.added }}</div><div class="stat-label">Credits added by admin</div></div>
+  <div class="stat-card"><div class="stat-value">{{ totals.purchased }}</div><div class="stat-label">Credits purchased</div></div>
   <div class="stat-card"><div class="stat-value">{{ totals.used }}</div><div class="stat-label">Credits used</div></div>
   <div class="stat-card"><div class="stat-value">{{ totals.reserved }}</div><div class="stat-label">Reserved (running now)</div></div>
 </div>

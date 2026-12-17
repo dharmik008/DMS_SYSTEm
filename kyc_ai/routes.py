@@ -22,6 +22,8 @@ from dealer.routes import dealer_required, get_dealer_id
 from extensions import db
 from models import DealerKYC, KYCVerificationRun, User
 
+from utils.search import apply_search
+
 from . import service
 from .documents import (CHECK_LABELS, DOC_KEYS, DOC_LABELS, RESULT_LABELS, WORKFLOW_LABELS,
                         CheckResult, WorkflowStatus)
@@ -100,11 +102,8 @@ def applications():
     date_to = _parse_date(request.args.get('to', ''))
 
     dealers_query = User.query.filter_by(role='dealer')
-    if search:
-        like = f'%{search}%'
-        dealers_query = dealers_query.filter(or_(User.name.ilike(like), User.email.ilike(like),
-                                                 User.phone.ilike(like), User.display_id.ilike(like),
-                                                 User.company_name.ilike(like)))
+    dealers_query = apply_search(dealers_query, search, User.name, User.email, User.phone,
+                                 User.display_id, User.company_name, User.city, User.id)
     dealers = dealers_query.order_by(User.created_at.desc()).all()
 
     # Status is derived from three tables, so filtering happens after the overviews are built.

@@ -1,0 +1,9 @@
+{% extends 'payments/admin/_layout.html' %}
+{% block pm_title %}Payment {{ p.code }}{% endblock %}
+
+{% block pm_content %}
+<p style="margin-bottom:12px"><a class="pm-link" href="{{ url_for('admin_payments.overview', tab='transactions') }}">&larr; All transactions</a></p>
+<div class="card">
+  {% include 'payments/admin/_payment_detail.html' %}
+</div>
+{% endblock %}

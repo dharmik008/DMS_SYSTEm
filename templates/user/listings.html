@@ -10,7 +10,7 @@
     <form method="GET" action="{{ url_for('user.listings') }}" id="filterForm">
       <div class="filter-group">
         <label>Search</label>
-        <input type="text" name="search" placeholder="Brand, model, variant..." value="{{ search or '' }}">
+        <input type="text" name="search" placeholder="Brand, model, year, fuel, colour..." value="{{ search or '' }}">
       </div>
       <div class="filter-group">
         <label>Brand / Make</label>
@@ -58,8 +58,14 @@
       <div class="filter-group">
         <label>Year Range</label>
         <div class="price-range">
-          <input type="number" name="min_year" placeholder="From" min="1990" max="2025" value="{{ min_year or '' }}">
-          <input type="number" name="max_year" placeholder="To" min="1990" max="2025" value="{{ max_year or '' }}">
+          <select name="min_year">
+            <option value="">From</option>
+            {% for y in year_options(min_year, 1990) %}<option value="{{ y }}" {{ 'selected' if min_year and min_year|string == y|string }}>{{ y }}</option>{% endfor %}
+          </select>
+          <select name="max_year">
+            <option value="">To</option>
+            {% for y in year_options(max_year, 1990) %}<option value="{{ y }}" {{ 'selected' if max_year and max_year|string == y|string }}>{{ y }}</option>{% endfor %}
+          </select>
         </div>
       </div>
       <button type="submit" class="btn-filter-apply"><i class="fas fa-search"></i> Apply Filters</button>

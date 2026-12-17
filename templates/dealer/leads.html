@@ -1,4 +1,5 @@
 {% extends "dealer/base.html" %}
+{% import 'dealer/_status.html' as status_ui %}
 {% block title %}CRM Leads — Caryanams{% endblock %}
 {% block page_title %}CRM / Leads{% endblock %}
 
@@ -10,7 +11,7 @@
   </a>
   {% for s in stages %}
   <a href="{{ url_for('dealer.leads', stage=s) }}" class="stage-tab {% if stage_filter == s %}active{% endif %}">
-    {{ s.replace('_',' ').title() }}
+    {{ status_label('lead', s) }}
     <span class="count">{{ stage_counts[s] }}</span>
   </a>
   {% endfor %}
@@ -22,7 +23,7 @@
   <div class="filter-bar mb-16" style="flex-wrap:wrap;gap:8px;">
     <div class="search-box" style="flex:1;min-width:160px;">
       <i class="fas fa-search"></i>
-      <input type="text" name="search" placeholder="Search name, phone..." value="{{ search }}">
+      <input type="text" name="search" placeholder="Search name, phone, email, city, car..." value="{{ search }}">
     </div>
     <button type="submit" class="btn btn-navy"><i class="fas fa-search"></i> Search</button>
     <a href="{{ url_for('dealer.add_lead') }}" class="btn btn-primary"><i class="fas fa-user-plus"></i> Add Lead</a>
@@ -33,7 +34,7 @@
 <div class="card">
   <div class="card-header">
     <div class="card-title">
-      {% if stage_filter %}{{ stage_filter.replace('_',' ').title() }} Leads{% else %}All Leads{% endif %}
+      {% if stage_filter %}{{ status_label('lead', stage_filter) }} Leads{% else %}All Leads{% endif %}
       <span style="font-size:14px;font-weight:400;color:var(--text-secondary)">({{ total }})</span>
     </div>
     <span style="font-size:12px;color:var(--text-secondary)">Page {{ current_page }}/{{ total_pages }}</span>
@@ -75,9 +76,7 @@
             {% endif %}
           </td>
           <td>
-            <span class="badge {% if lead['stage'] == 'converted' %}badge-success{% elif lead['stage'] == 'lost' %}badge-danger{% elif lead['stage'] == 'new' %}badge-info{% elif lead['stage'] == 'negotiation' %}badge-warning{% elif lead['stage'] == 'connected' %}badge-success{% elif lead['stage'] == 'not_connected' %}badge-danger{% else %}badge-navy{% endif %}">
-              {{ lead['stage'].replace('_',' ') }}
-            </span>
+            {{ status_ui.inline('lead', url_for('dealer.update_lead_stage', lid=lead['id']), 'stage', lead['stage'], 'Stage', next=request.full_path) }}
           </td>
           <td>
             <span class="badge badge-navy">{{ lead['source'] }}</span>

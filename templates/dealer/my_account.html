@@ -3,7 +3,7 @@
 {% block page_title %}My Account{% endblock %}
 
 {% block content %}
-<div style="max-width:680px;margin:0 auto">
+<div class="form-page">
 
   <!-- Profile Card -->
   <div class="card mb-24">
@@ -31,25 +31,21 @@
       <!-- Update Profile Form -->
       <form method="POST" action="{{ url_for('dealer.my_account') }}">
         <input type="hidden" name="action" value="update_profile">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-          <div>
-            <label style="font-size:13px;font-weight:600;color:var(--navy);display:block;margin-bottom:6px">Full Name</label>
-            <input type="text" name="name" value="{{ current_user.get('name','') }}" required
-              style="width:100%;padding:10px 14px;border:1.5px solid var(--card-border);border-radius:8px;font-size:14px;outline:none;transition:border-color .2s"
-              onfocus="this.style.borderColor='var(--primary,#1a73e8)'" onblur="this.style.borderColor='var(--card-border)'">
+        <div class="form-grid" style="margin-bottom:20px">
+          <div class="form-group">
+            <label for="accountName">Full Name</label>
+            <input type="text" id="accountName" name="name" value="{{ current_user.get('name','') }}" required>
           </div>
-          <div>
-            <label style="font-size:13px;font-weight:600;color:var(--navy);display:block;margin-bottom:6px">Login Mobile Number</label>
-            <input type="text" value="{{ login_phone_masked or 'Not set' }}" disabled
-              style="width:100%;padding:10px 14px;border:1.5px solid var(--card-border);border-radius:8px;font-size:14px;outline:none;background:#f8fafc;color:var(--text-muted);cursor:not-allowed">
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px"><a href="#login-number" style="color:var(--primary,#1a73e8);font-weight:600">Change it below</a></div>
+          <div class="form-group">
+            <label for="accountPhone">Login Mobile Number</label>
+            <input type="text" id="accountPhone" value="{{ login_phone_masked or 'Not set' }}" disabled class="input-locked">
+            <small style="font-size:11px;color:var(--text-muted)"><a href="#login-number" style="color:var(--primary,#1a73e8);font-weight:600">Change it below</a></small>
           </div>
-        </div>
-        <div style="margin-bottom:20px">
-          <label style="font-size:13px;font-weight:600;color:var(--navy);display:block;margin-bottom:6px">Email Address</label>
-          <input type="email" value="{{ current_user.get('email','') }}" disabled
-            style="width:100%;padding:10px 14px;border:1.5px solid var(--card-border);border-radius:8px;font-size:14px;background:#f8fafc;color:var(--text-muted);cursor:not-allowed">
-          <div style="font-size:11px;color:var(--text-muted);margin-top:4px"><i class="fas fa-lock" style="font-size:10px"></i> Email cannot be changed</div>
+          <div class="form-group">
+            <label for="accountEmail">Email Address</label>
+            <input type="email" id="accountEmail" value="{{ current_user.get('email','') }}" disabled class="input-locked">
+            <small style="font-size:11px;color:var(--text-muted)"><i class="fas fa-lock" style="font-size:10px"></i> Email cannot be changed</small>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary">
           <i class="fas fa-save"></i> Save Changes

@@ -273,13 +273,6 @@ let rejectDealerId   = null;
 let rejectDealerName = null;
 
 /* ── Table helpers ──────────────────────────────────────── */
-function filterTable(inp, tableId) {
-  const q = inp.value.toLowerCase();
-  document.querySelectorAll('#' + tableId + ' tbody tr').forEach(r => {
-    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
-  });
-}
-
 function filterKyc(status, btn) {
   document.querySelectorAll('.kyc-tab').forEach(b => {
     b.classList.remove('btn-primary'); b.classList.add('btn-outline');

@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS detections (
     confidence REAL NOT NULL,
     x1 INTEGER, y1 INTEGER, x2 INTEGER, y2 INTEGER,
     source     TEXT NOT NULL DEFAULT 'full',            -- full = poori photo me mila, zoom = HD zoom scan me
-    level      TEXT NOT NULL DEFAULT 'confirmed'        -- confirmed (laal) / possible (narangi, aankh se check)
+    level      TEXT NOT NULL DEFAULT 'confirmed'        -- confirmed (laal) / possible (peela, aankh se check)
 );
 CREATE INDEX IF NOT EXISTS idx_det_img ON detections(image_id);
 
@@ -117,6 +117,10 @@ def init_db():
         for c in ("car_x1", "car_y1", "car_x2", "car_y2", "car_found"):
             _add_column(con, "images", c, "INTEGER")
         _add_column(con, "inspections", "vehicle_id", "INTEGER")  # DMS inventory vehicle (detection reports)
+        # Engine sound add-on (engine_audio.py): recording + result of the engine fault model
+        for c, decl in (("engine_audio_path", "TEXT"), ("engine_audio_name", "TEXT"), ("engine_status", "TEXT"),
+                        ("engine_result", "TEXT"), ("engine_error", "TEXT"), ("engine_checked_at", "TEXT")):
+            _add_column(con, "inspections", c, decl)
         con.commit()
 
 

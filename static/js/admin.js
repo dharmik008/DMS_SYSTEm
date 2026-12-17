@@ -63,17 +63,108 @@ function initSettingsNav() {
 }
 
 // ── Table Search ──────────────────────────────────────────────────────────────
+// Same rule as the server-side search (utils/search.py): every typed word must
+// appear somewhere in the row, so "2020 creta" or "rajesh active" both work.
+// Rows are hidden with a class, so status tabs that set style.display still
+// combine with the search instead of undoing it.
+function searchWords(text) {
+  return (text || '').toLowerCase().trim().split(/\s+/).filter(Boolean).slice(0, 8);
+}
+
+function rowSearchText(row) {
+  // A <select> lists every option; only the chosen one is part of the row.
+  const copy = row.cloneNode(true);
+  const selects = row.querySelectorAll('select');
+  copy.querySelectorAll('select').forEach((sel, i) => {
+    const chosen = selects[i] && selects[i].selectedOptions[0];
+    sel.replaceWith(document.createTextNode(' ' + (chosen ? chosen.textContent : '') + ' '));
+  });
+  copy.querySelectorAll('script,style,template').forEach(el => el.remove());
+  copy.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio])')
+    .forEach(inp => inp.replaceWith(document.createTextNode(' ' + inp.value + ' ')));
+  return copy.textContent.replace(/\s+/g, ' ').toLowerCase();
+}
+
+function filterRows(rows, text) {
+  const words = searchWords(text);
+  let shown = 0;
+  rows.forEach(row => {
+    if (row.querySelector('td[colspan]') && row.cells.length === 1) return;  // "no records" row
+    const hit = !words.length || words.every(w => rowSearchText(row).includes(w));
+    row.classList.toggle('search-miss', !hit);
+    if (hit) shown++;
+  });
+  return shown;
+}
+
+function filterTable(inp, tableId) {
+  const table = document.getElementById(tableId);
+  if (!table) return;
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  const shown = filterRows(rows, inp.value);
+  showNoMatch(table, inp.value && rows.length && !shown);
+}
+
+function showNoMatch(table, show) {
+  let note = table.parentNode.querySelector(':scope > .search-no-match');
+  if (show && !note) {
+    note = document.createElement('div');
+    note.className = 'search-no-match';
+    note.textContent = 'No records match your search.';
+    table.insertAdjacentElement('afterend', note);
+  }
+  if (note) note.hidden = !show;
+}
+
 function initTableSearch(inputId, tableId) {
   const input = document.getElementById(inputId);
-  const table = document.getElementById(tableId);
-  if (!input || !table) return;
-  input.addEventListener('input', () => {
-    const q = input.value.toLowerCase();
-    Array.from(table.querySelectorAll('tbody tr')).forEach(row => {
-      row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  if (!input || !document.getElementById(tableId)) return;
+  input.addEventListener('input', () => filterTable(input, tableId));
+}
+
+// ── Topbar "Search anything" ─────────────────────────────────────────────────
+// Searches the page you are on, never a separate results page:
+//  • a page with its own live search box → typed into that box;
+//  • otherwise every table on the page is filtered as you type;
+//  • Enter on a page with a server-side search form submits that form, so
+//    paginated lists are searched across the whole database.
+function initGlobalSearch() {
+  const box = document.getElementById('globalSearch');
+  const content = document.querySelector('main.content');
+  if (!box || !content) return;
+
+  const pageForm = Array.from(content.querySelectorAll('form')).find(f =>
+    (f.method || 'get').toLowerCase() === 'get' &&
+    f.querySelector('input[name="search"], input[name="q"]'));
+  const pageField = pageForm && pageForm.querySelector('input[name="search"], input[name="q"]');
+  const liveField = content.querySelector('input[oninput*="filterTable"]');
+
+  if (pageField && pageField.value) box.value = pageField.value;
+
+  box.addEventListener('input', () => {
+    if (liveField) {
+      liveField.value = box.value;
+      liveField.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    content.querySelectorAll('table').forEach(table => {
+      const rows = Array.from(table.querySelectorAll('tbody tr'));
+      showNoMatch(table, box.value && rows.length && !filterRows(rows, box.value));
     });
   });
+
+  box.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (pageField) {
+      pageField.value = box.value.trim();
+      const pageInput = pageForm.querySelector('input[name="page"]');
+      if (pageInput) pageInput.value = 1;
+      pageForm.submit();
+    }
+  });
 }
+document.addEventListener('DOMContentLoaded', initGlobalSearch);
 
 // ── Number Format ─────────────────────────────────────────────────────────────
 function formatINR(n) {

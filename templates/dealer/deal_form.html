@@ -4,153 +4,145 @@
 {% block page_title %}{{ 'Edit' if deal else 'New' }} Deal{% endblock %}
 
 {% block content %}
-<div style="max-width:900px">
+<div class="form-page">
   <form method="POST" id="dealForm" onsubmit="return validateDealForm()">
-    <div class="grid-2 mb-24">
-      <!-- Left: Deal Details -->
-      <div style="display:flex;flex-direction:column;gap:24px">
-        <div class="card">
-          <div class="card-header"><div class="card-title"><i class="fas fa-car" style="margin-right:8px;color:var(--gold-accent)"></i>Vehicle & Pricing</div></div>
-          <div class="card-body">
-            <div class="form-grid">
-              <div class="form-group full">
-                <label>Vehicle *</label>
-                <select name="vehicle_id" id="vehicle_select" required onchange="onVehicleChange(this)">
-                  <option value="">Select Vehicle</option>
-                  {% for v in vehicles %}
-                  <option value="{{ v['id'] }}"
-                    data-price="{{ v['price'] }}"
-                    data-year="{{ v.get('year','') }}"
-                    data-make="{{ v.get('make','') }}"
-                    data-model="{{ v.get('model','') }}"
-                    data-fuel="{{ v.get('fuel_type','') }}"
-                    data-transmission="{{ v.get('transmission','') }}"
-                    data-mileage="{{ v.get('mileage','') }}"
-                    data-color="{{ v.get('color','') }}"
-                    {% if deal and deal['vehicle_id'] == v['id'] %}selected{% endif %}>
-                    {{ v['year'] }} {{ v['make'] }} {{ v['model'] }} — ₹{{ "{:,.0f}".format(v['price']) }}
-                  </option>
-                  {% endfor %}
-                </select>
-              </div>
-              <!-- Vehicle info auto-fetch panel -->
-              <div id="vehicleInfoPanel" style="display:none;margin-top:10px;padding:12px 14px;background:var(--gold);border-radius:var(--radius);border:1px solid var(--gold-dark);grid-column:1/-1">
-                <div style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"><i class="fas fa-car" style="margin-right:6px;color:var(--gold-accent)"></i>Selected Vehicle Info</div>
-                <div id="vehicleInfoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px"></div>
-              </div>
-              </div>
-              <div class="form-group">
-                <label>Asking Price (₹)</label>
-                <input type="number" name="asking_price" id="asking_price" value="{{ deal['asking_price'] if deal and deal['asking_price'] else '' }}" placeholder="Original asking price">
-              </div>
-              <div class="form-group">
-                <label>Final Price (₹) *</label>
-                <input type="number" name="final_price" id="final_price" value="{{ deal['final_price'] if deal else '' }}" required>
-              </div>
-              <div class="form-group">
-                <label>Booking Amount (₹)</label>
-                <input type="number" name="booking_amount" value="{{ deal['booking_amount'] if deal and deal['booking_amount'] else '' }}">
-              </div>
-              <div class="form-group">
-                <label>Car Status</label>
-                <select name="status">
-                  {{ status_ui.options('deal', deal['status'] if deal else none) }}
-                </select>
-              </div>
-              <div class="form-group">
-                <label>Document Status</label>
-                <select name="document_status">
-                  {{ status_ui.options('document', deal['document_status'] if deal else none) }}
-                </select>
-                <small style="font-size:11px;color:var(--text-muted)">Set to Delivered once the vehicle's papers are handed to the buyer.</small>
-              </div>
-              <div class="form-group full">
-                <label>Status Remark <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
-                <input type="text" name="status_note" maxlength="500"
-                       placeholder="{{ 'Why the Car Status is changing' if deal else 'Note for the first step of this deal' }}">
-                <small style="font-size:11px;color:var(--text-muted)">
-                  Saved in the deal's History{% if deal %} when the Car Status changes &middot;
-                  <a href="{{ url_for('dealer.deals', _anchor='history-deal-' ~ deal['id']) }}">View history</a>{% endif %}
-                </small>
-              </div>
-            </div>
+    <div class="card mb-24">
+      <div class="card-header"><div class="card-title"><i class="fas fa-car" style="margin-right:8px;color:var(--gold-accent)"></i>Vehicle & Pricing</div></div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Vehicle *</label>
+            <select name="vehicle_id" id="vehicle_select" required onchange="onVehicleChange(this)">
+              <option value="">Select Vehicle</option>
+              {% for v in vehicles %}
+              <option value="{{ v['id'] }}"
+                data-price="{{ v['price'] }}"
+                data-year="{{ v.get('year','') }}"
+                data-make="{{ v.get('make','') }}"
+                data-model="{{ v.get('model','') }}"
+                data-fuel="{{ v.get('fuel_type','') }}"
+                data-transmission="{{ v.get('transmission','') }}"
+                data-mileage="{{ v.get('mileage','') }}"
+                data-color="{{ v.get('color','') }}"
+                {% if deal and deal['vehicle_id'] == v['id'] %}selected{% endif %}>
+                {{ v['year'] }} {{ v['make'] }} {{ v['model'] }} — ₹{{ "{:,.0f}".format(v['price']) }}
+              </option>
+              {% endfor %}
+            </select>
           </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><div class="card-title"><i class="fas fa-user" style="margin-right:8px;color:var(--gold-accent)"></i>Customer Info</div></div>
-          <div class="card-body">
-            <div class="form-grid">
-
-              {# Populated when a vehicle is chosen above: anyone who already
-                 raised a lead or an inquiry for that car. Tap to fill. #}
-              <div class="form-group full" id="vcWrap" style="display:none">
-                <label id="vcLabel">Already interested in this vehicle</label>
-                <div id="vcList" style="display:flex;flex-direction:column;gap:6px"></div>
-                <div id="vcEmpty" style="display:none;font-size:12px;color:var(--text-muted);
-                     padding:8px 10px;background:var(--bg);border-radius:8px">
-                  No leads or enquiries yet for this vehicle.
-                </div>
-              </div>
-
-              <div class="form-group full">
-                <label>Customer Name *</label>
-                <input type="text" name="customer_name" value="{{ deal['customer_name'] if deal else '' }}" required>
-              </div>
-              <div class="form-group">
-                <label>Phone</label>
-                <input type="tel" name="customer_phone" id="deal_customer_phone"
-                value="{{ deal['customer_phone'] if deal else '' }}"
-                placeholder="+91XXXXXXXXXX or 10-digit number"
-                maxlength="14"
-                oninput="formatPhoneInput(this)">
-              <small style="font-size:11px;color:var(--text-muted)">10-digit number or +91 + 10 digits</small>
-              <div id="deal_phone_error" style="color:#e53e3e;font-size:11px;display:none;margin-top:3px;"></div>
-              </div>
-              <div class="form-group">
-                <label>Email</label>
-                <input type="email" name="customer_email" value="{{ deal['customer_email'] if deal else '' }}">
-              </div>
-            </div>
+          <!-- Vehicle info auto-fetch panel -->
+          <div id="vehicleInfoPanel" style="display:none;margin-top:10px;padding:12px 14px;background:var(--gold);border-radius:var(--radius);border:1px solid var(--gold-dark);grid-column:1/-1">
+            <div style="font-size:11px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"><i class="fas fa-car" style="margin-right:6px;color:var(--gold-accent)"></i>Selected Vehicle Info</div>
+            <div id="vehicleInfoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px"></div>
           </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><div class="card-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:var(--gold-accent)"></i>Notes</div></div>
-          <div class="card-body">
-            <div class="form-group">
-              <textarea name="notes" placeholder="Deal notes, special conditions...">{{ deal['notes'] if deal else '' }}</textarea>
-            </div>
+          <div class="form-group">
+            <label>Asking Price (₹)</label>
+            <input type="number" name="asking_price" id="asking_price" value="{{ deal['asking_price'] if deal and deal['asking_price'] else '' }}" placeholder="Original asking price">
+          </div>
+          <div class="form-group">
+            <label>Final Price (₹) *</label>
+            <input type="number" name="final_price" id="final_price" value="{{ deal['final_price'] if deal else '' }}" required>
+          </div>
+          <div class="form-group">
+            <label>Booking Amount (₹)</label>
+            <input type="number" name="booking_amount" value="{{ deal['booking_amount'] if deal and deal['booking_amount'] else '' }}">
+          </div>
+          <div class="form-group">
+            <label>Car Status</label>
+            <select name="status">
+              {{ status_ui.options('deal', deal['status'] if deal else none) }}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Document Status</label>
+            <select name="document_status">
+              {{ status_ui.options('document', deal['document_status'] if deal else none) }}
+            </select>
+            <small style="font-size:11px;color:var(--text-muted)">Set to Delivered once the vehicle's papers are handed to the buyer.</small>
+          </div>
+          <div class="form-group full">
+            <label>Status Remark <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label>
+            <input type="text" name="status_note" maxlength="500"
+                   placeholder="{{ 'Why the Car Status is changing' if deal else 'Note for the first step of this deal' }}">
+            <small style="font-size:11px;color:var(--text-muted)">
+              Saved in the deal's History{% if deal %} when the Car Status changes &middot;
+              <a href="{{ url_for('dealer.deals', _anchor='history-deal-' ~ deal['id']) }}">View history</a>{% endif %}
+            </small>
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Right: Payment & EMI -->
-      <div style="display:flex;flex-direction:column;gap:24px">
-        <!-- EMI Calculator -->
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title"><i class="fas fa-calculator" style="margin-right:8px;color:var(--gold-accent)"></i>EMI Calculator</div>
-            <span style="font-size:12px;color:var(--text-muted)">Helper Tool</span>
+    <div class="card mb-24">
+      <div class="card-header"><div class="card-title"><i class="fas fa-user" style="margin-right:8px;color:var(--gold-accent)"></i>Customer Info</div></div>
+      <div class="card-body">
+        <div class="form-grid">
+
+          {# Populated when a vehicle is chosen above: anyone who already
+             raised a lead or an inquiry for that car. Tap to fill. #}
+          <div class="form-group full" id="vcWrap" style="display:none">
+            <label id="vcLabel">Already interested in this vehicle</label>
+            <div id="vcList" style="display:flex;flex-direction:column;gap:6px"></div>
+            <div id="vcEmpty" style="display:none;font-size:12px;color:var(--text-muted);
+                 padding:8px 10px;background:var(--bg);border-radius:8px">
+              No leads or enquiries yet for this vehicle.
+            </div>
           </div>
-          <div class="card-body">
-            <div class="form-grid">
-              <div class="form-group">
-                <label>Loan Amount (₹)</label>
-                <input type="number" id="emi_principal" placeholder="e.g. 800000" oninput="calculateEMI()">
-              </div>
-              <div class="form-group">
-                <label>Interest Rate (% p.a.)</label>
-                <input type="number" id="emi_rate" placeholder="e.g. 9.5" step="0.1" oninput="calculateEMI()">
-              </div>
-              <div class="form-group full">
-                <label>Tenure (Months)</label>
-                <input type="number" id="emi_months" placeholder="e.g. 60" oninput="calculateEMI()">
-              </div>
+
+          <div class="form-group">
+            <label>Customer Name *</label>
+            <input type="text" name="customer_name" value="{{ deal['customer_name'] if deal else '' }}" required>
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel" name="customer_phone" id="deal_customer_phone"
+            value="{{ deal['customer_phone'] if deal else '' }}"
+            placeholder="+91XXXXXXXXXX or 10-digit number"
+            maxlength="14"
+            oninput="formatPhoneInput(this)">
+          <small style="font-size:11px;color:var(--text-muted)">10-digit number or +91 + 10 digits</small>
+          <div id="deal_phone_error" style="color:#e53e3e;font-size:11px;display:none;margin-top:3px;"></div>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" name="customer_email" value="{{ deal['customer_email'] if deal else '' }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb-24" style="align-items:start">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><i class="fas fa-sticky-note" style="margin-right:8px;color:var(--gold-accent)"></i>Notes</div></div>
+        <div class="card-body">
+          <div class="form-group">
+            <textarea name="notes" placeholder="Deal notes, special conditions...">{{ deal['notes'] if deal else '' }}</textarea>
+          </div>
+        </div>
+      </div>
+      <!-- EMI Calculator -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fas fa-calculator" style="margin-right:8px;color:var(--gold-accent)"></i>EMI Calculator</div>
+          <span style="font-size:12px;color:var(--text-muted)">Helper Tool</span>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Loan Amount (₹)</label>
+              <input type="number" id="emi_principal" placeholder="e.g. 800000" oninput="calculateEMI()">
             </div>
-            <div id="emi_result" class="emi-result">
-              <p class="text-muted" style="font-size:13px">Enter values above to calculate EMI</p>
+            <div class="form-group">
+              <label>Interest Rate (% p.a.)</label>
+              <input type="number" id="emi_rate" placeholder="e.g. 9.5" step="0.1" oninput="calculateEMI()">
             </div>
+            <div class="form-group">
+              <label>Tenure (Months)</label>
+              <input type="number" id="emi_months" placeholder="e.g. 60" oninput="calculateEMI()">
+            </div>
+          </div>
+          <div id="emi_result" class="emi-result">
+            <p class="text-muted" style="font-size:13px">Enter values above to calculate EMI</p>
           </div>
         </div>
       </div>

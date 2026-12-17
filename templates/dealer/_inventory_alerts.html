@@ -157,6 +157,25 @@
     box-shadow: 0 6px 18px -6px rgba(15, 23, 42, .25);
   }
 
+  /* "Stock summary" button on the Inventory page (opens the summary popup) */
+  .ia-summary-btn {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border, #E2E8F0);
+    background: var(--white, #fff);
+    color: var(--navy, #0F2444);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .ia-summary-btn:hover { background: var(--bg, #F8F9FC); }
+  .ia-summary-btn i { color: var(--gold-accent, #C8A96E); }
+
   @media (max-width: 640px) {
     #iaStack {
       top: auto;
@@ -195,6 +214,7 @@
   }
 
   function targetUrl(alert) {
+    if (alert.target) { return alert.target; }
     if (alert.aging_filter) {
       return INVENTORY_URL + '?aging=' + encodeURIComponent(alert.aging_filter);
     }
@@ -233,6 +253,7 @@
 
     card.querySelector('.ia-x').onclick = function () { dismiss(alert.uid); };
     card.querySelector('.ia-dismiss').onclick = function () { dismiss(alert.uid); };
+    if (alert.dismiss_label) { card.querySelector('.ia-dismiss').textContent = alert.dismiss_label; }
     return card;
   }
 
@@ -263,42 +284,100 @@
   }
   function dismissAll() { queue = []; render(); }
 
-  // Signatures of alerts already shown on THIS page load. A fresh page always
-  // starts empty, so opening Inventory always surfaces the current condition;
-  // coming back to the tab does not stack a second copy of the same thing.
-  var shown = {};
+  // ── Automatic popups: at most once every 30 minutes ─────────────────────
+  // The time they last appeared is kept in the browser per dealer, so reloading,
+  // filtering or paging the Inventory page does not bring them back sooner.
+  // While the page stays open they return once the 30 minutes are up.
+  var GAP_MS    = 30 * 60 * 1000;
+  var STORE_KEY = 'caryanams.inventoryAlerts.lastShown.' + {{ (current_user.get('id') if current_user else 0) | tojson }};
+  var lastShownMemory = 0;   // used when the browser blocks localStorage
 
-  function signature(a) {
-    return [a.kind, a.threshold_id, (a.rows && a.rows[0] ? a.rows[0][1] : '')].join('|');
+  function lastShown() {
+    try { return Number(window.localStorage.getItem(STORE_KEY)) || 0; }
+    catch (e) { return lastShownMemory; }
+  }
+  function markShown() {
+    lastShownMemory = Date.now();
+    try { window.localStorage.setItem(STORE_KEY, String(lastShownMemory)); } catch (e) {}
+  }
+  function due() { return Date.now() - lastShown() >= GAP_MS; }
+
+  function fetchAlerts() {
+    return fetch(ENDPOINT, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; });
   }
 
+  var polling = false;
   function poll() {
-    fetch(ENDPOINT, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    if (polling || document.hidden || !due()) { return; }
+    polling = true;
+    fetchAlerts()
       .then(function (data) {
-        if (!data || !data.alerts || !data.alerts.length) { return; }
-        var fresh = data.alerts.filter(function (a) {
-          var sig = signature(a);
-          if (shown[sig]) { return false; }
-          shown[sig] = 1;
-          return true;
-        });
-        if (!fresh.length) { return; }
-        fresh.forEach(function (a) { a.uid = ++seq; queue.unshift(a); });
+        var alerts = (data && data.alerts) || [];
+        if (!alerts.length) { return; }
+        queue = queue.filter(function (a) { return a.kind === 'summary'; });  // drop stale copies
+        alerts.forEach(function (a) { a.uid = ++seq; queue.push(a); });
+        markShown();
         render();
       })
-      .catch(function () { /* alerting must never break the page */ });
+      .catch(function () { /* alerting must never break the page */ })
+      .then(function () { polling = false; });
   }
+
+  // ── Stock summary: only when the "Stock summary" button is clicked ───────
+  function summaryAlert(data) {
+    var snap  = data.snapshot || { in_stock: 0, aging: {}, dead_stock: 0 };
+    var aging = snap.aging || {};
+    var low   = (data.alerts || []).filter(function (a) { return a.kind === 'inventory'; })[0];
+    var dead  = snap.dead_stock || 0;
+    var rows  = [
+      ['Total vehicles in stock', String(snap.in_stock), false],
+      ['Low inventory', low ? low.title.charAt(0) + low.title.slice(1).toLowerCase() : 'No — stock is healthy', !!low],
+      ['Dead stock (over 2 months)', String(dead), dead > 0]
+    ];
+    [4, 6, 8, 12].forEach(function (m) {
+      var n = aging[m] || aging[String(m)] || 0;
+      if (n) { rows.push(['On lot over ' + m + ' months', String(n), true]); }
+    });
+    return {
+      kind: 'summary',
+      tier: low ? low.tier : (dead ? 'blue' : 'green'),
+      glyph: '📊',
+      title: 'Stock summary',
+      lead: '<strong>' + snap.in_stock + '</strong> vehicle' + (snap.in_stock === 1 ? '' : 's') +
+            ' in stock · <strong>' + dead + '</strong> dead stock',
+      rows: rows,
+      action_label: dead ? 'View dead stock' : 'View in-stock vehicles',
+      target: dead ? INVENTORY_URL + '?aging=2' : INVENTORY_URL + '?status=available',
+      dismiss_label: 'Close'
+    };
+  }
+
+  function toggleSummary() {
+    var open = queue.filter(function (a) { return a.kind === 'summary'; })[0];
+    if (open) { dismiss(open.uid); return; }
+    fetchAlerts()
+      .then(function (data) {
+        if (!data) { return; }
+        var card = summaryAlert(data);
+        card.uid = ++seq;
+        queue.unshift(card);
+        render();
+      })
+      .catch(function () {});
+  }
+
+  var summaryBtn = document.getElementById('iaSummaryBtn');
+  if (summaryBtn) { summaryBtn.addEventListener('click', toggleSummary); }
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && queue.length) { dismiss(queue[0].uid); }
   });
 
-  // Fire on load, and again when the dealer comes back to the tab — a
-  // threshold crossed while they were away should not wait for a refresh.
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { poll(); }
-  });
+  // On load, when the dealer comes back to the tab, and once a minute while the
+  // page is open — each one only shows the popups if 30 minutes have passed.
+  document.addEventListener('visibilitychange', poll);
+  setInterval(poll, 60 * 1000);
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', poll);

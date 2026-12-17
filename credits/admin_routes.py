@@ -16,10 +16,13 @@ from admin.routes import log_admin_action, require_permission, require_permissio
 from extensions import db
 from models import CreditTransaction, User
 
+from utils.search import apply_search, contains_any
+
 from . import service
 
 admin_credits_bp = Blueprint('admin_credits', __name__)
 PER_PAGE = 30
+TXN_TYPES = ('reservation', 'deduction', 'refund', 'adjustment', 'purchase')
 
 
 def _page() -> int:
@@ -44,10 +47,8 @@ def accounts():
     q = User.query.filter(User.role.in_(('dealer', 'user')))
     if role in ('dealer', 'user'):
         q = q.filter(User.role == role)
-    if search:
-        like = f'%{search}%'
-        q = q.filter(or_(User.name.ilike(like), User.email.ilike(like), User.phone.ilike(like),
-                         User.company_name.ilike(like), User.display_id.ilike(like)))
+    q = apply_search(q, search, User.name, User.email, User.phone, User.company_name,
+                     User.display_id, User.city, User.role, User.id)
     total = q.count()
     pages = max(1, (total + PER_PAGE - 1) // PER_PAGE)
     page = min(_page(), pages)
@@ -80,6 +81,11 @@ def adjust():
     user = db.session.get(User, user_id)
     log_admin_action(f'{"Added" if delta > 0 else "Removed"} {abs(delta)} credits '
                      f'{"to" if delta > 0 else "from"} {user.name} (balance {row.balance_after})', 'Credits')
+    from payments import audit
+    audit.record('credit_adjustment', audit.admin_actor(), user_id=user_id, mirror=False,
+                 details=f'{"+" if delta > 0 else "−"}{abs(delta)} credits for {user.name}: balance '
+                         f'{row.balance_before} → {row.balance_after}' + (f' ({row.note})' if row.note else ''))
+    db.session.commit()
     return jsonify(success=True, balance=row.balance_after)
 
 
@@ -93,8 +99,8 @@ def _totals(q=None) -> dict:
     by_module = {}
     for module, txn_type, credits, files, count in rows:
         entry = by_module.setdefault(module, {'deduction': 0, 'refund': 0, 'files': 0, 'operations': 0,
-                                              'adjustment': 0})
-        if txn_type in ('deduction', 'refund', 'adjustment'):
+                                              'adjustment': 0, 'purchase': 0})
+        if txn_type in ('deduction', 'refund', 'adjustment', 'purchase'):
             entry[txn_type] += credits
         if txn_type == 'deduction':
             entry['files'] += files
@@ -105,7 +111,9 @@ def _totals(q=None) -> dict:
     removed = db.session.query(func.coalesce(func.sum(CreditTransaction.credits), 0)).filter(
         CreditTransaction.txn_type == 'adjustment', CreditTransaction.note.like('Removed%')).scalar()
     outstanding = db.session.query(func.coalesce(func.sum(User.credit_balance), 0)).scalar()
-    return {'by_module': by_module, 'used': total_used, 'added': added, 'removed': removed,
+    purchased = db.session.query(func.coalesce(func.sum(CreditTransaction.credits), 0)).filter(
+        CreditTransaction.txn_type == 'purchase').scalar()
+    return {'by_module': by_module, 'used': total_used, 'added': added, 'removed': removed, 'purchased': purchased,
             'outstanding': outstanding, 'reserved': sum(r.credits for r in service.pending())}
 
 
@@ -118,13 +126,14 @@ def transactions():
     date_from, date_to = _date(request.args.get('from')), _date(request.args.get('to'))
     if module in service.MODULE_LABELS:
         q = q.filter(CreditTransaction.module == module)
-    if txn_type in ('reservation', 'deduction', 'refund', 'adjustment'):
+    if txn_type in TXN_TYPES:
         q = q.filter(CreditTransaction.txn_type == txn_type)
-    if search:
-        like = f'%{search}%'
-        ids = [u.id for u in User.query.filter(or_(User.name.ilike(like), User.email.ilike(like),
-                                                   User.phone.ilike(like))).all()]
-        q = q.filter(or_(CreditTransaction.operation_id.ilike(like), CreditTransaction.user_id.in_(ids or [-1])))
+    q = apply_search(q, search, CreditTransaction.operation_id, CreditTransaction.reference,
+                     CreditTransaction.operation, CreditTransaction.module, CreditTransaction.note,
+                     CreditTransaction.txn_type, CreditTransaction.status,
+                     extra=lambda word: CreditTransaction.user_id.in_(
+                         db.session.query(User.id).filter(contains_any(
+                             word, User.name, User.email, User.phone, User.company_name, User.display_id))))
     if date_from:
         q = q.filter(CreditTransaction.created_at >= date_from)
     if date_to:
@@ -139,4 +148,5 @@ def transactions():
                                  for r in rows],
                            totals=_totals(q), total=total, page_num=page, pages=pages, module=module,
                            txn_type=txn_type, search=search, date_from=request.args.get('from', ''),
-                           date_to=request.args.get('to', ''), MODULE_LABELS=service.MODULE_LABELS)
+                           date_to=request.args.get('to', ''), MODULE_LABELS=service.MODULE_LABELS,
+                           TXN_TYPES=TXN_TYPES)

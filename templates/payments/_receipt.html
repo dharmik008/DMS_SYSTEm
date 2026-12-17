@@ -1,0 +1,72 @@
+{# The receipt document — one layout for the popup, the print page and the admin preview.
+   `r` comes from payments/receipts.py:view(). Styles: static/css/receipts.css (.rcpt-*). #}
+<article class="rcpt-doc{% if r.demo %} rcpt-is-demo{% endif %}" aria-label="Payment receipt {{ r.number }}">
+  {% if r.demo %}<div class="rcpt-watermark" aria-hidden="true">DEMO</div>{% endif %}
+  <header class="rcpt-head">
+    <div class="rcpt-brand">
+      <img src="{{ url_for('static', filename='images/logo_receipt.png') }}" alt="{{ r.app_name }}" class="rcpt-logo">
+      <div class="rcpt-biz">
+        <strong>{{ r.business.name }}</strong>
+        {% for line in r.business.address %}<span>{{ line }}</span>{% endfor %}
+        {% if r.business.email %}<span>{{ r.business.email }}</span>{% endif %}
+        {% if r.business.phone %}<span>{{ r.business.phone }}</span>{% endif %}
+        {% if r.business.gstin %}<span>GSTIN: {{ r.business.gstin }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="rcpt-title">
+      <h2>Payment Receipt</h2>
+      <div class="rcpt-number">{{ r.number }}</div>
+      <div class="rcpt-badges">
+        <span class="rcpt-badge rcpt-badge-ok"><span aria-hidden="true">&#10003;</span> Payment Successful</span>
+        {% if r.demo %}<span class="rcpt-badge rcpt-badge-demo">Demo Receipt</span>{% endif %}
+      </div>
+    </div>
+  </header>
+
+  <section class="rcpt-grid">
+    <div class="rcpt-billed">
+      <div class="rcpt-label">Billed to</div>
+      <div class="rcpt-customer">{{ r.customer.name }}</div>
+      <div>{{ r.customer.email }}</div>
+      <div class="rcpt-muted">Customer ID: {{ r.customer.id }}</div>
+    </div>
+    <dl class="rcpt-facts">
+      {% for label, value in r.rows %}
+      <div class="rcpt-fact">
+        <dt>{{ label }}</dt>
+        <dd{% if label in ('Payment Status',) %} class="rcpt-ok"{% elif label == 'Payment Mode' and r.demo %} class="rcpt-demo-text"{% endif %}>{{ value }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+  </section>
+
+  <table class="rcpt-items">
+    <thead>
+      <tr><th>Description</th><th class="rcpt-qty">{{ 'Credits' if r.credits else 'Qty' }}</th><th class="rcpt-amt">Amount</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          <div class="rcpt-item">{{ r.item_name }}</div>
+          <div class="rcpt-muted">{{ r.type_label }}</div>
+          {% for label, value in r.extra %}<div class="rcpt-muted">{{ label }}: {{ value }}</div>{% endfor %}
+        </td>
+        <td class="rcpt-qty">{% if r.credits %}<strong>{{ '{:,}'.format(r.credits) }}</strong> credits{% else %}1{% endif %}</td>
+        <td class="rcpt-amt">{{ r.symbol }}{{ r.amount }}</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr><td colspan="2" class="rcpt-total-label">Total paid ({{ r.currency }})</td><td class="rcpt-amt rcpt-total">{{ r.symbol }}{{ r.amount }}</td></tr>
+    </tfoot>
+  </table>
+
+  <footer class="rcpt-foot">
+    {% if r.demo %}
+    <p class="rcpt-demo-note"><strong>Demo receipt.</strong> This payment was made in demo mode: no money was charged.
+      It is not a tax invoice or proof of payment.</p>
+    {% else %}
+    <p>This is a computer-generated receipt and needs no signature.</p>
+    {% endif %}
+    <p class="rcpt-muted">{{ r.business.name }} &middot; Receipt {{ r.number }}</p>
+  </footer>
+</article>

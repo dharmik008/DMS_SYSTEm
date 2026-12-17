@@ -175,7 +175,10 @@ def test_invalid_upload_is_refused_with_a_message(dealer_client):
 
 
 @pytest.mark.skipif(_sample_car_photo() is None, reason='ultralytics is not installed')
-def test_full_detection_flow_upload_analyze_view_and_pdf(dealer_client):
+def test_full_detection_flow_upload_analyze_view_and_pdf(app, dealer_client):
+    with app.app_context():                       # the report costs credits when it is first opened
+        User.query.filter_by(email=DEMO_DEALER_EMAIL).one().credit_balance = 50
+        db.session.commit()
     detail_url = _create_inspection(dealer_client)
     photo = _sample_car_photo()
 
@@ -185,12 +188,14 @@ def test_full_detection_flow_upload_analyze_view_and_pdf(dealer_client):
         }, content_type='multipart/form-data')
     assert response.status_code == 302
 
-    status = dealer_client.get(detail_url + '/status').get_json()
+    # The photo is analyzed as soon as it is added (photos 1-10 are free): wait for the background run.
+    import time
+    for _ in range(600):
+        status = dealer_client.get(detail_url + '/status').get_json()
+        if status['images'][0]['analysis_status'] not in ('queued', 'processing'):
+            break
+        time.sleep(0.5)
     image_id = status['images'][0]['id']
-    # Single-image analyze runs in the request, so the result is ready when it returns.
-    dealer_client.post(f'{detail_url}/images/{image_id}/analyze', data={'csrf_token': _csrf(dealer_client)})
-
-    status = dealer_client.get(detail_url + '/status').get_json()
     assert status['images'][0]['analysis_status'] == 'completed', status
     for tab in ('vehicle', 'images', 'detection', 'annotated', 'summary', 'notes', 'report'):
         assert dealer_client.get(f'{detail_url}?tab={tab}').status_code == 200, tab
@@ -201,3 +206,28 @@ def test_full_detection_flow_upload_analyze_view_and_pdf(dealer_client):
     pdf = dealer_client.get(detail_url + '/report.pdf')
     assert pdf.status_code == 200
     assert pdf.data.startswith(b'%PDF')
+
+
+def test_possible_damage_is_drawn_yellow_and_confirmed_red():
+    from PIL import Image
+    from detection_model.ai_engine import RED, YELLOW, Detection, annotate
+
+    photo = Image.new('RGB', (400, 300), (255, 255, 255))
+    boxes = [Detection('dent', 0.9, 40, 60, 140, 160, 'full', level='confirmed'),
+             Detection('scratch', 0.4, 220, 60, 320, 160, 'full', level='possible')]
+
+    out = annotate(photo, boxes)
+
+    assert out.getpixel((40, 110)) == RED          # left edge of the confirmed box
+    assert out.getpixel((220, 110)) == YELLOW      # left edge of the possible ("?") box
+    assert YELLOW == (234, 179, 8)
+
+
+def test_legends_say_yellow_for_possible_damage(app):
+    root = Path(__file__).resolve().parent
+    page = (root / 'templates/detection/inspection_detail.html').read_text(encoding='utf-8')
+    report = (root / 'templates/detection_reports/_body.html').read_text(encoding='utf-8')
+    pdf = (root / 'detection_model/report.py').read_text(encoding='utf-8')
+    assert 'Yellow “?”' in page and 'Orange' not in page
+    assert 'yellow = possible' in report and 'orange' not in report
+    assert 'yellow = possible' in pdf and 'orange = possible' not in pdf

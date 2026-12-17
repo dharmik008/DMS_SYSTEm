@@ -455,10 +455,26 @@ label,
 }
 
 /* ========== Form Styles ========== */
+/* Shared form layout: the fields fill the available width in at most THREE columns.
+   A narrower container (a side panel, a modal) gets fewer columns, never fields
+   narrower than --form-column-min. Tablets 2 columns, phones 1 (responsive.css). */
 .form-grid {
+    --form-columns: 3;
+    --form-column-min: 220px;
+    --form-gap-x: 24px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(max(var(--form-column-min),
+        calc((100% - (var(--form-columns) - 1) * var(--form-gap-x)) / var(--form-columns))), 1fr));
+    gap: 20px var(--form-gap-x);
+}
+
+/* One input height in every form (text, number, date, select …). */
+.form-grid .form-group > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+.form-grid .form-group > select,
+.modal .form-group > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
+.modal .form-group > select {
+    height: 44px;
+    min-height: 44px;
 }
 
 .form-group {
@@ -1401,4 +1417,206 @@ td {
     .status-pill-icon ~ select {
         padding-left: 32px !important;
     }
+}
+
+/* ========== Dashboard: Credit Usage History (static/js/credit-usage.js) ========== */
+.cu { padding: 0; overflow: hidden; }
+.cu-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.cu-head .card-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.cu-head .card-title i { color: var(--gold-accent); }
+.cu-summary { margin: 4px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+.cu-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cu-tools select {
+    height: 34px; min-height: 34px; padding: 0 30px 0 12px; border: 1px solid var(--border); border-radius: 8px;
+    background-color: var(--white, #fff); font: 500 13px 'Inter', sans-serif; color: var(--navy); cursor: pointer;
+}
+.cu-tools .btn { min-height: 34px; }
+.cu-scroll { overflow-x: auto; }
+.cu-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cu-table th {
+    text-align: left; padding: 10px 16px; background: var(--bg); color: var(--text-secondary);
+    font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;
+}
+.cu-table td { padding: 12px 16px; border-top: 1px solid var(--border); border-bottom: 0; vertical-align: middle; }
+.cu-table td.cu-what { white-space: normal; min-width: 180px; }   /* long descriptions wrap (responsive.css sets nowrap) */
+.cu-table tbody tr:hover { background: #fafbfe; }
+.cu-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cu-table th.cu-num { text-align: right; }
+.cu-when time { display: flex; flex-direction: column; white-space: nowrap; }
+.cu-day { font-weight: 600; color: var(--navy); }
+.cu-time { font-size: 12px; color: var(--text-muted); }
+.cu-what strong { display: block; color: var(--text-primary, #0f172a); font-weight: 600; }
+.cu-meta { color: var(--text-muted); font-size: 12px; }
+.cu-chip {
+    display: inline-block; padding: 3px 10px; border-radius: 20px; background: rgba(0, 35, 102, .07);
+    color: var(--navy); font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.cu-credits { font-weight: 700; }
+.cu-credits.is-minus { color: var(--danger); }
+.cu-credits.is-plus { color: var(--success); }
+.cu-credits.is-held { color: var(--text-muted); font-weight: 500; font-size: 12.5px; }
+.cu-balance { color: var(--text-secondary); font-weight: 600; }
+.cu-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 20px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-secondary);
+}
+.cu-foot .btn { min-height: 34px; }
+.cu-state {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 20px;
+    text-align: center; color: var(--text-secondary); font-size: 13px;
+}
+.cu-state > i { font-size: 26px; color: var(--text-muted); margin-bottom: 4px; }
+.cu-state strong { color: var(--navy); font-size: 14.5px; }
+.cu-state .btn { margin-top: 8px; min-height: 34px; }
+.cu-error > i { color: var(--danger); }
+.cu-loading { align-items: stretch; gap: 10px; padding: 18px 20px; }
+.cu-skeleton { display: grid; grid-template-columns: 110px 1fr 90px 70px; gap: 16px; }
+.cu-skeleton span {
+    height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, #eef1f6 25%, #f7f8fb 50%, #eef1f6 75%); background-size: 200% 100%;
+    animation: cu-shimmer 1.2s ease-in-out infinite;
+}
+@keyframes cu-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .cu-skeleton span { animation: none; } }
+.cu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cu-state[hidden], [data-cu="list"][hidden], .cu-foot .btn[hidden] { display: none; }
+
+@media (max-width: 1023px) {
+    .cu-table td.cu-what { min-width: 140px; }
+    .cu-table td.cu-credits.is-held { white-space: normal; min-width: 90px; }
+}
+@media (max-width: 640px) {
+    .cu-head { padding: 14px 16px; }
+    .cu-tools { width: 100%; }
+    .cu-tools select { flex: 1; min-height: 44px; height: 44px; }
+    .cu-tools .btn { min-height: 44px; }
+    .cu-foot { padding: 12px 16px; }
+    .cu-foot .btn { min-height: 44px; }
+}
+/* When the card is narrower than the table, each entry becomes a small card. */
+.cu { container: cu / inline-size; }
+@container cu (max-width: 859px) {
+    .cu-table thead { display: none; }
+    .cu-table, .cu-table tbody { display: block; }
+    .cu-table tr {
+        display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 16px;
+        border-top: 1px solid var(--border);
+        grid-template-areas: "what credits" "when balance" "feature status";
+    }
+    .cu-table td { display: block; padding: 0 !important; border: 0; font-size: 13px !important; min-width: 0; }
+    .cu-table td.cu-what { min-width: 0; }
+    .cu-table td.cu-credits.is-held, .cu-table td.cu-balance, .cu-day, .cu-time { font-size: 12px !important; }
+    .cu-what { grid-area: what; }
+    .cu-credits { grid-area: credits; text-align: right; }
+    .cu-when { grid-area: when; }
+    .cu-when time { flex-direction: row; gap: 6px; }
+    .cu-day { font-weight: 500; color: var(--text-secondary); }
+    .cu-balance { grid-area: balance; font-weight: 500; }
+    .cu-balance::before { content: "Balance "; color: var(--text-muted); }
+    .cu-feature { grid-area: feature; }
+    .cu-status { grid-area: status; text-align: right; }
+    .cu-skeleton { grid-template-columns: 1fr 60px; }
+    .cu-skeleton span:nth-child(n+3) { display: none; }
+}
+
+/* ========== Inventory filter bar ========== */
+.inv-filters {
+    margin-bottom: 20px; padding: 12px 14px; background: var(--white, #fff);
+    border: 1px solid var(--card-border); border-radius: var(--radius);
+}
+.inv-filters-row {
+    display: grid; grid-template-columns: minmax(220px, 1fr) auto auto; gap: 10px; align-items: center;
+}
+.inv-search, .inv-select {
+    display: flex; align-items: center; height: 40px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--bg); transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.inv-search { gap: 8px; padding: 0 6px 0 12px; min-width: 0; }
+.inv-search > i { color: var(--text-muted); font-size: 13px; }
+.inv-search input {
+    flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none;
+    font: 14px 'Inter', sans-serif; color: var(--text-primary, #0f172a);
+}
+.inv-search input::-webkit-search-cancel-button { display: none; }
+.inv-search:focus-within, .inv-select:focus-within {
+    border-color: var(--navy-mid); background: var(--white, #fff); box-shadow: 0 0 0 3px rgba(0, 51, 153, .12);
+}
+a.inv-search-clear {
+    display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+    min-width: 28px; min-height: 28px; border-radius: 50%; color: var(--text-muted); text-decoration: none;
+}
+a.inv-search-clear:hover { background: var(--border); color: var(--navy); }
+.inv-selects { display: flex; gap: 8px; }
+.inv-select { gap: 2px; padding-left: 12px; cursor: pointer; white-space: nowrap; }
+.inv-select > span {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted);
+}
+.inv-select select {
+    height: 100%; min-height: 0; border: 0; background-color: transparent; padding: 0 28px 0 6px;
+    font: 600 13.5px 'Inter', sans-serif; color: var(--text-primary, #0f172a); cursor: pointer; outline: none;
+}
+/* A filter in use is easy to spot */
+.inv-search.is-active, .inv-select.is-active { border-color: var(--navy-mid); background: rgba(0, 51, 153, .06); }
+.inv-select.is-active > span, .inv-select.is-active select { color: var(--navy-mid); }
+.inv-actions { display: flex; gap: 8px; }
+.inv-actions .btn { height: 40px; min-height: 40px; padding: 0 16px; white-space: nowrap; }
+.inv-active {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--border); font-size: 13px; color: var(--text-secondary);
+}
+.inv-count b { color: var(--navy); }
+.inv-chips { display: contents; }
+a.inv-chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; padding: 0 10px;
+    border-radius: 20px; background: rgba(0, 51, 153, .08); color: var(--navy-mid); font-size: 12.5px;
+    font-weight: 600; text-decoration: none; max-width: 100%;
+}
+a.inv-chip:hover { background: rgba(0, 51, 153, .15); }
+a.inv-chip i { font-size: 11px; opacity: .75; }
+a.inv-chip-aging { background: #FFF1E6; color: #9A4208; }
+a.inv-clear {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 28px; min-width: 0; margin-left: auto;
+    color: var(--danger); font-size: 12.5px; font-weight: 600; text-decoration: none;
+}
+a.inv-clear:hover { text-decoration: underline; }
+
+@media (max-width: 1100px) {
+    .inv-filters-row { grid-template-columns: 1fr auto; }
+    .inv-selects { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .inv-select select { flex: 1; min-width: 0; }
+}
+@media (max-width: 640px) {
+    .inv-filters { padding: 12px; }
+    .inv-filters-row { grid-template-columns: 1fr; }
+    .inv-search, .inv-select { height: 44px; }
+    .inv-selects { grid-row: auto; grid-template-columns: 1fr 1fr; }
+    .inv-selects .inv-select:last-child { grid-column: 1 / -1; }
+    .inv-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .inv-actions .btn { height: 44px; min-height: 44px; justify-content: center; }
+    a.inv-chip, a.inv-clear { min-height: 32px; }
+    a.inv-clear { margin-left: 0; }
+}
+.inv-select select, .cu-tools select {
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 10px 6px;
+}
+@media (max-width: 640px) {
+    .inv-select select { padding-right: 28px !important; }   /* keep the chevron clear of the text */
+}
+
+/* ========== Full-width pages (v50) ========== */
+/* Form pages and their cards use the whole content width; the fields stay in at most
+   three columns (.form-grid). */
+.form-page { width: 100%; }
+.form-page > form > .card, .form-page > .card { width: 100%; }
+.pp-predict-cell .pp-predict { margin-top: 0; }
+.form-group input.input-locked { background: #f8fafc; color: var(--text-muted); cursor: not-allowed; }
+/* Agents: the add form takes the width, the stats a narrow column */
+.grid-2.agents-top { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
+@media (max-width: 1023px) {
+    .grid-2.agents-top { grid-template-columns: 1fr; }
 }

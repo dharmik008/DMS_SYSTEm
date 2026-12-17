@@ -94,7 +94,7 @@ DETECT_ON_PLAIN = _bool("DETECT_ON_PLAIN", True)          # AI ko bina contrast/
 VERIFY_ENABLED = _bool("VERIFY_ENABLED", True)            # har box ko dobara (alag zoom + mirror) check karo
 # Do level ke result:
 #   CONFIRMED (laal)  : dono dobara-check (mirror + alag size) me wapas mila -> bharosemand
-#   POSSIBLE (narangi): ek dobara-check me mila + kam se kam POSSIBLE_MIN_CONFIDENCE -> aankh se check karo
+#   POSSIBLE (peela): ek dobara-check me mila + kam se kam POSSIBLE_MIN_CONFIDENCE -> aankh se check karo
 CONFIRM_MIN_VOTES = int(_env("CONFIRM_MIN_VOTES", "2"))
 POSSIBLE_ENABLED = _bool("POSSIBLE_ENABLED", True)        # False = sirf confirmed dikhao (fake sabse kam, par chhote dent chhoot sakte hain)
 POSSIBLE_MIN_VOTES = int(_env("POSSIBLE_MIN_VOTES", "1"))
@@ -127,7 +127,7 @@ GRID_CHECK_ENABLED = _bool("GRID_CHECK_ENABLED", True)
 GRID_CHECK_CLASSES = {"shattered_glass", "crack"}
 GRID_MIN_LINES = int(_env("GRID_MIN_LINES", "8"))                   # itni lines ho tabhi grid maano (ek crack line nahi)
 GRID_MIN_CONCENTRATION = float(_env("GRID_MIN_CONCENTRATION", "0.85"))   # building ~0.9-1.0, tuta kaach ~0.6
-# In categories ka "possible" (narangi) box KABHI nahi dikhega - sirf pakka (confirmed) hoga tabhi.
+# In categories ka "possible" (peela) box KABHI nahi dikhega - sirf pakka (confirmed) hoga tabhi.
 CONFIRMED_ONLY_CLASSES = {"shattered_glass", "flat_tire"}
 # In categories ko bilkul mat dikhao. Jaise: HIDDEN_CLASSES = {"shattered_glass"}
 HIDDEN_CLASSES = set()

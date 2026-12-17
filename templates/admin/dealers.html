@@ -89,13 +89,6 @@
 
 {% block scripts %}
 <script>
-function filterTable(inp, tableId) {
-  const q = inp.value.toLowerCase();
-  document.querySelectorAll('#' + tableId + ' tbody tr').forEach(row => {
-    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
-  });
-}
-
 function setDealerStatus(dealerId, status, selectEl) {
   fetch('/admin/api/dealers/' + dealerId + '/set-status', {
     method: 'POST',

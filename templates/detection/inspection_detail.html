@@ -37,6 +37,63 @@
   {% endfor %}
 </div>
 
+{# ---------- Engine sound add-on ---------- #}
+<div class="dm-card dm-ea-card" id="engine-sound">
+  <h2><i class="fas fa-wave-square"></i> Engine sound check</h2>
+  {% set est = insp.engine_status %}
+  {% if est in ('queued', 'processing') %}
+    <p data-ea-busy><i class="fas fa-spinner fa-spin"></i> Checking the engine sound of <b>{{ insp.engine_audio_name }}</b>… the first check after a restart can take a minute.</p>
+  {% elif est == 'failed' %}
+    <p class="dm-bad">{{ insp.engine_error or 'The engine sound could not be checked.' }}</p>
+  {% elif engine %}
+    <div class="dm-ea-grid">
+      <div class="dm-ea-score dm-ea-{{ engine.tone }}"><b>{{ engine.score }}</b><small>/ 100</small><span>{{ engine.score_text }}</span></div>
+      <div class="dm-kv">
+        <span>Engine condition</span><b>{{ engine.condition }}</b>
+        <span>Strongest sound</span><b>{{ engine.label }}</b>
+        {% for f in engine.findings %}<span>{{ f.name }}</span><b>{% if f.detected %}<span class="dm-chip dm-red">Detected{% if f.parts %} · {{ f.parts }} part(s){% endif %}</span>{% else %}<span class="dm-chip dm-ea-ok">Not detected</span>{% endif %}</b>{% endfor %}
+        {% if engine.fuel %}<span>Fuel type (from sound)</span><b>{{ engine.fuel }}</b>{% endif %}
+        <span>Recording</span><b>{{ engine.duration }} s · {{ engine.quality }}</b>
+        <span>Checked</span><b>{{ insp.engine_checked_at|dm_date }}</b>
+      </div>
+    </div>
+    <ul class="dm-kvl">{% for name, p in engine.probs %}<li><span>{{ name }}</span><b>{{ p|dm_pct }}</b></li>{% endfor %}</ul>
+    {% if engine.timeline|length > 1 %}
+      <p class="dm-small dm-muted">Second by second (grey = too quiet to judge):</p>
+      <div class="dm-ea-tl">{% for t in engine.timeline %}<i class="dm-ea-seg dm-ea-{{ t.label or 'quiet' }}" title="{{ t.start }}–{{ t.end }} s: {{ t.name }}"></i>{% endfor %}</div>
+    {% endif %}
+    <p class="dm-small dm-muted">Automated estimate from sound only. Get a mechanic to confirm before any decision.</p>
+    <a class="dm-btn dm-ghost dm-sm" href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab='report') }}"><i class="fas fa-file-pdf"></i> Go to report (Detection + Engine PDF)</a>
+  {% else %}
+    <p class="dm-muted">No engine sound added to this inspection.</p>
+  {% endif %}
+  {% if insp.engine_audio_path %}<audio controls preload="none" src="{{ url_for('detection.engine_audio_file', insp_id=insp.id) }}"></audio>{% endif %}
+
+  {% if est not in ('queued', 'processing') %}
+    {% if engine_available %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('detection.upload_engine_audio', insp_id=insp.id) }}" class="dm-ea-form">
+      {{ csrf() }}
+      {% include "detection/_engine_audio_input.html" %}
+      <button class="dm-btn dm-primary">{{ 'Check a new recording' if insp.engine_audio_path else 'Check engine sound' }}</button>
+    </form>
+    {% else %}
+    <p class="dm-muted dm-small">The engine sound model is not installed on this server (detection_model/engine_models/).</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% if insp.engine_status in ('queued', 'processing') %}
+<script>
+(function poll() {
+  setTimeout(function () {
+    fetch('{{ url_for('detection.inspection_status', insp_id=insp.id) }}', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.engine_status === 'queued' || d.engine_status === 'processing') poll(); else location.reload(); })
+      .catch(poll);
+  }, 3000);
+})();
+</script>
+{% endif %}
+
 {# ====================================================== 2. Uploaded images #}
 {% elif tab == 'images' %}
 <div class="dm-card">
@@ -48,16 +105,18 @@
     </form>
     <form method="post" action="{{ url_for('detection.analyze_all', insp_id=insp.id) }}">
       {{ csrf() }}
-      {% set pending_n = images|length - completed|length %}
+      {% set ns = namespace(pending=0) %}{% for i in images if i.analysis_status != 'completed' %}{% set ns.pending = ns.pending + image_cost.get(i.id, 0) %}{% endfor %}
       <button class="dm-btn" {{ 'disabled' if busy or (images|length == completed|length) }}>Analyze all pending
-        {% if pending_n %}<span class="cr-cost">{{ pending_n }} × {{ IMAGE_CREDITS }} = {{ pending_n * IMAGE_CREDITS }} credits</span>{% endif %}</button>
+        {% if images|length != completed|length %}<span class="cr-cost">{{ ns.pending ~ ' credits' if ns.pending else 'Free' }}</span>{% endif %}</button>
     </form>
     <form method="post" action="{{ url_for('detection.analyze_all', insp_id=insp.id) }}">
       {{ csrf() }}<input type="hidden" name="force" value="true">
       <button class="dm-btn dm-ghost" {{ 'disabled' if busy or not completed }}>Re-analyze everything
-        {% if images %}<span class="cr-cost">{{ images|length * IMAGE_CREDITS }} credits</span>{% endif %}</button>
+        {% if images %}{% set all_cost = image_cost.values()|sum %}<span class="cr-cost">{{ all_cost ~ ' credits' if all_cost else 'Free' }}</span>{% endif %}</button>
     </form>
   </div>
+  <p class="dm-muted"><b>Photos are analyzed as soon as you add them.</b> The first {{ FREE_IMAGES }} photos of an
+    inspection are free; from photo {{ FREE_IMAGES + 1 }} it is {{ IMAGE_CREDITS }} credit per photo (re-analyzing a photo is free).</p>
   <p class="dm-muted">JPEG or PNG, up to 10 MB each, at least 224 px per side. Originals are stored unchanged and are private to you.
     During analysis each photo is upscaled to HD, cleaned and sharpened, then scanned in zoomed sections so small dents and scratches are not missed.</p>
 
@@ -88,7 +147,7 @@
               onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Analyzing…'">
           {{ csrf() }}
           <button class="dm-btn dm-ghost dm-sm" {{ 'disabled' if img.analysis_status in ('processing', 'queued') }}>
-            {{ 'Re-analyze' if img.analysis_status == 'completed' else 'Analyze' }} <span class="cr-cost">{{ IMAGE_CREDITS }} credits</span></button>
+            {{ 'Re-analyze' if img.analysis_status == 'completed' else 'Analyze' }} <span class="cr-cost">{{ image_cost.get(img.id) ~ ' credit' if image_cost.get(img.id) else 'Free' }}</span></button>
         </form>
       </div>
     {% endfor %}
@@ -156,7 +215,7 @@
       {% endif %}
       <figure><img class="dm-zoomable" alt="AI-annotated" src="{{ ann }}" data-full="{{ ann }}"><figcaption>AI-annotated (numbered)</figcaption></figure>
     </div>
-    <p class="dm-muted dm-small"><b style="color:#dc2626">Red</b> = confirmed (found again in every re-check). <b style="color:#ea8008">Orange “?”</b> = possible damage, found in only some re-checks – please confirm by eye.
+    <p class="dm-muted dm-small"><b style="color:#dc2626">Red</b> = confirmed (found again in every re-check). <b style="color:#ca8a04">Yellow “?”</b> = possible damage, found in only some re-checks – please confirm by eye.
       Click any photo to open the zoom viewer: scroll or pinch to zoom up to 10×, drag to move around.</p>
     {% if img.notice_message %}<p class="dm-muted">{{ img.notice_message }}</p>{% endif %}
 
@@ -223,17 +282,78 @@
 
 {# ====================================================== 7. PDF report #}
 {% elif tab == 'report' %}
-<div class="dm-card">
-  <h3>PDF report</h3>
-  <p class="dm-muted">{% if insp.report_generated_at %}Last generated {{ insp.report_generated_at|dm_date }}.{% else %}Not generated yet.{% endif %}
-    The report contains vehicle details, then for each photo: the real photo, all damage and dent images, then the summary, your notes and the limitations statement.</p>
-  {% if completed %}
-    <a class="dm-btn dm-primary" href="{{ url_for('detection.report_pdf', insp_id=insp.id) }}">Download PDF report</a>
-    <span class="cr-cost">{{ 'Already paid — downloads are free' if report_paid else REPORT_CREDITS ~ ' credits the first time' }}</span>
-  {% else %}
-    <button class="dm-btn dm-primary" disabled>Download PDF report</button>
-    <p class="dm-muted">Analyze at least one image to enable the report.</p>
-  {% endif %}
+{# One report per inspection: Detection Module results + Engine sound check in the same PDF. #}
+{% set est = insp.engine_status %}
+{% set eng_done = est == 'completed' %}
+<div class="dm-card dm-report-flow">
+  <h3>Inspection report</h3>
+  <p class="dm-muted">One PDF with both reports: Section 1 Detection Module (only photos with detected damage) and
+    Section 2 Engine report (the engine sound check of this inspection).</p>
+
+  <div class="dm-step{{ ' dm-step-done' if completed }}">
+    <span class="dm-step-n">{% if completed %}<i class="fas fa-check"></i>{% else %}1{% endif %}</span>
+    <div class="dm-step-body">
+      <b>Detection Module</b>
+      {% if overview %}
+      <p class="dm-muted">{{ overview.analyzed }} photo(s) analyzed · {{ overview.with_damage }} with detected damage ·
+        {{ overview.confirmed }} confirmed damage{% if overview.analyzed and not overview.confirmed %} · <b>no damage detected</b>{% endif %}</p>
+      {% endif %}
+      {% if not completed %}<p class="dm-muted">Analyze at least one image to enable the report.</p>{% endif %}
+    </div>
+  </div>
+
+  <div class="dm-step{{ ' dm-step-done' if eng_done }}{{ ' dm-step-ask' if ask_engine and not eng_done }}" id="engineQuestion">
+    <span class="dm-step-n">{% if eng_done %}<i class="fas fa-check"></i>{% else %}2{% endif %}</span>
+    <div class="dm-step-body">
+      <b>Engine sound</b>
+      {% if eng_done %}
+        <p class="dm-muted">Checked {{ insp.engine_checked_at|dm_date }} · {{ insp.engine_audio_name }} — included in the report.</p>
+      {% elif est in ('queued', 'processing') %}
+        <p class="dm-muted"><i class="fas fa-spinner fa-spin"></i> The engine sound is being checked…</p>
+      {% elif ask_engine %}
+        <p><b>No engine sound has been added to this inspection. Would you like to add it?</b></p>
+        <p class="dm-muted">With engine sound, the PDF has the engine health score, knock and misfire check. Without it, the
+          engine page of the report says "No details added, so report not generated".</p>
+        <div class="dm-row">
+          <a class="dm-btn dm-primary" href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab='vehicle') }}#engine-sound"><i class="fas fa-wave-square"></i> Yes, add engine sound</a>
+          <form method="post" action="{{ url_for('detection.report_action', insp_id=insp.id) }}">
+            {{ csrf() }}<input type="hidden" name="action" value="generate"><input type="hidden" name="skip_engine" value="1">
+            <button class="dm-btn">No, create report without engine</button>
+          </form>
+        </div>
+      {% else %}
+        <p class="dm-muted">{% if est == 'failed' %}The engine sound could not be checked: {{ insp.engine_error }} {% else %}Not added yet.{% endif %}
+          <a href="{{ url_for('detection.inspection_detail', insp_id=insp.id, tab='vehicle') }}#engine-sound">Add engine sound</a></p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="dm-step{{ ' dm-step-done' if insp.report_generated_at }}">
+    <span class="dm-step-n">{% if insp.report_generated_at %}<i class="fas fa-check"></i>{% else %}3{% endif %}</span>
+    <div class="dm-step-body">
+      <b>Report PDF — Detection + Engine</b>
+      {% if not completed %}
+        <button class="dm-btn dm-primary" disabled>Generate report</button>
+      {% elif insp.report_generated_at %}
+        <p class="dm-muted">Created {{ insp.report_generated_at|dm_date }}. The PDF always has the latest photos and engine sound result.</p>
+        <div class="dm-row">
+          <a class="dm-btn dm-primary" href="{{ url_for('detection.report_pdf', insp_id=insp.id, view=1) }}" target="_blank" rel="noopener"
+             {% if not report_paid %}onclick="return confirm('Viewing the report costs {{ REPORT_CREDITS }} credits the first time. After that, viewing and downloading it is free. Continue?')"{% endif %}><i class="fas fa-eye"></i> View report</a>
+          <a class="dm-btn" href="{{ url_for('detection.report_pdf', insp_id=insp.id) }}"
+             {% if not report_paid %}onclick="return confirm('Downloading the report costs {{ REPORT_CREDITS }} credits the first time. After that, viewing and downloading it is free. Continue?')"{% endif %}><i class="fas fa-file-pdf"></i> Download PDF</a>
+          <span class="cr-cost">{{ 'Paid — view and download free' if report_paid else REPORT_CREDITS ~ ' credits on first view or download' }}</span>
+        </div>
+      {% elif not ask_engine %}
+        <form method="post" action="{{ url_for('detection.report_action', insp_id=insp.id) }}" class="dm-row">
+          {{ csrf() }}<input type="hidden" name="action" value="generate">
+          <button class="dm-btn dm-primary" {{ 'disabled' if est in ('queued', 'processing') }}><i class="fas fa-file-circle-check"></i> Create report</button>
+          <span class="cr-cost">Free · {{ REPORT_CREDITS }} credits when you first view or download it</span>
+        </form>
+      {% else %}
+        <p class="dm-muted">Answer the engine sound question above.</p>
+      {% endif %}
+    </div>
+  </div>
 </div>
 
 {# Vehicle Detection Report in the DMS: one per vehicle (detection_reports/) #}
@@ -293,6 +413,21 @@
 
 {# ---------- Analysis chal rahi ho to page har 2.5 sec me status poochta hai, khatam hote hi reload ---------- #}
 {% block dm_scripts %}
+<script>
+(function () {   /* on narrow screens the tab row scrolls: keep the open tab in view */
+  var row = document.querySelector('.dm-tabs'), on = row && row.querySelector('.dm-on');
+  if (!on || row.scrollWidth <= row.clientWidth) return;
+  var offset = on.getBoundingClientRect().left - row.getBoundingClientRect().left;
+  row.scrollLeft += offset - (row.clientWidth - on.offsetWidth) / 2;
+})();
+</script>
+{% if tab == 'report' and insp.engine_status in ('queued', 'processing') %}
+<script>setTimeout(function () { location.reload(); }, 5000);   /* until the engine sound result arrives */</script>
+{% endif %}
+
+{% if ask_engine %}
+<script>document.getElementById('engineQuestion').scrollIntoView({behavior: 'smooth', block: 'center'});</script>
+{% endif %}
 {% if busy %}
 <script>
 (function () {

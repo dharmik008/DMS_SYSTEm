@@ -1,15 +1,16 @@
-{# Mini-website footer. Defaults reproduce the Basic footer exactly. #}
+{# Mini-website footer. Every column and line follows the Footer settings. #}
 {% set site = site_settings(dealer) %}
+{% set info = site.info %}
 {% set ms_pages = {'home': 'minisite.home', 'inventory': 'minisite.inventory', 'deals': 'minisite.featured_deals', 'about': 'minisite.about', 'contact': 'minisite.contact'} %}
-<footer class="ms-footer">
-  <div class="ms-footer-inner">
+<footer class="site-footer ms-footer">
+  <div class="container footer-grid ms-footer-inner">
     {% if site.footer.show_brand %}
-    <div>
-      {% if site.footer.logo_url %}<img src="{{ site.footer.logo_url }}" alt="" class="ms-footer-logo-img" />{% endif %}
-      <div class="ms-footer-logo">{{ site.footer.name }}</div>
-      <p>{{ site.footer.description }}</p>
-      {% if site_settings(dealer).info.address and site.footer.show_address %}<p><i class="fas fa-map-marker-alt" style="color:#64748b;margin-right:6px"></i>{{ site_settings(dealer).info.address }}</p>{% endif %}
-      {% if dealer.city and site.footer.show_city %}<p><i class="fas fa-city" style="color:#64748b;margin-right:6px"></i>{{ dealer.city }}</p>{% endif %}
+    <div class="footer-brand">
+      {% if site.footer.logo_url %}<img src="{{ site.footer.logo_url }}" alt="" class="footer-logo-img ms-footer-logo-img">{% endif %}
+      <p class="footer-logo ms-footer-logo">{{ site.footer.name }}</p>
+      {% if site.footer.description %}<p class="footer-text">{{ site.footer.description }}</p>{% endif %}
+      {% if info.address and site.footer.show_address %}<p class="footer-city"><i class="fas fa-location-dot" aria-hidden="true"></i> {{ info.address }}</p>{% endif %}
+      {% if dealer.city and site.footer.show_city %}<p class="footer-city"><i class="fas fa-city" aria-hidden="true"></i> {{ dealer.city }}</p>{% endif %}
       {% if site.footer.social %}
       <div class="ms-footer-social">
         {% for link in site.footer.social %}
@@ -19,33 +20,57 @@
       {% endif %}
     </div>
     {% endif %}
+
     {% if site.footer.show_links %}
     <div>
-      <h4>{{ site.footer.links_title }}</h4>
-      {% for item in site.footer.links if item.visible %}
-      {% if item.key == 'custom' %}
-      <a href="{{ item.url }}" style="display:block"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a>
-      {% else %}
-      <a href="{{ url_for(ms_pages[item.key], dealer_name=dealer.name, website_name=website_name)  }}" style="display:block">{{ item.label }}</a>
-      {% endif %}
-      {% endfor %}
+      <h3 class="footer-heading">{{ site.footer.links_title }}</h3>
+      <ul class="footer-list">
+        {% for item in site.footer.links if item.visible %}
+        {% if item.key == 'custom' %}
+        <li><a href="{{ item.url }}"{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>{{ item.label }}</a></li>
+        {% else %}
+        <li><a href="{{ url_for(ms_pages[item.key], dealer_name=dealer.name, website_name=website_name) }}">{{ item.label }}</a></li>
+        {% endif %}
+        {% endfor %}
+      </ul>
     </div>
     {% endif %}
+
     {% if site.footer.show_contact %}
     <div>
-      <h4>{{ site.footer.contact_title }}</h4>
-      {% if site_settings(dealer).info.phone and site.footer.show_phone %}<p><i class="fas fa-phone" style="margin-right:6px"></i>{{ site_settings(dealer).info.phone }}</p>{% endif %}
-      {% if site_settings(dealer).info.email and site.footer.show_email %}<p><i class="fas fa-envelope" style="margin-right:6px"></i>{{ site_settings(dealer).info.email }}</p>{% endif %}
-      {% if site_settings(dealer).info.whatsapp_number and site.footer.show_whatsapp %}
-      <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="margin-top:12px;display:inline-flex">
-        <i class="fab fa-whatsapp"></i> {{ site.footer.whatsapp_label }}
-      </a>
-      {% endif %}
-      {% if site_settings(dealer).info.business_hours and site.footer.show_hours %}<p style="margin-top:10px"><i class="fas fa-clock" style="margin-right:6px"></i>{{ site_settings(dealer).info.business_hours }}</p>{% endif %}
+      <h3 class="footer-heading">{{ site.footer.contact_title }}</h3>
+      <ul class="footer-list footer-contact">
+        {% if info.phone and site.footer.show_phone %}
+        <li>
+          <i class="fas fa-phone" aria-hidden="true"></i>
+          <a href="tel:{{ info.phone }}">{{ info.phone }}</a>
+        </li>
+        {% endif %}
+        {% if info.email and site.footer.show_email %}
+        <li>
+          <i class="fas fa-envelope" aria-hidden="true"></i>
+          <a href="mailto:{{ info.email }}">{{ info.email }}</a>
+        </li>
+        {% endif %}
+        {% if info.business_hours and site.footer.show_hours %}
+        <li>
+          <i class="fas fa-clock" aria-hidden="true"></i>
+          <span>{{ info.business_hours }}</span>
+        </li>
+        {% endif %}
+        {% if info.whatsapp_number and site.footer.show_whatsapp %}
+        <li>
+          <a href="https://wa.me/91{{ info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" rel="noopener" class="btn btn-whatsapp">
+            <i class="fab fa-whatsapp" aria-hidden="true"></i> {{ site.footer.whatsapp_label }}
+          </a>
+        </li>
+        {% endif %}
+      </ul>
     </div>
     {% endif %}
   </div>
-  <div class="ms-footer-bottom">
-    {{ site.footer.copyright }}{% if site.footer.show_powered_by %} <strong>Caryanams</strong>{% endif %}
+
+  <div class="footer-bottom ms-footer-bottom">
+    <p>{{ site.footer.copyright }}{% if site.footer.show_powered_by %} <strong>Caryanams</strong>{% endif %}</p>
   </div>
 </footer>

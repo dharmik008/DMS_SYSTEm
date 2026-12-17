@@ -1,0 +1,62 @@
+{# Engine sound add-on: choose an audio/video file or record with the microphone. Field name: engine_audio #}
+<div class="dm-full dm-ea">
+  <span class="dm-ea-title"><i class="fas fa-wave-square"></i> Engine sound (optional)</span>
+  <p class="dm-muted dm-small">Upload 10–15 seconds of the engine running (MP3, WAV, M4A or a phone video: MP4, MOV, WEBM, 3GP), or record it here. The AI checks for engine knock and misfire and gives a health score.</p>
+  <div class="dm-ea-row">
+    <label class="dm-btn dm-ghost dm-ea-pick"><i class="fas fa-file-audio"></i> Choose audio or video
+      <input type="file" name="engine_audio" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.amr,.webm,.mp4,.mov,.m4v,.mkv,.avi,.3gp" hidden data-ea-file>
+    </label>
+    <button type="button" class="dm-btn dm-ghost" data-ea-rec><i class="fas fa-microphone"></i> <span>Record with microphone</span></button>
+    <button type="button" class="dm-btn dm-ghost" data-ea-clear hidden><i class="fas fa-times"></i> Remove</button>
+    <span class="dm-small" data-ea-status></span>
+  </div>
+  <audio controls hidden data-ea-preview></audio>
+</div>
+<script>
+(function () {
+  var box = document.currentScript.previousElementSibling,
+      input = box.querySelector('[data-ea-file]'), rec = box.querySelector('[data-ea-rec]'),
+      clear = box.querySelector('[data-ea-clear]'), status = box.querySelector('[data-ea-status]'),
+      preview = box.querySelector('[data-ea-preview]'), mr = null, chunks = [], timer = null, url = null;
+
+  function show(file) {
+    if (url) URL.revokeObjectURL(url);
+    if (!file) { preview.hidden = true; preview.removeAttribute('src'); clear.hidden = true; status.textContent = ''; return; }
+    url = URL.createObjectURL(file);
+    preview.src = url; preview.hidden = false; clear.hidden = false;
+    status.textContent = file.name + ' · ' + (file.size / 1048576).toFixed(1) + ' MB';
+  }
+  function setFile(file) {
+    var dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; show(file);
+  }
+  input.addEventListener('change', function () { show(input.files[0]); });
+  clear.addEventListener('click', function () { input.value = ''; show(null); });
+
+  rec.addEventListener('click', function () {
+    if (mr && mr.state === 'recording') { mr.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      status.textContent = 'This browser cannot record. Choose a file instead.'; return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+      .then(function (stream) {
+        chunks = []; mr = new MediaRecorder(stream);
+        mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        mr.onstop = function () {
+          clearInterval(timer); stream.getTracks().forEach(function (t) { t.stop(); });
+          rec.querySelector('span').textContent = 'Record again';
+          var type = mr.mimeType || 'audio/webm', ext = type.indexOf('mp4') >= 0 ? 'm4a' : (type.indexOf('ogg') >= 0 ? 'ogg' : 'webm');
+          setFile(new File(chunks, 'engine-recording.' + ext, { type: type }));
+        };
+        mr.start();
+        var t0 = Date.now();
+        rec.querySelector('span').textContent = 'Stop recording';
+        timer = setInterval(function () {
+          var s = Math.round((Date.now() - t0) / 1000);
+          status.textContent = '● Recording ' + s + ' s (10–15 s is best)';
+          if (s >= 120) mr.stop();
+        }, 500);
+      })
+      .catch(function () { status.textContent = 'Microphone blocked. Allow it from the lock icon in the address bar.'; });
+  });
+})();
+</script>

@@ -1,40 +1,49 @@
 {% extends 'minisite/base.html' %}
-{% block title %}About Us — {{ site_settings(dealer).site_name }}{% endblock %}
+{% block title %}{{ site_settings(dealer).seo.about_title }}{% endblock %}
+{% block body_class %} class="ms-about-page"{% endblock %}
 {% block content %}
 {% set site = site_settings(dealer) %}
-<div class="ms-page-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
-  <h1 style="font-size:38px;font-weight:800">{{ site.about.heading }}</h1>
-  <p style="color:#94a3b8;margin-top:10px">{{ site.about.subheading }}</p>
-</div>
-
-<div class="ms-page">
-  <div class="breadcrumb">
-    <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name)  }}">Home</a>
-    <span>/</span> About Us
+{% set info = site.info %}
+<section class="page-hero ms-page-banner">
+  <div class="container">
+    <p class="eyebrow eyebrow--light"><i class="fas fa-star" aria-hidden="true"></i> About us</p>
+    <h1>{{ site.about.heading }}</h1>
+    <p>{{ site.about.subheading }}</p>
   </div>
+</section>
 
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start;margin-top:12px">
-    <div>
-      <!-- Logo / Avatar -->
-      <div style="display:flex;align-items:center;gap:20px;margin-bottom:28px">
-        {% if logo_type == 'image' %}
-          <img src="{{ url_for('static', filename='images/uploads/' ~ logo_value) }}" alt="Logo" style="width:80px;height:80px;object-fit:contain;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.1)" />
+<div class="container ms-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name) }}">Home</a>
+    <span>/</span> About Us
+  </nav>
+
+  <div class="two-col">
+    <div class="stack">
+      {% if site.about.show_logo %}
+      <div class="about-brand">
+        {% if site.header.logo_url %}
+          <img src="{{ site.header.logo_url }}" alt="Logo" class="about-logo">
+        {% elif logo_type == 'image' %}
+          <img src="{{ url_for('static', filename='images/uploads/' ~ logo_value) }}" alt="Logo" class="about-logo">
         {% else %}
-          <div style="width:80px;height:80px;border-radius:14px;background:linear-gradient(135deg,#1a73e8,#0f5cc7);color:#fff;font-size:36px;font-weight:800;display:flex;align-items:center;justify-content:center">{{ logo_value }}</div>
+          <div class="about-logo">{{ logo_value }}</div>
         {% endif %}
         <div>
-          <div style="font-size:22px;font-weight:800;color:#0f172a">{{ dealer.website_name or dealer.name }}</div>
-          {% if dealer.company_name %}<div style="color:#64748b;font-size:14px">{{ dealer.company_name }}</div>{% endif %}
-          {% if dealer.city %}<div style="color:#64748b;font-size:14px"><i class="fas fa-map-marker-alt" style="color:#1a73e8"></i> {{ dealer.city }}</div>{% endif %}
+          <div class="ms-about-name">{{ dealer.website_name or dealer.name }}</div>
+          {% if dealer.company_name %}<div class="ms-about-sub">{{ dealer.company_name }}</div>{% endif %}
+          {% if dealer.city %}<div class="ms-about-sub"><i class="fas fa-location-dot ms-about-icon" aria-hidden="true"></i> {{ dealer.city }}</div>{% endif %}
         </div>
       </div>
+      {% endif %}
+      {% if site.about.image_url %}<img src="{{ site.about.image_url }}" alt="{{ site.site_name }}" class="ms-about-image" loading="lazy" />{% endif %}
 
-      <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.07)">
-        <h3 style="font-size:20px;font-weight:700;margin-bottom:16px">{{ site.about.story_title }}</h3>
+      <div class="ms-about-card">
+        <h3>{{ site.about.story_title }}</h3>
         {% if site.about.story %}
-        <p style="color:#64748b;line-height:1.9;font-size:15px;white-space:pre-line">{{ site.about.story }}</p>
+        <p class="ms-about-text" style="white-space:pre-line">{{ site.about.story }}</p>
         {% else %}
-        <p style="color:#64748b;line-height:1.9;font-size:15px">
+        <p class="ms-about-text">
           Welcome to {{ site.site_name }}! We are a trusted pre-owned car dealer
           {% if dealer.city %}based in {{ dealer.city }}{% endif %}
           {% if dealer.years_in_business %}, with over {{ dealer.years_in_business }} years of experience{% endif %}
@@ -46,110 +55,106 @@
         {% endif %}
       </div>
 
-      <!-- Stats -->
       {% if site.about.show_stats %}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px">
-        <div style="background:#eff6ff;border-radius:12px;padding:20px;text-align:center">
-          <div style="font-size:32px;font-weight:800;color:#1a73e8">{{ total_vehicles }}+</div>
-          <div style="font-size:13px;color:#64748b;margin-top:4px">Cars Available</div>
+      <div class="mini-stats">
+        <div class="stat">
+          <strong>{{ total_vehicles }}+</strong>
+          <span>Cars Available</span>
         </div>
         {% if dealer.years_in_business %}
-        <div style="background:#f0fdf4;border-radius:12px;padding:20px;text-align:center">
-          <div style="font-size:32px;font-weight:800;color:#16a34a">{{ dealer.years_in_business }}+</div>
-          <div style="font-size:13px;color:#64748b;margin-top:4px">Years Experience</div>
+        <div class="stat">
+          <strong>{{ dealer.years_in_business }}+</strong>
+          <span>Years Experience</span>
         </div>
         {% endif %}
       </div>
       {% endif %}
     </div>
 
-    <!-- Right: Contact Info + Map -->
-    <div>
-      <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.07);margin-bottom:20px">
-        <h3 style="font-size:18px;font-weight:700;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid #e2e8f0">
-          <i class="fas fa-address-card" style="color:#1a73e8;margin-right:8px"></i>Contact Details
-        </h3>
-        {% if site_settings(dealer).info.phone %}
-        <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
-          <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-phone"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Phone</div><a href="tel:{{ site_settings(dealer).info.phone }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.phone }}</a></div>
+    <!-- Contact details, map, business hours -->
+    <div class="stack">
+      <div class="ms-about-card">
+        <h3><i class="fas fa-address-card ms-about-icon" aria-hidden="true"></i>Contact Details</h3>
+        {% if info.phone %}
+        <div class="info-row">
+          <div class="ms-about-icon"><i class="fas fa-phone" aria-hidden="true"></i></div>
+          <div><div class="info-label">Phone</div><a href="tel:{{ info.phone }}" class="info-value">{{ info.phone }}</a></div>
         </div>
         {% endif %}
-        {% if site_settings(dealer).info.email %}
-        <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
-          <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-envelope"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Email</div><a href="mailto:{{ site_settings(dealer).info.email }}" style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.email }}</a></div>
+        {% if info.email %}
+        <div class="info-row">
+          <div class="ms-about-icon"><i class="fas fa-envelope" aria-hidden="true"></i></div>
+          <div><div class="info-label">Email</div><a href="mailto:{{ info.email }}" class="info-value">{{ info.email }}</a></div>
         </div>
         {% endif %}
-        {% if site_settings(dealer).info.address %}
-        <div style="display:flex;align-items:start;gap:12px;padding:12px 0;border-bottom:1px solid #f1f5f9">
-          <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8;flex-shrink:0"><i class="fas fa-map-marker-alt"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Address</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.address }}</div></div>
+        {% if info.address %}
+        <div class="info-row">
+          <div class="ms-about-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></div>
+          <div><div class="info-label">Address</div><div class="info-value">{{ info.address }}</div></div>
         </div>
         {% endif %}
-        {% if site_settings(dealer).info.business_hours %}
-        <div style="display:flex;align-items:center;gap:12px;padding:12px 0">
-          <div style="width:36px;height:36px;background:#eff6ff;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#1a73e8"><i class="fas fa-clock"></i></div>
-          <div><div style="font-size:12px;color:#94a3b8">Business Hours</div><div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.business_hours }}</div></div>
+        {% if info.business_hours %}
+        <div class="info-row">
+          <div class="ms-about-icon"><i class="fas fa-clock" aria-hidden="true"></i></div>
+          <div><div class="info-label">Business Hours</div><div class="info-value">{{ info.business_hours }}</div></div>
         </div>
         {% endif %}
 
-        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
-          {% if site_settings(dealer).info.whatsapp_number %}
-          <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" class="btn btn-whatsapp" style="flex:1;justify-content:center">
+        {% if site.about.show_buttons %}
+        <div class="btn-row">
+          {% if info.whatsapp_number %}
+          <a href="https://wa.me/91{{ info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" rel="noopener" class="btn btn-whatsapp">
             <i class="fab fa-whatsapp"></i> WhatsApp
           </a>
           {% endif %}
-          <a href="{{ url_for('minisite.contact', dealer_name=dealer.name, website_name=website_name)  }}" class="btn btn-primary" style="flex:1;justify-content:center">
-            <i class="fas fa-envelope"></i> Contact
+          <a href="{{ url_for('minisite.contact', dealer_name=dealer.name, website_name=website_name) }}" class="btn btn-primary ms-about-btn">
+            <i class="fas fa-envelope"></i> {{ site.about.button_text }}
           </a>
         </div>
+        {% endif %}
       </div>
 
       {% if dealer.google_maps_url %}
-      <iframe src="{{ dealer.google_maps_url }}" width="100%" height="260" style="border:none;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.1)" allowfullscreen loading="lazy"></iframe>
+      <iframe src="{{ dealer.google_maps_url }}" class="map-frame" title="Map" allowfullscreen loading="lazy"></iframe>
       {% endif %}
 
-      <!-- Business Hours Calendar -->
-      <div style="background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.07);margin-top:20px">
-        <h3 style="font-size:17px;font-weight:700;margin-bottom:18px;display:flex;align-items:center;gap:8px;color:#0f172a">
-          <i class="fas fa-calendar-alt" style="color:#1a73e8"></i> Business Hours
-        </h3>
-        <div style="display:flex;flex-direction:column;gap:6px" id="biz-hours-rows">
-          <div class="bh-row" data-day="1" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Monday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">09:00 AM – 07:00 PM</span></div></div>
-          <div class="bh-row" data-day="2" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Tuesday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">09:00 AM – 07:00 PM</span></div></div>
-          <div class="bh-row" data-day="3" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Wednesday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">09:00 AM – 07:00 PM</span></div></div>
-          <div class="bh-row" data-day="4" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Thursday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">09:00 AM – 07:00 PM</span></div></div>
-          <div class="bh-row" data-day="5" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Friday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">09:00 AM – 07:00 PM</span></div></div>
-          <div class="bh-row" data-day="6" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Saturday</span></div><div style="display:flex;align-items:center;gap:6px"><i class="fas fa-clock" style="font-size:11px;color:#64748b"></i><span style="font-size:13px;font-weight:600;color:#334155">10:00 AM – 06:00 PM</span></div></div>
-          <div class="bh-row" data-day="0" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:8px;background:#f8fafc;border:1px solid #f1f5f9"><div style="display:flex;align-items:center;gap:8px"><span class="bh-dot" style="width:8px;height:8px;border-radius:50%;background:#e2e8f0;display:inline-block"></span><span class="bh-day-label" style="font-size:14px;font-weight:500;color:#334155">Sunday</span></div><span style="font-size:13px;font-weight:600;color:#ef4444">Closed</span></div>
+      {% if site.about.show_hours_card %}
+      <div class="ms-about-card">
+        <h3><i class="fas fa-calendar-days ms-about-icon" aria-hidden="true"></i>Business Hours</h3>
+        <div class="hours-list" id="biz-hours-rows">
+          {% for day, label, hours in [(1, 'Monday', '09:00 AM – 07:00 PM'), (2, 'Tuesday', '09:00 AM – 07:00 PM'),
+                                       (3, 'Wednesday', '09:00 AM – 07:00 PM'), (4, 'Thursday', '09:00 AM – 07:00 PM'),
+                                       (5, 'Friday', '09:00 AM – 07:00 PM'), (6, 'Saturday', '10:00 AM – 06:00 PM'),
+                                       (0, 'Sunday', '')] %}
+          <div class="bh-row" data-day="{{ day }}">
+            <div><span class="bh-dot"></span><span class="bh-day-label">{{ label }}</span></div>
+            {% if hours %}
+            <div class="bh-time"><i class="fas fa-clock" aria-hidden="true"></i> {{ hours }}</div>
+            {% else %}
+            <span class="bh-closed">Closed</span>
+            {% endif %}
+          </div>
+          {% endfor %}
         </div>
-        <div style="margin-top:14px;padding:10px 14px;background:#f0fdf4;border-radius:8px;display:flex;align-items:center;gap:8px;font-size:12px;color:#166534">
-          <i class="fas fa-info-circle"></i>
-          {% if site_settings(dealer).info.business_hours %}{{ site_settings(dealer).info.business_hours }}{% else %}Walk-ins welcome during business hours. Call ahead for test drives.{% endif %}
+        <div class="hours-note">
+          <i class="fas fa-circle-info" aria-hidden="true"></i>
+          {% if info.business_hours %}{{ info.business_hours }}{% else %}Walk-ins welcome during business hours. Call ahead for test drives.{% endif %}
         </div>
         <script>
-          (function(){
-            var today = new Date().getDay(); // 0=Sun, 1=Mon ...
-            var rows = document.querySelectorAll('#biz-hours-rows .bh-row');
-            rows.forEach(function(row) {
-              if (parseInt(row.dataset.day) === today) {
-                row.style.background = '#eff6ff';
-                row.style.border = '1.5px solid #1a73e8';
-                var dot = row.querySelector('.bh-dot');
-                if (dot) dot.style.background = '#1a73e8';
-                var label = row.querySelector('.bh-day-label');
-                if (label) { label.style.fontWeight = '700'; label.style.color = '#1a73e8'; }
-                // Add Today badge
-                var badge = document.createElement('span');
-                badge.textContent = 'Today';
-                badge.style.cssText = 'font-size:10px;background:#1a73e8;color:#fff;padding:1px 7px;border-radius:10px;font-weight:600';
-                label.after(badge);
-              }
+          (function () {
+            var today = new Date().getDay(); // 0 = Sunday, 1 = Monday ...
+            document.querySelectorAll('#biz-hours-rows .bh-row').forEach(function (row) {
+              if (parseInt(row.dataset.day, 10) !== today) return;
+              row.classList.add('is-today');
+              var badge = document.createElement('span');
+              badge.className = 'bh-today';
+              badge.textContent = 'Today';
+              row.querySelector('.bh-day-label').after(badge);
             });
           })();
         </script>
       </div>
+      {% endif %}
     </div>
   </div>
 </div>

@@ -1,0 +1,35 @@
+{#
+  One car card for every list on the mini-website (home, inventory, deals,
+  similar cars). The second class on each element (car-card-name,
+  car-meta-pill ...) is the name Website Customization styles.
+
+    {% from 'minisite/_car_card.html' import car_card %}
+    {{ car_card(car, dealer, website_name) }}
+    {{ car_card(car, dealer, website_name, badge=True) }}   always show "Featured"
+#}
+{% macro car_card(car, dealer, website_name, badge=None) -%}
+{%- set url = url_for('minisite.car_detail', dealer_name=dealer.name, website_name=website_name, car_id=car.id) -%}
+<article class="car-card" data-fuel="{{ (car.fuel_type or '') | lower }}">
+  <a href="{{ url }}" class="car-media car-card-media car-card-img" tabindex="-1" aria-hidden="true">
+    <i class="fas fa-car placeholder-icon"></i>
+    {% if car.display_image_url %}<img src="{{ car.display_image_url }}" alt="" loading="lazy">{% endif %}
+    {% set show_badge = car.featured if badge is none else badge %}
+    {% if show_badge %}<span class="badge-featured car-card-badge"><i class="fas fa-star"></i> Featured</span>{% endif %}
+    {% if (car.status or '') | lower == 'reserved' %}<span class="badge-status">Reserved</span>{% endif %}
+  </a>
+  <div class="car-body car-card-body">
+    <h3 class="car-title car-card-name"><a href="{{ url }}">{{ car.year }} {{ car.make }} {{ car.model }}</a></h3>
+    {% if car.variant %}<p class="car-variant car-card-sub">{{ car.variant }}</p>{% endif %}
+    <ul class="car-specs car-card-meta">
+      <li class="car-meta-pill"><i class="fas fa-gauge-high" aria-hidden="true"></i> {{ '{:,}'.format(car.mileage or 0) }} km</li>
+      <li class="car-meta-pill"><i class="fas {{ 'fa-bolt' if (car.fuel_type or '') | lower == 'electric' else 'fa-gas-pump' }}" aria-hidden="true"></i> {{ car.fuel_type }}</li>
+      <li class="car-meta-pill"><i class="fas fa-gear" aria-hidden="true"></i> {{ car.transmission }}</li>
+    </ul>
+    <p class="car-price car-card-price">₹{{ '{:,.0f}'.format(car.price or 0) }} <span>{{ 'Negotiable' if car.negotiable else 'Fixed' }}</span></p>
+  </div>
+  <div class="car-footer car-card-footer">
+    <span class="car-location ms-card-meta"><i class="fas fa-location-dot" aria-hidden="true"></i> {{ dealer.city or 'India' }}</span>
+    <a href="{{ url }}" class="car-link ms-card-link">View Details →</a>
+  </div>
+</article>
+{%- endmacro %}

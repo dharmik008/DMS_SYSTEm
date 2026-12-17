@@ -20,8 +20,8 @@ from . import service
 from .service import CreditError, Planned
 
 
-def credit_error_response(exc: CreditError):
-    body = {'success': False, 'error': exc.message, 'message': exc.message}
+def credit_error_response(exc: CreditError, **extra):
+    body = {'success': False, 'error': exc.message, 'message': exc.message, **extra}
     if isinstance(exc, service.InsufficientCredits):
         body.update(insufficient_credits=True, credits_required=exc.needed, credits_available=exc.available)
     return jsonify(body), exc.status
@@ -66,12 +66,35 @@ IMAGE_REF = 'inspection-image:'
 REPORT_REF = 'inspection-report:'
 
 
+FREE_IMAGES_PER_INSPECTION = 10      # photos 1-10 of every inspection are free; from the 11th: RATES['image_inspection']
+
+
+def image_paid(image_id: int) -> bool:
+    from models import CreditTransaction
+    return CreditTransaction.query.filter_by(reference=f'{IMAGE_REF}{image_id}', txn_type='deduction').first() is not None
+
+
+def image_number(inspection_id: int, image_id: int) -> int:
+    """1 for the first photo added to the inspection, 2 for the second, ..."""
+    from detection_model import db as ddb
+    return ddb.one('SELECT COUNT(*) AS n FROM images WHERE inspection_id=? AND id<=?', (inspection_id, image_id))['n']
+
+
+def chargeable_images(inspection_id: int, images: list[dict]) -> list[dict]:
+    """The photos that cost credits: number 11 onwards, not charged before (re-analyzing a paid photo is free)."""
+    return [img for img in images
+            if image_number(inspection_id, img['id']) > FREE_IMAGES_PER_INSPECTION and not image_paid(img['id'])]
+
+
 def reserve_inspection_images(dealer_id: int, inspection_id: int, images: list[dict]):
-    """3 credits per photo, all-or-nothing. Each photo is its own reservation (and refund)."""
+    """
+    Reserve credits for the chargeable photos among `images` (see chargeable_images), all-or-nothing.
+    Each photo is its own reservation (and refund). Free photos get no reservation: [] when all are free.
+    """
     return service.reserve_many(dealer_id, [
         Planned('image_inspection', 1, f'{IMAGE_REF}{img["id"]}',
                 context={'inspection_id': inspection_id, 'analyzed_at': img.get('analyzed_at')})
-        for img in images])
+        for img in chargeable_images(inspection_id, images)])
 
 
 def settle_inspection_images(dealer_id: int | None = None) -> tuple[int, int]:
@@ -105,7 +128,8 @@ def inspection_report_paid(inspection_id: int) -> bool:
 
 def charge_inspection_report(dealer_id: int, inspection_id: int, build):
     """
-    5 credits the first time an inspection's report is generated; later downloads are free.
+    RATES['inspection_report'] credits the first time an inspection's report is downloaded or viewed;
+    later downloads and views of that report are free.
     Refunded if generating fails. Returns build()'s result.
     """
     if inspection_report_paid(inspection_id):

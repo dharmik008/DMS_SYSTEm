@@ -7,6 +7,7 @@ filters and the badges, so the pages cannot drift apart:
     vehicle   Vehicle.status          Inventory, Add / Edit Vehicle, Vehicle Details
     deal      Deal.status             "Car Status" on Deals & Sales, New / Edit Deal
     document  Deal.document_status    "Document Status" on Deals & Sales
+    lead      Lead.stage              "Stage" on CRM / Leads, Add / Edit Lead
 
 The columns stay plain strings and no stored row is rewritten. Spellings that
 clearly mean a listed status ('Delivered', 'trade in', 'finalised') select it.
@@ -22,6 +23,7 @@ from dataclasses import dataclass
 VEHICLE = 'vehicle'
 DEAL = 'deal'
 DOCUMENT = 'document'
+LEAD = 'lead'
 
 
 @dataclass(frozen=True)
@@ -49,12 +51,22 @@ STATUSES: dict[str, tuple[StatusOption, ...]] = {
         StatusOption('pending', 'Pending', 'warning'),
         StatusOption('delivered', 'Delivered', 'success'),
     ),
+    LEAD: (
+        StatusOption('new', 'New', 'info'),
+        StatusOption('interested', 'Interested', 'navy'),
+        StatusOption('test_drive', 'Test Drive', 'info'),
+        StatusOption('negotiation', 'Negotiation', 'warning'),
+        StatusOption('lost', 'Lost', 'danger'),
+        StatusOption('connected', 'Connected', 'success'),
+        StatusOption('not_connected', 'Not Connected', 'danger'),
+    ),
 }
 
 # What an empty status means, and what a new record starts with.
-DEFAULT_STATUS = {VEHICLE: 'available', DEAL: 'negotiation', DOCUMENT: 'pending'}
+DEFAULT_STATUS = {VEHICLE: 'available', DEAL: 'negotiation', DOCUMENT: 'pending', LEAD: 'new'}
 
-_FIELD_NAMES = {VEHICLE: 'vehicle status', DEAL: 'car status', DOCUMENT: 'document status'}
+_FIELD_NAMES = {VEHICLE: 'vehicle status', DEAL: 'car status', DOCUMENT: 'document status',
+                LEAD: 'lead stage'}
 
 # Other spellings of a listed status. Case, spaces, hyphens and underscores are
 # ignored before this lookup, so 'Trade In' already matches 'trade-in'.

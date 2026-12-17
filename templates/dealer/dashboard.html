@@ -2,12 +2,13 @@
 {% import 'dealer/_status.html' as status_ui %}
 {% block title %}Dashboard — Caryanams{% endblock %}
 {% block page_title %}Dashboard{% endblock %}
+{% block body_class %} class="dash-page"{% endblock %}
 
 {% block content %}
 {% set dash = panel_settings().dashboard %}
 <!-- Stats Row -->
 {% if dash.show_stats %}
-<div class="stats-grid">
+<div class="stats-grid dash-stats">
   <div class="stat-card">
     <div class="stat-icon"><i class="fas fa-car-side"></i></div>
     <div class="stat-info">
@@ -42,6 +43,24 @@
   </div>
 </div>
 {% endif %}
+
+<!-- Credit Wallet strip (payments/) -->
+{% set _wallet_credits = credit_balance() %}
+<div class="card mb-24" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 22px;background:linear-gradient(135deg,var(--navy-dark),var(--navy));border:none;color:#fff">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="stat-icon" style="width:46px;height:46px;font-size:20px"><i class="fas fa-wallet"></i></div>
+    <div>
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:.1em;opacity:.75">Credit Wallet</div>
+      <div style="font:800 24px/1.2 var(--font-heading)">{{ '{:,}'.format(_wallet_credits or 0) }} <span style="font-size:14px;font-weight:600;opacity:.8">credits available</span></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="{{ url_for('wallet.page') }}#receipts" class="btn btn-sm" style="background:rgba(255,255,255,.14);color:#fff"><i class="fas fa-receipt"></i> Receipts</a>
+    <a href="{{ url_for('wallet.page') }}#buy" class="btn btn-sm" style="background:var(--gold-accent);color:var(--navy-dark);font-weight:800"><i class="fas fa-bolt"></i> BUY CREDITS</a>
+  </div>
+</div>
+
+
 
 <!-- Inventory Profit Summary (v29.2) -->
 {% if profit_summary and dash.show_profit %}
@@ -117,8 +136,8 @@
         {% for stage, count in lead_stages.items() %}
         <div style="display:flex;align-items:center;gap:12px">
           <div style="width:90px;font-size:12px;font-weight:600;color:var(--text-secondary);text-transform:capitalize">{{ stage.replace('_',' ') }}</div>
-          <div style="flex:1;background:var(--bg);border-radius:20px;height:10px;overflow:hidden">
-            <div style="width:{% set tot = lead_stages.values()|list|sum %}{% if tot > 0 %}{{ (count / tot * 100)|round|int }}{% else %}0{% endif %}%;height:100%;background:{% if stage == 'converted' %}var(--success){% elif stage == 'lost' %}var(--danger){% else %}var(--navy-mid){% endif %};border-radius:20px;transition:width 0.8s"></div>
+          <div class="dash-track" style="flex:1;background:var(--bg);border-radius:20px;height:10px;overflow:hidden">
+            <div class="dash-bar{% if stage == 'converted' %} dash-bar-converted{% elif stage == 'lost' %} dash-bar-lost{% endif %}" style="width:{% set tot = lead_stages.values()|list|sum %}{% if tot > 0 %}{{ (count / tot * 100)|round|int }}{% else %}0{% endif %}%;height:100%;background:{% if stage == 'converted' %}var(--success){% elif stage == 'lost' %}var(--danger){% else %}var(--navy-mid){% endif %};border-radius:20px;transition:width 0.8s"></div>
           </div>
           <div style="width:28px;text-align:right;font-size:13px;font-weight:700;color:var(--navy)">{{ count }}</div>
         </div>
@@ -260,5 +279,51 @@
   {% endif %}
 </div>
 {% endif %}
+<!-- Credit Usage History: the dealer's credit ledger, the same entries as Credit Wallet → Credit usage.
+     Loaded from the existing history page (credits.history, ?format=json). -->
+<section class="card mb-24 cu" id="creditUsage" data-url="{{ url_for('credits.history') }}" aria-labelledby="cuTitle">
+  <div class="cu-head">
+    <div class="cu-heading">
+      <h3 class="card-title" id="cuTitle"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Credit Usage History</h3>
+      <p class="cu-summary" data-cu="summary" aria-live="polite">Your last 5 credit entries — newest first.</p>
+    </div>
+    <div class="cu-tools">
+      <select data-cu="feature" aria-label="Filter by feature"><option value="">All features</option></select>
+    </div>
+  </div>
 
+  <div class="cu-state cu-loading" data-cu="loading" role="status">
+    <span class="cu-sr">Loading credit history…</span>
+    {% for _ in range(4) %}<div class="cu-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>{% endfor %}
+  </div>
+  <div class="cu-state cu-empty" data-cu="empty" hidden>
+    <i class="fas fa-receipt" aria-hidden="true"></i>
+    <strong data-cu="emptyTitle">No credit activity yet</strong>
+    <span>Credits you buy and use appear here as soon as they move.</span>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('wallet.page') }}#buy"><i class="fas fa-bolt" aria-hidden="true"></i> Buy credits</a>
+  </div>
+  <div class="cu-state cu-error" data-cu="error" role="alert" hidden>
+    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+    <strong>Couldn't load your credit history</strong>
+    <span>Check your connection and try again.</span>
+    <button type="button" class="btn btn-sm btn-outline" data-cu="retry"><i class="fas fa-rotate-right" aria-hidden="true"></i> Try again</button>
+  </div>
+  <div data-cu="list" hidden>
+    <div class="cu-scroll">
+      <table class="cu-table" aria-labelledby="cuTitle">
+        <thead><tr><th scope="col">Date &amp; time</th><th scope="col">Description</th><th scope="col">Feature</th>
+          <th scope="col" class="cu-num">Credits</th><th scope="col" class="cu-num">Balance after</th><th scope="col">Status</th></tr></thead>
+        <tbody data-cu="rows"></tbody>
+      </table>
+    </div>
+    <div class="cu-foot">
+      <span data-cu="count"></span>
+      <a class="btn btn-sm btn-outline" data-cu="all" href="{{ url_for('credits.history') }}">View all details <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/credit-usage.js') }}"></script>
 {% endblock %}

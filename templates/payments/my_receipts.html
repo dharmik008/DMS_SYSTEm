@@ -1,0 +1,70 @@
+{% extends base_template %}
+{% block title %}My Receipts — Caryanams{% endblock %}
+{% block page_title %}My Receipts{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/wallet.css') }}">{% endblock %}
+
+{% block content %}
+{% set dealer = side == 'dealer_receipts' %}
+<div class="{{ 'rc-page' if not dealer }}">
+  {% if not dealer %}<h1 class="rc-heading">My Receipts</h1>{% endif %}
+  <div class="card">
+    <div class="card-header" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="card-title"><i class="fas fa-receipt" style="color:var(--gold-accent, #C8A96E);margin-right:8px"></i>{{ total }} receipt{{ 's' if total != 1 }}</div>
+      <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="search" name="q" value="{{ search }}" placeholder="Receipt number, purchase, transaction ID"
+               aria-label="Search receipts" style="padding:8px 12px;border:1px solid #E2E8F0;border-radius:8px;min-width:240px">
+        <button class="btn btn-primary btn-sm" type="submit">Search</button>
+        {% if search %}<a class="btn btn-outline btn-sm" href="{{ url_for(side + '.index') }}">Clear</a>{% endif %}
+      </form>
+    </div>
+    {% if receipts %}
+    <div class="table-wrapper"><table style="min-width:680px">
+      <thead><tr><th>Receipt number</th><th>Payment date</th><th>Purchase</th><th>Amount</th><th>Mode</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for r in receipts %}
+        <tr>
+          <td class="wl-mono"><strong>{{ r.receipt_number }}</strong></td>
+          <td>{{ r.payment_date.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td>{{ r.item_name }}<br><small style="color:#64748B">{{ type_labels.get(r.purchase_type, r.purchase_type) }}{% if r.credits %} · {{ '{:,}'.format(r.credits) }} credits{% endif %}</small></td>
+          <td>{{ format_inr(r.amount_paise) }}</td>
+          <td><span class="badge {{ 'badge-mode-demo' if r.payment_mode == 'DEMO' else 'badge-mode-real' }}">{{ r.payment_mode }}</span></td>
+          <td style="white-space:nowrap">
+            <a href="{{ url_for(side + '.view', number=r.receipt_number) }}" data-receipt-url="{{ url_for(side + '.view', number=r.receipt_number, format='json') }}" class="btn btn-sm btn-outline" title="View"><i class="fas fa-eye"></i> View</a>
+            <a href="{{ url_for(side + '.download', number=r.receipt_number) }}" class="btn btn-sm btn-outline" title="Download PDF"><i class="fas fa-download"></i></a>
+            <a href="{{ url_for(side + '.print_view', number=r.receipt_number, autoprint=1) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline" title="Print"><i class="fas fa-print"></i></a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if pages > 1 %}
+    <div class="pagination" style="padding:14px">
+      {% for p in range(1, pages + 1) %}<a class="page-link{{ ' active' if p == page_num }}" href="{{ url_for(side + '.index', page=p, q=search or None) }}">{{ p }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="wl-empty"><i class="fas fa-receipt"></i>{% if search %}No receipts match "{{ search }}".{% else %}No receipts yet. A receipt is created for every successful payment.{% endif %}</div>
+    {% endif %}
+  </div>
+  {% if dealer %}<p style="margin-top:12px;font-size:13px"><a href="{{ url_for('wallet.page') }}">&larr; Back to Credit Wallet</a></p>{% endif %}
+</div>
+{% if not dealer %}
+<style>
+  .rc-page { max-width: 1100px; margin: 0 auto; padding: 32px 20px 60px; }
+  .rc-heading { font: 700 26px/1.2 'Poppins', sans-serif; color: #002366; margin-bottom: 18px; }
+  .rc-page .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; }
+  .rc-page .card-header { padding: 16px 20px; border-bottom: 1px solid #E2E8F0; }
+  .rc-page .card-title { font: 700 16px/1.3 'Poppins', sans-serif; color: #002366; }
+  .rc-page table { width: 100%; border-collapse: collapse; }
+  .rc-page th { text-align: left; padding: 12px 14px; background: #F8F9FC; font-size: 12px; text-transform: uppercase; color: #475569; }
+  .rc-page td { padding: 12px 14px; border-top: 1px solid #E2E8F0; font-size: 14px; }
+  .rc-page .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px;
+                  border: 1px solid #CBD5E1; color: #1E293B; background: #fff; text-decoration: none; cursor: pointer; }
+  .rc-page .btn-primary { background: #002366; color: #fff; border-color: #002366; }
+  .rc-page .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .rc-page .page-link { padding: 6px 11px; border: 1px solid #E2E8F0; border-radius: 8px; margin: 0 3px; text-decoration: none; color: #1E293B; }
+  .rc-page .page-link.active { background: #002366; color: #fff; }
+</style>
+{% endif %}
+{% include 'payments/_receipt_modal.html' %}
+{% endblock %}

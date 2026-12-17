@@ -10,5 +10,11 @@
       body{background:var(--bg)}
       .topbar{background:{{ p.topbar_bg }}}
       .topbar-title{font-family:var(--font-heading);color:{{ p.topbar_title or p.primary }}}
+      {% if p.card_bg %}.card,.stat-card{background:{{ p.card_bg }}}{% endif %}
+      {% if p.card_border %}:root{--card-border:{{ p.card_border }};--border:{{ p.card_border }}}{% endif %}
+      {% if p.text_muted %}:root{--text-secondary:{{ p.text_muted }}}{% endif %}
+      {% if p.button_bg or p.button_text %}.btn-primary{ {%- if p.button_bg %}background:{{ p.button_bg }};{% endif %}{% if p.button_text %}color:{{ p.button_text }}{% endif %}}{% endif %}
+      {% if p.button_hover %}.btn-primary:hover{background:{{ p.button_hover }}}{% endif %}
     </style>
+    {% include 'customization/_dashboard_theme.html' %}
 {% endif %}

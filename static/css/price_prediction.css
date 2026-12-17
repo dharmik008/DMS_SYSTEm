@@ -35,7 +35,7 @@
 .pp-quote * { box-sizing: border-box; }
 .pp-quote { margin:0; background:var(--bg); font-family: Outfit, system-ui, sans-serif; color:var(--text); }
 .pp-quote a { color:var(--navy); }
-.pp-quote .wrap { max-width:1200px; margin:0 auto; padding:32px 20px 64px; display:flex; flex-direction:column; gap:28px; }
+.pp-quote .wrap { margin:0; padding:8px 0 48px; display:flex; flex-direction:column; gap:28px; }
 .pp-quote .card { background:#fff; border-radius:10px; padding:26px; box-shadow:0 1px 3px rgba(20,33,61,.08); }
 .pp-quote h1 { margin:0; font-size:32px; color:var(--ink); }
 .pp-quote h2 { margin:0; font-size:24px; color:var(--ink); }

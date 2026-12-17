@@ -1,0 +1,154 @@
+{% extends 'payments/admin/_layout.html' %}
+{% import 'payments/admin/_macros.html' as ui %}
+{% block pm_title %}Payment Overview{% endblock %}
+
+{% block pm_content %}
+<div class="pm-head">
+  <div>
+    <h2>Payment overview</h2>
+    <p>Every payment in the app: credit purchases, subscription packages and detection reports. Demo payments are never counted as revenue.</p>
+  </div>
+  <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.overview', tab='transactions') }}"><i class="fas fa-list"></i> All transactions</a>
+</div>
+
+<div class="stats-grid pm-stats">
+  <div class="stat-card"><div class="stat-icon b"><i class="fas fa-layer-group"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.total) }}</div><div class="stat-label">Total payments</div></div>
+  <div class="stat-card"><div class="stat-icon g"><i class="fas fa-check"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.counts.success) }}</div><div class="stat-label">Successful</div></div>
+  <div class="stat-card"><div class="stat-icon r"><i class="fas fa-times"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.counts.failed) }}</div><div class="stat-label">Failed</div></div>
+  <div class="stat-card"><div class="stat-icon o"><i class="fas fa-hourglass-half"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.counts.pending) }}</div><div class="stat-label">Pending</div></div>
+  <div class="stat-card"><div class="stat-icon p"><i class="fas fa-ban"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.counts.cancelled) }}</div><div class="stat-label">Cancelled</div></div>
+  <div class="stat-card"><div class="stat-icon o"><i class="fas fa-flask"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.modes.DEMO.count) }}</div><div class="stat-label">Demo transactions</div></div>
+  <div class="stat-card"><div class="stat-icon y"><i class="fas fa-box-open"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.packages_sold) }}</div><div class="stat-label">Credit packages sold</div></div>
+  <div class="stat-card"><div class="stat-icon g"><i class="fas fa-coins"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.credits_distributed) }}</div><div class="stat-label">Credits distributed</div>
+    <div class="stat-sub">through package purchases</div></div>
+  <div class="stat-card"><div class="stat-icon b"><i class="fas fa-receipt"></i></div>
+    <div class="stat-value">{{ '{:,}'.format(s.receipts) }}</div><div class="stat-label">Receipts issued</div>
+    {% if s.missing_receipts %}<div class="stat-sub" style="color:var(--red)">{{ s.missing_receipts }} missing — check Receipts</div>{% endif %}</div>
+</div>
+
+{# The two payment methods, kept apart: API credits and subscription packages. #}
+<div class="pm-split">
+  <section class="pm-panel pm-panel-credit" aria-labelledby="creditTitle">
+    <h3 id="creditTitle"><i class="fas fa-coins"></i> Credit Payment <span class="pm-kind">API credits</span></h3>
+    <p class="pm-note">Credit packages bought in the dealers' Credit Wallet, and the credits they put to use.</p>
+    <div class="pm-figures">
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(credit.success) }}</div><div class="l">Successful credit purchases</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(credit.credits_sold) }}</div><div class="l">Credits bought</div></div>
+      <div class="pm-figure"><div class="v">{{ format_inr(credit.real_paise) }}</div><div class="l">Real value <span class="td-muted">· {{ format_inr(credit.demo_paise) }} demo</span></div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(credit.outstanding) }}</div><div class="l">Credits in all balances</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(credit.used) }}</div><div class="l">Credits used</div></div>
+    </div>
+    <a class="btn btn-outline btn-sm pm-panel-link" href="{{ url_for('admin_payments.overview', tab='credit') }}">Open Credit Payment <i class="fas fa-arrow-right"></i></a>
+  </section>
+  <section class="pm-panel pm-panel-package" aria-labelledby="packageTitle">
+    <h3 id="packageTitle"><i class="fas fa-cubes"></i> Package Payment <span class="pm-kind">subscription packages</span></h3>
+    <p class="pm-note">Starter, Growth and Pro package purchases and activations.</p>
+    <div class="pm-figures">
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(package.paid) }}</div><div class="l">Paid package payments</div></div>
+      <div class="pm-figure"><div class="v">₹{{ '{:,.0f}'.format(package.collected) }}</div><div class="l">Collected (settled)</div></div>
+      <div class="pm-figure"><div class="v">₹{{ '{:,.0f}'.format(package.this_month) }}</div><div class="l">This month</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(package.active) }}</div><div class="l">Active packages</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(package.expired) }}</div><div class="l">Expired packages</div></div>
+    </div>
+    <a class="btn btn-outline btn-sm pm-panel-link" href="{{ url_for('admin_payments.overview', tab='package') }}">Open Package Payment <i class="fas fa-arrow-right"></i></a>
+  </section>
+</div>
+
+<div class="pm-split">
+  <section class="pm-panel pm-panel-real" aria-labelledby="realTitle">
+    <h3 id="realTitle"><span class="pm-real-tag">REAL</span> Real payments — revenue</h3>
+    <p class="pm-note">Money actually collected through a live payment gateway.</p>
+    <div class="pm-figures">
+      <div class="pm-figure"><div class="v">{{ format_inr(s.modes.REAL.value_paise) }}</div><div class="l">Total successful payment value</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(s.modes.REAL.success) }}</div><div class="l">Successful payments</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(s.modes.REAL.count) }}</div><div class="l">All real attempts</div></div>
+    </div>
+  </section>
+  <section class="pm-panel pm-panel-demo" aria-labelledby="demoTitle">
+    <h3 id="demoTitle"><span class="pm-demo-tag">DEMO</span> Demo payments — not revenue</h3>
+    <p class="pm-note">Test transactions in demo mode. No money was charged; shown for testing only.</p>
+    <div class="pm-figures">
+      <div class="pm-figure"><div class="v">{{ format_inr(s.modes.DEMO.value_paise) }}</div><div class="l">Demo value (not revenue)</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(s.modes.DEMO.success) }}</div><div class="l">Successful demo payments</div></div>
+      <div class="pm-figure"><div class="v">{{ '{:,}'.format(s.modes.DEMO.count) }}</div><div class="l">All demo attempts</div></div>
+    </div>
+  </section>
+</div>
+
+<div class="pm-split">
+  <div class="card">
+    <div class="card-header"><div class="card-title">Successful payments by type</div></div>
+    <div class="table-wrapper"><table class="pm-table">
+      <thead><tr><th>Payment type</th><th>Real</th><th>Real value</th><th>Demo</th><th>Demo value</th></tr></thead>
+      <tbody>
+      {% for key, e in s.by_type.items() %}
+        <tr>
+          <td><a class="pm-link" href="{{ url_for('admin_payments.overview', tab='transactions', type=key) }}">{{ e.label }}</a></td>
+          <td>{{ e.REAL[0] }}</td><td>{{ format_inr(e.REAL[1]) }}</td>
+          <td>{{ e.DEMO[0] }}</td><td class="td-muted">{{ format_inr(e.DEMO[1]) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title">Credit packages</div>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.overview', tab='packages') }}">Manage</a></div>
+    <div class="table-wrapper"><table class="pm-table">
+      <thead><tr><th>Package</th><th>Price</th><th>Sold</th><th>Credits sold</th><th>Value</th></tr></thead>
+      <tbody>
+      {% for p in all_packages %}
+        {% set sold = sales.get(p.id, {}) %}{% set v = values.get(p.id, {}) %}
+        <tr>
+          <td><a class="pm-link" href="{{ url_for('admin_payments.overview', tab='transactions', package=p.id) }}">{{ p.name }}</a>
+            {% if p.is_archived %}<span class="badge badge-gray">Archived</span>{% elif not p.is_active %}<span class="badge badge-orange">Disabled</span>{% endif %}
+            <span class="pm-sub">{{ '{:,}'.format(p.credits) }} credits</span></td>
+          <td>{{ format_inr(p.price_paise) }}</td>
+          <td>{{ sold.get('sold', 0) }}</td>
+          <td>{{ '{:,}'.format(sold.get('credits', 0)) }}</td>
+          <td>{{ format_inr(v.get('REAL', 0)) }} <span class="pm-real-tag">REAL</span>
+            <span class="pm-sub">{{ format_inr(v.get('DEMO', 0)) }} demo (not revenue)</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="pm-empty">No credit packages yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">Latest payments</div>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.overview', tab='transactions') }}">View all</a></div>
+  {% if recent %}
+  <div class="table-wrapper"><table class="pm-table">
+    <thead><tr><th>Date</th><th>Payment ID</th><th>Customer</th><th>Purchase</th><th>Amount</th><th>Status</th><th>Mode</th><th></th></tr></thead>
+    <tbody>
+    {% for p in recent %}
+      <tr>
+        <td>{{ p.date.strftime('%d %b %Y, %I:%M %p') }}</td>
+        <td class="pm-mono">{{ p.code }}</td>
+        <td>{% if p.user_id %}<a class="pm-link" href="{{ url_for('admin_payments.customer', user_id=p.user_id) }}">{{ p.customer_name }}</a>{% else %}{{ p.customer_name }}{% endif %}
+          <span class="pm-sub">{{ p.customer_email }}</span></td>
+        <td>{{ p.item_name }}<span class="pm-sub">{{ p.type_label }}{% if p.credits %} · {{ '{:,}'.format(p.credits) }} credits{% endif %}</span></td>
+        <td>{{ p.amount }}</td>
+        <td>{{ ui.status_badge(p.status, p.status_label) }}</td>
+        <td>{{ ui.mode_badge(p.mode) }}</td>
+        <td><a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.transaction_detail', payment_id=p.id) }}">Details</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="pm-empty"><i class="fas fa-receipt"></i>No payments yet. Credit purchases, subscriptions and report purchases will appear here.</div>
+  {% endif %}
+</div>
+{% endblock %}

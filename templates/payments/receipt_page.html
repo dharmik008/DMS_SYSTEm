@@ -1,0 +1,17 @@
+{% extends base_template %}
+{% block title %}Receipt {{ receipt.receipt_number }} — Caryanams{% endblock %}
+{% block page_title %}Receipt {{ receipt.receipt_number }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/receipts.css') }}">{% endblock %}
+
+{% block content %}
+<div style="max-width:820px;margin:0 auto;{{ 'padding:28px 16px 56px' if side != 'dealer_receipts' }}">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:14px">
+    <a href="{{ url_for(side + '.index') }}" style="font-size:14px">&larr; All receipts</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="rcpt-btn rcpt-btn-outline" href="{{ urls.download_url }}"><i class="fas fa-download"></i> Download Receipt</a>
+      <a class="rcpt-btn rcpt-btn-primary" href="{{ urls.print_url }}?autoprint=1" target="_blank" rel="noopener"><i class="fas fa-print"></i> Print Receipt</a>
+    </div>
+  </div>
+  {{ receipt_html|safe }}
+</div>
+{% endblock %}

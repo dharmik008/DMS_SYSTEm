@@ -4,6 +4,10 @@ customization/service.py — load, save, publish and render one dealer's setting
 Every function takes the dealer's id; nothing here reads or writes another
 dealer's row or files. Templates use site_settings() / panel_settings(), which
 return the Basic design unless the dealer's plan includes `customization`.
+
+Admins edit the whole document. A dealer edits only the mini-website sections
+(schema.SITE_SECTIONS): with admin=False, draft / publish / discard / reset keep
+the dealer panel sections (sidebar, panel theme, dashboard) exactly as they are.
 """
 from __future__ import annotations
 
@@ -32,7 +36,10 @@ MAX_UPLOAD_PIXELS = 25_000_000
 ALLOWED_FORMATS = {'JPEG', 'PNG', 'WEBP'}
 # Longest side after resizing, per upload slot
 IMAGE_SIZES = {'logo': 512, 'footer_logo': 512, 'sidebar_logo': 256, 'favicon': 64,
-               'hero_bg': 2400, 'share_image': 1200}
+               'hero_bg': 2400, 'share_image': 1200, 'cta_bg': 2400, 'about_image': 1600}
+# Upload slots a dealer may use: those of the mini-website sections.
+SITE_IMAGE_KINDS = frozenset(spec.image_kind for path, spec in schema.image_fields().items()
+                             if path.split('.')[0] not in schema.ADMIN_ONLY_KEYS)
 UPLOAD_SUBDIR = 'site'                   # under static/images/uploads/
 
 
@@ -85,13 +92,35 @@ def schema_json(settings: dict) -> str:
     return json.dumps(settings, sort_keys=True, separators=(',', ':'))
 
 
-def save_draft(dealer_id: int, raw: dict, editor: str) -> list[schema.SettingsError]:
-    """Validate and store the editor's settings as the draft. Nothing is saved if any value is invalid."""
+def _with_panel_sections(document: dict, source: dict) -> dict:
+    """`document` with the admin-only dealer panel sections taken from `source`."""
+    merged = dict(document)
+    for key in schema.ADMIN_ONLY_KEYS:
+        merged[key] = source[key]
+    return merged
+
+
+def _stored(row: SiteCustomization | None) -> tuple[dict, dict | None]:
+    """(draft, published) as full documents; published is None while nothing is live."""
+    if row is None:
+        return schema.defaults(), None
+    published = schema.merge_saved(_load(row.published_json)) if row.published_json else None
+    draft = schema.merge_saved(_load(row.draft_json) or _load(row.published_json) or {})
+    return draft, published
+
+
+def save_draft(dealer_id: int, raw: dict, editor: str, *, admin: bool = True) -> list[schema.SettingsError]:
+    """
+    Validate and store the editor's settings as the draft. Nothing is saved if any
+    value is invalid. A dealer's request (admin=False) cannot change the dealer panel sections.
+    """
     settings, errors = schema.clean(raw)
+    row = _row(dealer_id)
+    if not admin:
+        settings = _with_panel_sections(settings, _stored(row)[0])
     errors += _check_images(dealer_id, settings)
     if errors:
         return errors
-    row = _row(dealer_id)
     if row is None:
         row = SiteCustomization(dealer_id=dealer_id)
         db.session.add(row)
@@ -101,14 +130,22 @@ def save_draft(dealer_id: int, raw: dict, editor: str) -> list[schema.SettingsEr
     return []
 
 
-def publish(dealer_id: int, editor: str) -> int:
-    """Make the current draft live. Returns the new version number."""
+def publish(dealer_id: int, editor: str, *, admin: bool = True) -> int:
+    """
+    Make the current draft live. Returns the new version number. A dealer publishes
+    the mini-website sections only; the live dealer panel sections stay as they are.
+    """
     row = _row(dealer_id)
     if row is None:
         row = SiteCustomization(dealer_id=dealer_id, draft_json=schema_json(schema.defaults()))
         db.session.add(row)
-    row.published_json = schema_json(schema.merge_saved(_load(row.draft_json) or {}))
-    row.draft_json = row.published_json
+    draft, published = _stored(row)
+    if admin:
+        row.published_json = schema_json(draft)
+        row.draft_json = row.published_json
+    else:
+        row.published_json = schema_json(_with_panel_sections(draft, published or schema.defaults()))
+        row.draft_json = schema_json(draft)        # keeps an admin's unpublished panel changes
     row.version = (row.version or 0) + 1
     row.published_at = _now_ist()
     row.updated_by = editor
@@ -116,23 +153,36 @@ def publish(dealer_id: int, editor: str) -> int:
     return row.version
 
 
-def discard_draft(dealer_id: int, editor: str) -> None:
+def discard_draft(dealer_id: int, editor: str, *, admin: bool = True) -> None:
     """Throw away unpublished changes (back to the live version, or Basic if never published)."""
     row = _row(dealer_id)
     if row is None:
         return
-    row.draft_json = row.published_json or schema_json(schema.defaults())
+    draft, published = _stored(row)
+    live = published or schema.defaults()
+    row.draft_json = schema_json(live if admin else _with_panel_sections(live, draft))
     row.updated_by = editor
     db.session.commit()
 
 
-def reset_to_basic(dealer_id: int, editor: str) -> None:
-    """Live site and draft go back to the Basic design. Uploaded images are kept for reuse."""
+def reset_to_basic(dealer_id: int, editor: str, *, admin: bool = True) -> None:
+    """
+    Back to the Basic design. Uploaded images are kept for reuse. A dealer resets the
+    mini-website sections only; the dealer panel sections stay as they are.
+    """
     row = _row(dealer_id)
     if row is None:
         return
-    row.draft_json = schema_json(schema.defaults())
-    row.published_json = None
+    if admin:
+        row.draft_json = schema_json(schema.defaults())
+        row.published_json = None
+    else:
+        draft, published = _stored(row)
+        basic = schema.defaults()
+        row.draft_json = schema_json(_with_panel_sections(basic, draft))
+        if published is not None:
+            live_panel_is_basic = all(published[key] == basic[key] for key in schema.ADMIN_ONLY_KEYS)
+            row.published_json = None if live_panel_is_basic else schema_json(_with_panel_sections(basic, published))
     row.updated_by = editor
     db.session.commit()
 
@@ -173,13 +223,13 @@ def _upload_root() -> Path:
     return Path(current_app.config['UPLOAD_FOLDER'])
 
 
-def save_upload(dealer_id: int, kind: str, file_storage) -> str:
+def save_upload(dealer_id: int, kind: str, file_storage, *, admin: bool = True) -> str:
     """
     Store an uploaded image for this dealer and return its value for the settings
     ('site/<dealer_id>/<name>'). The file is decoded and re-encoded, so only real
     JPEG/PNG/WebP pixels are kept (no scripts, no SVG, no metadata).
     """
-    if kind not in IMAGE_SIZES:
+    if kind not in IMAGE_SIZES or (not admin and kind not in SITE_IMAGE_KINDS):
         raise UploadError('Unknown image slot.')
     data = file_storage.read(MAX_UPLOAD_BYTES + 1)
     if not data:

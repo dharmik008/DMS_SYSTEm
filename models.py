@@ -1564,20 +1564,188 @@ class CreditTransaction(db.Model):
 
     id            = db.Column(db.Integer, primary_key=True)
     user_id       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    module        = db.Column(db.String(20), nullable=False, index=True)     # inspection | engine | studio | spin360 | admin
-    operation     = db.Column(db.String(40), nullable=False)                 # image_inspection, image_mask, ...
+    module        = db.Column(db.String(20), nullable=False, index=True)     # inspection | engine | studio | spin360 | admin | purchase
+    operation     = db.Column(db.String(40), nullable=False)                 # image_inspection, image_mask, credit_purchase, ...
     files_count   = db.Column(db.Integer, nullable=False, default=0)
     credits       = db.Column(db.Integer, nullable=False)                    # always positive; txn_type gives the direction
-    txn_type      = db.Column(db.String(12), nullable=False, index=True)     # reservation | deduction | refund | adjustment
+    txn_type      = db.Column(db.String(12), nullable=False, index=True)     # reservation | deduction | refund | adjustment | purchase
     status        = db.Column(db.String(20), nullable=False)                 # reserved | completed | refunded | partly_refunded
     operation_id  = db.Column(db.String(120), nullable=False, index=True)
-    reference     = db.Column(db.String(120), index=True)                    # e.g. inspection-image:12, studio-image:ab12
+    reference     = db.Column(db.String(120), index=True)                    # e.g. inspection-image:12, studio-image:ab12, PAY-000042
+    # Balance before the change. Rows written before v42 have none; see credits.service.describe().
+    balance_before = db.Column(db.Integer)
     balance_after = db.Column(db.Integer)
+    # The payment that bought these credits (txn_type 'purchase').
+    payment_id    = db.Column(db.Integer, db.ForeignKey('payments.id', ondelete='SET NULL'), nullable=True, index=True)
     note          = db.Column(db.String(255))
     context       = db.Column(db.Text)                                       # JSON details needed to settle it
     actor         = db.Column(db.String(120))                                # admin name for adjustments
     created_at    = db.Column(db.DateTime, default=_now_ist, index=True)
     updated_at    = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Engine report history (credits/engine.py) — one row per Engine API request.
+#
+# operation_id is the same value as credit_transactions.operation_id
+# ("engine:<dealer id>:<Engine job id>"), so a report is tied to its credit
+# reservation, deduction or refund. UNIQUE(operation_id): a retried request
+# updates its report, it never adds a second one. Credit figures are copied
+# from the ledger when the request is settled, so the two always agree.
+# ─────────────────────────────────────────────────────────────────────────────
+class EngineReport(db.Model):
+    __tablename__ = 'engine_reports'
+    __table_args__ = (db.Index('ix_engine_report_dealer_created', 'dealer_id', 'created_at'),)
+
+    id               = db.Column(db.Integer, primary_key=True)
+    report_code      = db.Column(db.String(20), unique=True)                     # ER-000001
+    dealer_id        = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    operation_id     = db.Column(db.String(120), unique=True, nullable=False)
+    operation        = db.Column(db.String(40), nullable=False)                  # audio_analysis | video_analysis | engine_report
+    files_count      = db.Column(db.Integer, nullable=False, default=1)
+    title            = db.Column(db.String(150))
+    model_name       = db.Column(db.String(100), index=True)                     # Engine model that ran it
+    subject          = db.Column(db.String(150))                                 # vehicle / customer, as sent by the Engine
+    status           = db.Column(db.String(12), nullable=False, default='processing', index=True)  # processing | success | failed
+    credits_reserved = db.Column(db.Integer, nullable=False, default=0)
+    credits_consumed = db.Column(db.Integer, nullable=False, default=0)
+    credits_refunded = db.Column(db.Integer, nullable=False, default=0)
+    summary          = db.Column(db.Text)
+    details          = db.Column(db.Text)                                        # JSON sent by the Engine
+    error_message    = db.Column(db.String(255))
+    created_at       = db.Column(db.DateTime, default=_now_ist, index=True)
+    completed_at     = db.Column(db.DateTime)
+    updated_at       = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+    # Combined Detection + Engine report (v46). An Engine report that belongs to a Detection
+    # Model inspection is a "Combined report"; its PDF is made once and kept, so later
+    # downloads return the same file and are never charged again.
+    inspection_id    = db.Column(db.Integer, index=True)       # detection_model inspections.id (its own database)
+    inspection_code  = db.Column(db.String(40))
+    combined_code    = db.Column(db.String(20))                # CR-000012 (same number as the Engine report)
+    combined_at      = db.Column(db.DateTime)
+    combined_file    = db.Column(db.String(255))               # storage key of the saved PDF
+    combined_summary = db.Column(db.Text)                      # JSON: detection + engine figures in that PDF
+
+    dealer = db.relationship('User')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Payments & receipts (payments/) — one shared ledger for every payment type.
+#
+#   credit_packages     what dealers can buy (admin-managed prices)
+#   payments            one row per payment attempt of ANY type: credit packages
+#                       (created here) plus a mirror of subscription and
+#                       detection-report payments (source / source_id)
+#   receipts            one per successful payment — UNIQUE(payment_id)
+#   payment_audit_logs  payment events and admin payment / package / credit actions
+#
+# Money is stored in paise. Customer details are copied onto payments and
+# receipts so both survive the account being edited or deleted.
+# ─────────────────────────────────────────────────────────────────────────────
+class CreditPackage(db.Model):
+    __tablename__ = 'credit_packages'
+
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(80), nullable=False)
+    credits     = db.Column(db.Integer, nullable=False)
+    price_paise = db.Column(db.Integer, nullable=False)
+    currency    = db.Column(db.String(10), nullable=False, default='INR')
+    description = db.Column(db.String(200))
+    sort_order  = db.Column(db.Integer, nullable=False, default=0)
+    is_active   = db.Column(db.Boolean, nullable=False, default=True)     # shown to dealers and purchasable
+    is_archived = db.Column(db.Boolean, nullable=False, default=False)   # retired; kept for purchase history
+    updated_by  = db.Column(db.String(120))
+    created_at  = db.Column(db.DateTime, default=_now_ist)
+    updated_at  = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+
+    def __repr__(self):
+        return f'<CreditPackage {self.name} {self.credits}cr {self.price_paise}p>'
+
+
+class Payment(db.Model):
+    __tablename__ = 'payments'
+    __table_args__ = (
+        # A subscription or report payment is mirrored at most once.
+        db.UniqueConstraint('source', 'source_id', name='uq_payment_source_record'),
+        db.Index('ix_payment_user_created', 'user_id', 'created_at'),
+    )
+
+    id             = db.Column(db.Integer, primary_key=True)
+    payment_code   = db.Column(db.String(20), unique=True, nullable=False)        # PAY-000042
+    user_id        = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    customer_name  = db.Column(db.String(120))
+    customer_email = db.Column(db.String(120))
+    customer_code  = db.Column(db.String(20))                                     # D3 / U7 at payment time
+    customer_role  = db.Column(db.String(10))                                     # dealer | user
+    purchase_type  = db.Column(db.String(30), nullable=False, index=True)         # credit_package | subscription | detection_report
+    item_id        = db.Column(db.Integer)                                        # package / subscription / report id
+    item_name      = db.Column(db.String(150), nullable=False)
+    credits        = db.Column(db.Integer)                                        # credit packages only
+    amount_paise   = db.Column(db.Integer, nullable=False)
+    currency       = db.Column(db.String(10), nullable=False, default='INR')
+    payment_method = db.Column(db.String(30), nullable=False)                     # Demo Payment | Razorpay
+    payment_mode   = db.Column(db.String(10), nullable=False, index=True)         # DEMO | REAL
+    status         = db.Column(db.String(20), nullable=False, default='pending', index=True)  # pending | success | failed | cancelled
+    order_id       = db.Column(db.String(100), unique=True)
+    transaction_id = db.Column(db.String(100), unique=True)
+    failure_reason = db.Column(db.String(255))
+    source         = db.Column(db.String(40))                                     # NULL = created by payments/; else mirrored table
+    source_id      = db.Column(db.Integer)
+    details        = db.Column(db.Text)                                           # JSON: extra lines for the receipt
+    created_at     = db.Column(db.DateTime, default=_now_ist, index=True)
+    updated_at     = db.Column(db.DateTime, default=_now_ist, onupdate=_now_ist)
+    completed_at   = db.Column(db.DateTime)
+
+    receipt = db.relationship('Receipt', back_populates='payment', uselist=False)
+
+    def __repr__(self):
+        return f'<Payment {self.payment_code} {self.purchase_type} {self.status}>'
+
+
+class Receipt(db.Model):
+    __tablename__ = 'receipts'
+
+    id              = db.Column(db.Integer, primary_key=True)
+    receipt_number  = db.Column(db.String(40), unique=True, nullable=False)       # RCT-2026-27-000042
+    payment_id      = db.Column(db.Integer, db.ForeignKey('payments.id'), unique=True, nullable=False)
+    user_id         = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True, index=True)
+    customer_name   = db.Column(db.String(120))
+    customer_email  = db.Column(db.String(120))
+    customer_code   = db.Column(db.String(20))
+    purchase_type   = db.Column(db.String(30), nullable=False, index=True)
+    item_name       = db.Column(db.String(150), nullable=False)
+    credits         = db.Column(db.Integer)
+    amount_paise    = db.Column(db.Integer, nullable=False)
+    currency        = db.Column(db.String(10), nullable=False, default='INR')
+    payment_method  = db.Column(db.String(30), nullable=False)
+    payment_mode    = db.Column(db.String(10), nullable=False)
+    transaction_id  = db.Column(db.String(100))
+    payment_date    = db.Column(db.DateTime, nullable=False)
+    generated_at    = db.Column(db.DateTime, default=_now_ist, index=True)
+    status          = db.Column(db.String(20), nullable=False, default='issued')  # issued
+    details         = db.Column(db.Text)                                          # JSON, copied from the payment
+
+    payment = db.relationship('Payment', back_populates='receipt')
+
+    def __repr__(self):
+        return f'<Receipt {self.receipt_number} payment={self.payment_id}>'
+
+
+class PaymentAuditLog(db.Model):
+    """Append-only: payment events, package changes and admin credit adjustments."""
+    __tablename__ = 'payment_audit_logs'
+
+    id          = db.Column(db.Integer, primary_key=True)
+    action      = db.Column(db.String(40), nullable=False, index=True)
+    payment_id  = db.Column(db.Integer, index=True)          # plain ids: the log outlives what it describes
+    package_id  = db.Column(db.Integer, index=True)
+    user_id     = db.Column(db.Integer, index=True)          # the customer concerned
+    actor_type  = db.Column(db.String(10))                   # dealer | user | admin | subadmin | system
+    actor_id    = db.Column(db.Integer)
+    actor_name  = db.Column(db.String(120))
+    details     = db.Column(db.Text)
+    ip_address  = db.Column(db.String(64))
+    created_at  = db.Column(db.DateTime, default=_now_ist, index=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

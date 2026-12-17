@@ -1,0 +1,98 @@
+{% import 'payments/admin/_macros.html' as ui %}
+{# Payment details: used by the "View details" popup and the full page. #}
+<div class="pm-detail">
+  <div>
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+      <div>
+        <div class="pm-mono">{{ p.code }}</div>
+        <div style="font-family:var(--font-display);font-size:1.15rem;font-weight:700">{{ p.item_name }}</div>
+        <div class="td-muted" style="font-size:.8rem">{{ p.type_label }} · {{ source_label }}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:var(--font-display);font-size:1.5rem;font-weight:800">{{ p.amount }}</div>
+        <div style="display:flex;gap:6px;justify-content:flex-end">{{ ui.status_badge(p.status, p.status_label) }} {{ ui.mode_badge(p.mode) }}</div>
+      </div>
+    </div>
+
+    <div class="pm-section-title">Transaction</div>
+    <dl class="pm-dl">
+      <div><dt>Payment ID</dt><dd class="pm-mono">{{ p.code }}</dd></div>
+      <div><dt>Receipt number</dt><dd class="pm-mono">{{ p.receipt_number or '—' }}</dd></div>
+      <div><dt>Transaction ID</dt><dd class="pm-mono">{{ p.transaction_id or '—' }}</dd></div>
+      <div><dt>Order ID</dt><dd class="pm-mono">{{ p.order_id or '—' }}</dd></div>
+      <div><dt>Purchased</dt><dd>{{ p.item_name }}</dd></div>
+      <div><dt>Credits purchased</dt><dd>{{ '{:,}'.format(p.credits) if p.credits else '—' }}</dd></div>
+      <div><dt>Amount paid</dt><dd>{{ p.amount }} {{ p.currency }}</dd></div>
+      <div><dt>Payment method</dt><dd>{{ p.method }}</dd></div>
+      <div><dt>Payment mode</dt><dd>{{ p.mode }}{% if p.mode == 'DEMO' %} <span class="td-muted">(no money charged)</span>{% endif %}</dd></div>
+      <div><dt>Status</dt><dd>{{ p.status_label }}</dd></div>
+      <div><dt>Started</dt><dd>{{ p.created_at.strftime('%d %b %Y, %I:%M:%S %p') }}</dd></div>
+      <div><dt>Purchase date &amp; time</dt><dd>{{ p.completed_at.strftime('%d %b %Y, %I:%M:%S %p') if p.completed_at else '—' }}</dd></div>
+      {% if p.failure_reason %}<div style="grid-column:1/-1"><dt>Reason</dt><dd>{{ p.failure_reason }}</dd></div>{% endif %}
+      {% for label, value in p.details %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      {% if source_link %}<div style="grid-column:1/-1"><dt>Original record</dt><dd><a class="pm-link" href="{{ source_link }}">Open {{ source_label|lower }}</a></dd></div>{% endif %}
+    </dl>
+
+    <div class="pm-section-title">Customer</div>
+    <dl class="pm-dl">
+      <div><dt>Full name</dt><dd>{% if p.user_id %}<a class="pm-link" href="{{ url_for('admin_payments.customer', user_id=p.user_id) }}">{{ p.customer_name }}</a>{% else %}{{ p.customer_name }}{% endif %}</dd></div>
+      <div><dt>Email</dt><dd>{{ p.customer_email }}</dd></div>
+      <div><dt>User ID</dt><dd class="pm-mono">{{ p.customer_code }}{% if p.user_id %} (#{{ p.user_id }}){% endif %}</dd></div>
+      <div><dt>Account</dt><dd>{{ (p.customer_role or 'customer')|title }}{% if not account_exists %} <span class="td-muted">— account no longer exists</span>{% endif %}</dd></div>
+    </dl>
+    <div class="pm-mini-stats" style="margin-top:10px">
+      <div><div class="v">{{ totals.purchases }}</div><div class="l">Total purchases</div></div>
+      <div><div class="v">{{ '{:,}'.format(totals.credits) }}</div><div class="l">Total credits purchased</div></div>
+      <div><div class="v">{{ totals.payments }}</div><div class="l">All payment attempts</div></div>
+      <div><div class="v">{{ format_inr(totals.real_paise) }}</div><div class="l">Paid (real)</div></div>
+      <div><div class="v">{{ format_inr(totals.demo_paise) }}</div><div class="l">Demo value</div></div>
+    </div>
+
+    <div class="pm-section-title" style="display:flex;justify-content:space-between">
+      <span>Previous purchases by this customer</span>
+      {% if p.user_id %}<a class="pm-link" style="text-transform:none;letter-spacing:0" href="{{ url_for('admin_payments.customer', user_id=p.user_id) }}">Full history &rarr;</a>{% endif %}
+    </div>
+    {% if previous %}
+    <div class="table-wrapper"><table class="pm-table">
+      <thead><tr><th>Date</th><th>Purchase</th><th>Amount</th><th>Status</th><th>Mode</th></tr></thead>
+      <tbody>
+      {% for x in previous %}
+        <tr>
+          <td>{{ x.date.strftime('%d %b %Y') }}</td>
+          <td><a class="pm-link" href="{{ url_for('admin_payments.transaction_detail', payment_id=x.id) }}">{{ x.item_name }}</a><span class="pm-sub">{{ x.code }}</span></td>
+          <td>{{ x.amount }}</td><td>{{ ui.status_badge(x.status, x.status_label) }}</td><td>{{ ui.mode_badge(x.mode) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="td-muted" style="font-size:.82rem">No other payments by this customer.</p>{% endif %}
+
+    <div class="pm-section-title">History</div>
+    {% if events %}
+    <ul class="pm-timeline">
+      {% for e in events %}
+      <li><b>{{ actions.get(e.action, e.action) }}</b> · {{ e.created_at.strftime('%d %b %Y, %I:%M:%S %p') }}
+        <span class="pm-sub">{{ e.actor_name }}{% if e.details %} — {{ e.details }}{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="td-muted" style="font-size:.82rem">No events recorded.</p>{% endif %}
+  </div>
+
+  <div>
+    <div class="pm-section-title" style="margin-top:0">Receipt</div>
+    {% if receipt %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.receipt_download', number=receipt.receipt_number) }}"><i class="fas fa-download"></i> Download</a>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.receipt_print', number=receipt.receipt_number, autoprint=1) }}" target="_blank" rel="noopener"><i class="fas fa-print"></i> Print</a>
+      <a class="btn btn-outline btn-sm" href="#" data-receipt-url="{{ url_for('admin_payments.receipt_view', number=receipt.receipt_number, format='json') }}"><i class="fas fa-expand"></i> Popup</a>
+    </div>
+    <div class="pm-receipt-frame">{{ receipt_html|safe }}</div>
+    {% elif p.status == 'success' %}
+    <div class="pm-empty" style="color:var(--red)"><i class="fas fa-exclamation-triangle"></i>This successful payment has no receipt yet.
+      Use <b>Check receipts</b> on the Receipts page to issue it.</div>
+    {% else %}
+    <div class="pm-empty"><i class="fas fa-file-excel"></i>No receipt: receipts are only issued for successful payments.
+      This payment is {{ p.status_label|lower }}.</div>
+    {% endif %}
+  </div>
+</div>

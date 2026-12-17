@@ -26,6 +26,8 @@ from extensions import db
 from models import (DetectionReport, DetectionReportHistory, DetectionReportPurchase,
                     DetectionReportRegeneration, DetectionReportView, User)
 
+from utils.search import contains_any, search_clause
+
 from . import service
 from .service import ReportError
 
@@ -68,17 +70,20 @@ def dashboard():
     date_from, date_to = _date(request.args.get('from')), _date(request.args.get('to'))
 
     if search:
-        like = f'%{search}%'
-        reg_like = f'%{service.normalise_reg(search)}%'
-        dealer_ids = [u.id for u in User.query.filter(or_(User.name.ilike(like), User.company_name.ilike(like))).all()]
-        conditions = [DetectionReport.report_code.ilike(like), DetectionReport.registration_number.ilike(like),
-                      DetectionReport.vehicle_key.ilike(reg_like), DetectionReport.make.ilike(like),
-                      DetectionReport.model.ilike(like), DetectionReport.generated_by_name.ilike(like)]
-        if search.isdigit():
-            conditions.append(DetectionReport.vehicle_id == int(search))
-        if dealer_ids:
-            conditions.append(DetectionReport.dealer_id.in_(dealer_ids))
-        q = q.filter(or_(*conditions))
+        def related(word):
+            more = [DetectionReport.dealer_id.in_(db.session.query(User.id).filter(
+                contains_any(word, User.name, User.company_name)))]
+            if word.isdigit():
+                more.append(DetectionReport.vehicle_id == int(word))
+            return more
+
+        words = search_clause(search, DetectionReport.report_code, DetectionReport.registration_number,
+                              DetectionReport.make, DetectionReport.model, DetectionReport.variant,
+                              DetectionReport.year, DetectionReport.generated_by_name,
+                              DetectionReport.access_type, DetectionReport.report_status, extra=related)
+        # "GJ 01 AB" still finds GJ01AB… as one registration
+        reg = service.normalise_reg(search)
+        q = q.filter(or_(words, contains_any(reg, DetectionReport.vehicle_key)) if reg else words)
     paid_report_ids = db.session.query(DetectionReportPurchase.report_id).filter_by(status='paid')
     if payment in ('DEMO', 'PAID'):
         q = q.filter(DetectionReport.access_type == payment)
@@ -137,12 +142,17 @@ def history():
     if action in service.ACTIONS:
         q = q.filter(DetectionReportHistory.action == action)
     if search:
-        like = f'%{search}%'
-        codes = db.session.query(DetectionReport.id).filter(DetectionReport.report_code.ilike(like))
-        q = q.filter(or_(DetectionReportHistory.registration_number.ilike(like),
-                         DetectionReportHistory.actor_name.ilike(like),
-                         DetectionReportHistory.transaction_id.ilike(like),
-                         DetectionReportHistory.report_id.in_(codes)))
+        reg = service.normalise_reg(search) or search
+        q = q.filter(or_(
+            search_clause(search, DetectionReportHistory.registration_number,
+                          DetectionReportHistory.actor_name, DetectionReportHistory.transaction_id,
+                          DetectionReportHistory.action, DetectionReportHistory.actor_type,
+                          DetectionReportHistory.new_status, DetectionReportHistory.details,
+                          extra=lambda word: DetectionReportHistory.report_id.in_(
+                              db.session.query(DetectionReport.id).filter(contains_any(
+                                  word, DetectionReport.report_code, DetectionReport.make,
+                                  DetectionReport.model)))),
+            contains_any(reg, DetectionReportHistory.vehicle_key)))
     if date_from:
         q = q.filter(DetectionReportHistory.created_at >= date_from)
     if date_to:

@@ -60,3 +60,10 @@ pymongo>=4.6
 # (Windows: https://github.com/UB-Mannheim/tesseract/wiki). Without it, KYC
 # submissions simply go to manual review as before.
 pytesseract==0.3.13
+
+# ── Engine sound check (detection_model/engine_audio.py) ──────────────────────
+# AST audio model in detection_model/engine_models/fault_ast. PyTorch comes with
+# ultralytics above; imageio-ffmpeg ships its own ffmpeg for MP3/M4A/phone videos.
+transformers>=4.40
+scipy>=1.10
+imageio-ffmpeg>=0.4.9

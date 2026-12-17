@@ -22,8 +22,9 @@ from .service import Planned
 
 
 def _image(image_id):
-    from background.routes import StudioImage
-    return StudioImage.query.get(image_id)
+    # Only the signed-in dealer's own images are charged for (and processed).
+    from background.routes import _own_image
+    return _own_image(image_id)
 
 
 def _has_cutout(car) -> bool:
@@ -122,3 +123,15 @@ process_car = charged(
 spin_video = charged(
     plan=lambda: [Planned('spin360_video', 1, f'studio-spin:{g.user["id"]}')] if request.files.get('video') else [],
     settle=lambda resp, body, plans: [int(_ok(resp) and isinstance(body, list) and len(body) > 0)])
+
+
+# ── 360° set from the video sent with Add Vehicle (background/vehicle_flow.py) ─
+def _vehicle_spin_plan(vehicle_id):
+    from background.vehicle_flow import flow_needs_spin_charge
+    return ([Planned('spin360_video', 1, f'vehicle-spin:{vehicle_id}')]
+            if flow_needs_spin_charge(vehicle_id) else [])
+
+
+vehicle_spin_video = charged(
+    plan=_vehicle_spin_plan,
+    settle=lambda resp, body, plans, vehicle_id: [int(_ok(resp) and isinstance(body, list) and len(body) > 0)])

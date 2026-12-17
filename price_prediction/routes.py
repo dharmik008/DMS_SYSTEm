@@ -41,6 +41,14 @@ def require_dealer_with_plan():
 
 def _price_api_view(name: str):
     """Answer with price_api's view function of that name."""
+    if grid.remote_settings():
+        # PRICE_API_URL is set: the live price API answers, no MongoDB here.
+        try:
+            data, status = grid.remote_call(name, request.args)
+        except grid.PriceGridUnavailable as exc:
+            return jsonify(error=str(exc)), 503
+        return jsonify(data), status
+
     from pymongo.errors import PyMongoError
     try:
         return getattr(grid.ensure_ready(), name)()
@@ -48,9 +56,9 @@ def _price_api_view(name: str):
         message = str(exc)
     except PyMongoError as exc:
         current_app.logger.warning('Price grid MongoDB error: %s', exc.__class__.__name__)
-        message = 'The price database is not reachable.'
+        message = f'The price database is not reachable. {grid.explain(exc)}'
     # price_api's page shows the "error" field of a failed response.
-    return jsonify(error=f'{message} Check that MongoDB is running.'), 503
+    return jsonify(error=message), 503
 
 
 @price_prediction_bp.route('/')

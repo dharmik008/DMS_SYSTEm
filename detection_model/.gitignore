@@ -5,3 +5,6 @@ uploads/*
 !uploads/.gitkeep
 runs/
 dataset/
+# Engine sound model weights are ~345 MB (over GitHub's 100 MB limit): copy them to the server by hand
+engine_models/*/model.safetensors
+engine_models/*/pytorch_model.bin

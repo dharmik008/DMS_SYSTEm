@@ -16,6 +16,10 @@ Exactly-once: a reservation can be settled only while its status is still
 "reserved" (a compare-and-set UPDATE), and UNIQUE(operation_id, txn_type)
 stops a repeated request from reserving, charging or refunding the same
 operation twice — including simultaneous requests.
+
+Bought credits arrive through grant_purchase(), called by payments/service.py
+inside the same commit that marks the payment successful and issues its receipt.
+Every row records the balance before and after the change.
 """
 from __future__ import annotations
 
@@ -46,8 +50,8 @@ class Operation:
 
 RATES = {
     # Inspection (Detection Model)
-    'image_inspection': Operation('image_inspection', 'inspection', 'Image inspection', 3),
-    'inspection_report': Operation('inspection_report', 'inspection', 'Inspection report', 5),
+    'image_inspection': Operation('image_inspection', 'inspection', 'Image inspection', 1),   # from the 11th photo (hooks.FREE_IMAGES_PER_INSPECTION)
+    'inspection_report': Operation('inspection_report', 'inspection', 'Inspection report', 10),  # first download / view
     # Engine
     'audio_analysis': Operation('audio_analysis', 'engine', 'Audio analysis', 10),
     'video_analysis': Operation('video_analysis', 'engine', 'Video analysis', 15),
@@ -60,7 +64,14 @@ RATES = {
     'spin360_video': Operation('spin360_video', 'spin360', '360° rotation video', 40),
 }
 MODULE_LABELS = {'inspection': 'Inspection', 'engine': 'Engine', 'studio': 'Studio', 'spin360': '360° Rotation',
-                 'admin': 'Admin'}
+                 'admin': 'Admin', 'purchase': 'Credit Purchase'}
+# Ledger operations that are not priced in RATES.
+OTHER_OPERATION_LABELS = {'admin_adjustment': 'Admin adjustment', 'credit_purchase': 'Credit purchase'}
+TYPE_LABELS = {'reservation': 'Reserved', 'deduction': 'Charged', 'refund': 'Refund', 'adjustment': 'Admin adjustment',
+               'purchase': 'Purchase'}
+# A reservation row takes its operation's outcome when the operation is settled.
+STATUS_LABELS = {'reserved': 'Processing', 'completed': 'Completed', 'refunded': 'Refunded',
+                 'partly_refunded': 'Partly refunded'}
 MAX_ADJUSTMENT = 1_000_000
 
 
@@ -155,7 +166,7 @@ def reserve_many(user_id: int, items: list[Planned]) -> list[CreditTransaction]:
                 user_id=user_id, module=op.module, operation=op.key, files_count=item.files,
                 credits=cost(op.key, item.files), txn_type='reservation', status='reserved',
                 operation_id=item.operation_id or next_operation_id(f'{op.key}:{item.reference or user_id}'),
-                reference=item.reference, balance_after=new_balance,
+                reference=item.reference, balance_before=new_balance + total, balance_after=new_balance,
                 context=json.dumps(item.context) if item.context else None)
             db.session.add(row)
             rows.append(row)
@@ -206,14 +217,14 @@ def finalize(reservation: CreditTransaction, used_files: int | None = None, note
         db.session.add(CreditTransaction(
             user_id=reservation.user_id, module=reservation.module, operation=reservation.operation,
             files_count=used, credits=charged, txn_type='deduction', status='completed',
-            operation_id=reservation.operation_id, reference=reservation.reference, balance_after=new_balance,
-            note=note))
+            operation_id=reservation.operation_id, reference=reservation.reference,
+            balance_before=new_balance - unused, balance_after=new_balance, note=note))
         if unused:
             db.session.add(CreditTransaction(
                 user_id=reservation.user_id, module=reservation.module, operation=reservation.operation,
                 files_count=files - used, credits=unused, txn_type='refund', status='completed',
                 operation_id=reservation.operation_id, reference=reservation.reference,
-                balance_after=new_balance, note='Refund for files that failed'))
+                balance_before=new_balance - unused, balance_after=new_balance, note='Refund for files that failed'))
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -233,7 +244,7 @@ def refund(reservation: CreditTransaction, reason: str = 'Operation failed') -> 
             user_id=reservation.user_id, module=reservation.module, operation=reservation.operation,
             files_count=reservation.files_count, credits=reservation.credits, txn_type='refund',
             status='completed', operation_id=reservation.operation_id, reference=reservation.reference,
-            balance_after=new_balance, note=(reason or '')[:255]))
+            balance_before=new_balance - reservation.credits, balance_after=new_balance, note=(reason or '')[:255]))
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -277,21 +288,68 @@ def adjust(user_id: int, delta: int, actor: str, note: str = '') -> CreditTransa
     row = CreditTransaction(
         user_id=user_id, module='admin', operation='admin_adjustment', files_count=0, credits=abs(delta),
         txn_type='adjustment', status='completed',
-        operation_id=f'adjustment:{user_id}:{_now():%Y%m%d%H%M%S%f}', balance_after=new_balance,
+        operation_id=f'adjustment:{user_id}:{_now():%Y%m%d%H%M%S%f}', balance_before=new_balance - delta,
+        balance_after=new_balance,
         note=(('Added' if delta > 0 else 'Removed') + (f': {note}' if note else ''))[:255], actor=actor[:120])
     db.session.add(row)
     db.session.commit()
     return row
 
 
+# ════════════════════════════════════════════════════════════ purchased credits
+def grant_purchase(user_id: int, credits: int, payment_id: int, reference: str, note: str) -> CreditTransaction:
+    """
+    Add bought credits as part of the caller's transaction (payments/service.py
+    commits it together with the payment status and the receipt).
+
+    UNIQUE(operation_id, txn_type) on 'payment:<id>' / 'purchase' means a payment
+    can add credits once: a second attempt raises IntegrityError on flush.
+    """
+    if not isinstance(credits, int) or credits <= 0:
+        raise CreditError('A purchase must add at least one credit.')
+    changed = db.session.execute(update(User).where(User.id == user_id)
+                                 .values(credit_balance=User.credit_balance + credits)).rowcount
+    if not changed:
+        raise CreditError('Account not found.')
+    new_balance = balance(user_id)
+    row = CreditTransaction(
+        user_id=user_id, module='purchase', operation='credit_purchase', files_count=0, credits=credits,
+        txn_type='purchase', status='completed', operation_id=f'payment:{payment_id}', reference=reference,
+        balance_before=new_balance - credits, balance_after=new_balance, payment_id=payment_id,
+        note=(note or '')[:255])
+    db.session.add(row)
+    db.session.flush()
+    _note_balance(user_id, new_balance)
+    return row
+
+
 # ════════════════════════════════════════════════════════════ display helpers
+def balance_change(row: CreditTransaction) -> int:
+    """How much this row moved the balance: positive added, negative taken, 0 for a deduction."""
+    if row.txn_type == 'reservation':
+        return -row.credits
+    if row.txn_type in ('refund', 'purchase'):
+        return row.credits
+    if row.txn_type == 'adjustment':
+        return row.credits if (row.note or '').startswith('Added') else -row.credits
+    return 0          # a deduction settles credits a reservation already took
+
+
 def describe(row: CreditTransaction) -> dict:
     op = RATES.get(row.operation)
-    sign = {'reservation': '−', 'deduction': '', 'refund': '+'}.get(row.txn_type, '')
+    sign = {'reservation': '−', 'deduction': '', 'refund': '+', 'purchase': '+'}.get(row.txn_type, '')
     if row.txn_type == 'adjustment':
         sign = '+' if (row.note or '').startswith('Added') else '−'
+    change = balance_change(row)
+    balance_before = row.balance_before
+    if balance_before is None and row.balance_after is not None:
+        balance_before = row.balance_after - change
     return {'id': row.id, 'module': MODULE_LABELS.get(row.module, row.module),
-            'operation': op.label if op else 'Admin adjustment', 'files': row.files_count,
+            'operation': op.label if op else OTHER_OPERATION_LABELS.get(row.operation, 'Admin adjustment'),
+            'files': row.files_count,
             'credits': row.credits, 'signed': f'{sign}{row.credits}', 'type': row.txn_type, 'status': row.status,
-            'operation_id': row.operation_id, 'reference': row.reference, 'balance_after': row.balance_after,
-            'note': row.note, 'actor': row.actor, 'created_at': row.created_at}
+            'type_label': TYPE_LABELS.get(row.txn_type, row.txn_type.title()),
+            'status_label': STATUS_LABELS.get(row.status, row.status.replace('_', ' ').title()),
+            'operation_id': row.operation_id, 'reference': row.reference, 'balance_before': balance_before,
+            'balance_after': row.balance_after, 'added': max(change, 0), 'deducted': max(-change, 0),
+            'payment_id': row.payment_id, 'note': row.note, 'actor': row.actor, 'created_at': row.created_at}

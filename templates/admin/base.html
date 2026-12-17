@@ -41,7 +41,7 @@
       <span>Dashboard</span>
     </a>
 
-    {% if _is_super or 'dealers' in _perms or 'kyc' in _perms or 'users' in _perms or 'vehicles' in _perms or 'customization' in _perms %}
+    {% if _is_super or 'dealers' in _perms or 'kyc' in _perms or 'vehicles' in _perms or 'customization' in _perms %}
     <div class="nav-group">
       <div class="nav-group-label">Management</div>
       {% if _is_super or 'dealers' in _perms %}
@@ -66,14 +66,6 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         </span>
         <span>KYC Auto Verify</span>
-      </a>
-      {% endif %}
-      {% if _is_super or 'users' in _perms %}
-      <a href="{{ url_for('admin.all_users') }}" class="nav-item {% if page=='users' %}active{% endif %}">
-        <span class="nav-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        </span>
-        <span>Users</span>
       </a>
       {% endif %}
       {% if _is_super or 'vehicles' in _perms %}
@@ -122,28 +114,29 @@
       {% endif %}
     </div>
     {% endif %}
+    {# One entry for everything about payments and credits. It opens Payment Overview, or for a
+       sub-admin without the "payments" permission the part they were already allowed to see. #}
+    {% set _pay_all = _is_super or 'payments' in _perms %}
+    {% set _pay_pkg = _pay_all or 'reports' in _perms %}
+    {% set _pay_credits = _is_super or 'dealers' in _perms %}
+    {% if _pay_all or _pay_pkg or _pay_credits %}
+    <div class="nav-group">
+      <a href="{{ url_for('admin_payments.overview') if _pay_all else (url_for('admin_payments.overview', tab='package') if _pay_pkg else url_for('admin_credits.accounts')) }}"
+         class="nav-item {% if page in ('payment_mgmt', 'payments', 'credits') %}active{% endif %}">
+        <span class="nav-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
+        </span>
+        <span>Payment &amp; Credit Management</span>
+      </a>
+    </div>
+    {% endif %}
+
       <a href="{{ url_for('admin.notifications') }}" class="nav-item {% if page=='notifications' %}active{% endif %}">
         <span class="nav-icon">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </span>
         <span>Notifications</span>
       </a>
-      {% if _is_super or 'reports' in _perms %}
-      <a href="{{ url_for('admin.payments') }}" class="nav-item {% if page=='payments' %}active{% endif %}">
-        <span class="nav-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-        </span>
-        <span>Payments</span>
-      </a>
-      {% endif %}
-      {% if _is_super or 'dealers' in _perms %}
-      <a href="{{ url_for('admin_credits.accounts') }}" class="nav-item {% if page=='credits' %}active{% endif %}">
-        <span class="nav-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
-        </span>
-        <span>Credits</span>
-      </a>
-      {% endif %}
       {% if _is_super or 'reports' in _perms %}
       <a href="{{ url_for('admin_detection_reports.dashboard') }}" class="nav-item {% if page=='detection_reports' %}active{% endif %}">
         <span class="nav-icon">
@@ -215,7 +208,7 @@
     <div class="topbar-right">
       <div class="search-box">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" placeholder="Search anything...">
+        <input type="search" id="globalSearch" placeholder="Search this page…" aria-label="Search this page" autocomplete="off">
       </div>
       <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle theme">☀️</button>
       <a href="{{ url_for('admin.notifications') }}" class="icon-btn notif-btn">

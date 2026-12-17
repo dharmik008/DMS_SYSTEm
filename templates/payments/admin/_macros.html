@@ -1,0 +1,7 @@
+{# Shared badges for the Payment & Credit Management pages. #}
+{% macro status_badge(status, label=None) -%}
+  <span class="badge {{ {'success': 'badge-green', 'failed': 'badge-red', 'pending': 'badge-orange', 'cancelled': 'badge-gray'}.get(status, 'badge-gray') }}">{{ label or status|title }}</span>
+{%- endmacro %}
+{% macro mode_badge(mode) -%}
+  {% if mode == 'DEMO' %}<span class="pm-demo-tag">DEMO</span>{% else %}<span class="pm-real-tag">REAL</span>{% endif %}
+{%- endmacro %}

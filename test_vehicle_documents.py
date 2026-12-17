@@ -148,7 +148,7 @@ def test_vehicle_and_customer_documents_are_saved_and_linked(app, dealer):
                            **aadhaar(1), **aadhaar(2, type='PAN Card', number='ABCDE1234F',
                                                     file=upload(PDF, 'pan.pdf')))
 
-    assert response.headers['Location'].endswith('/dealer/inventory')
+    assert '/studio/?add_vehicle=' in response.headers['Location']   # on to Caryanams Studio
     vehicle = saved_vehicle(app)
     with app.app_context():
         customer = db.session.get(Customer, vehicle['customer_id'])
@@ -190,7 +190,7 @@ def test_the_same_customer_is_reused_across_vehicles(app, dealer):
 def test_vehicle_without_documents_still_saves(app, dealer):
     response = add_vehicle(dealer, **{'vdoc-1-type': '', 'vdoc-1-name': ''})  # an untouched entry
 
-    assert response.headers['Location'].endswith('/dealer/inventory')
+    assert '/studio/?add_vehicle=' in response.headers['Location']   # on to Caryanams Studio
     assert saved_vehicle(app) is not None
     assert documents(app) == []
 

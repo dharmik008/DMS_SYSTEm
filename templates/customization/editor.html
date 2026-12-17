@@ -2,76 +2,93 @@
 {% block title %}Customize Website — {{ dealer.website_name or dealer.name }}{% endblock %}
 {% block page_title %}Customize Website{% endblock %}
 
+{# Every setting is one row: its exact name (and help) on the left, its control on the right. #}
 {% macro field_input(section, name, spec, value) %}
   {% set path = section.key ~ '.' ~ name %}
   {% set fid = 'cz-' ~ section.key ~ '-' ~ name %}
-  {% if spec.kind == 'bool' %}
-    <label class="cz-toggle" for="{{ fid }}">
-      <input type="checkbox" id="{{ fid }}" data-path="{{ path }}" data-kind="bool" {{ 'checked' if value }}>
-      <span>{{ spec.label }}</span>
-    </label>
-  {% elif spec.kind == 'menu' %}
-    <div class="cz-field">
-      <div class="cz-label">{{ spec.label }}</div>
-      <div class="cz-list" data-list="{{ path }}" data-list-kind="menu" data-icons="{{ 'yes' if spec.with_icons else 'no' }}">
+  {% set is_list = spec.kind in ('menu', 'social', 'order') %}
+  <div class="cz-setting{{ ' cz-setting-list' if is_list }}" data-setting="{{ path }}">
+    <div class="cz-setting-name">
+      {% if is_list or spec.kind == 'image' %}<span class="cz-label" id="{{ fid }}-label">{{ spec.label }}</span>
+      {% else %}<label class="cz-label" for="{{ fid }}">{{ spec.label }}</label>{% endif %}
+      {% if spec.help %}<small class="cz-help">{{ spec.help }}</small>{% endif %}
+    </div>
+    <div class="cz-setting-control">
+    {% if spec.kind == 'bool' %}
+      <label class="cz-switch">
+        <input type="checkbox" id="{{ fid }}" data-path="{{ path }}" data-kind="bool" {{ 'checked' if value }}>
+        <span class="cz-switch-track" aria-hidden="true"></span>
+        <span class="cz-switch-text" data-on="On" data-off="Off"></span>
+      </label>
+    {% elif spec.kind == 'menu' %}
+      <div class="cz-list" data-list="{{ path }}" data-list-kind="menu" data-icons="{{ 'yes' if spec.with_icons else 'no' }}" aria-labelledby="{{ fid }}-label">
         {% for item in value %}{{ menu_row(item, spec.with_icons) }}{% endfor %}
       </div>
       <button type="button" class="cz-btn cz-btn-light cz-add" data-add-to="{{ path }}"><i class="fas fa-plus"></i> Add custom link</button>
-      <div class="cz-error" data-error-for="{{ path }}"></div>
-    </div>
-  {% elif spec.kind == 'social' %}
-    <div class="cz-field">
-      <div class="cz-label">{{ spec.label }}</div>
-      <div class="cz-list" data-list="{{ path }}" data-list-kind="social">
+    {% elif spec.kind == 'social' %}
+      <div class="cz-list" data-list="{{ path }}" data-list-kind="social" aria-labelledby="{{ fid }}-label">
         {% for item in value %}{{ social_row(item) }}{% endfor %}
       </div>
       <button type="button" class="cz-btn cz-btn-light cz-add" data-add-to="{{ path }}"><i class="fas fa-plus"></i> Add social link</button>
-      <div class="cz-error" data-error-for="{{ path }}"></div>
-    </div>
-  {% else %}
-    <div class="cz-field">
-      <label class="cz-label" for="{{ fid }}">{{ spec.label }}</label>
-      {% if spec.kind == 'color' %}
-        <div class="cz-color">
-          <input type="color" value="{{ value or '#000000' }}" data-color-for="{{ fid }}" aria-label="{{ spec.label }} picker" {{ 'disabled' if not value }}>
-          <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="7" placeholder="{{ 'default' if spec.allow_empty else '#000000' }}">
-          {% if spec.allow_empty %}<button type="button" class="cz-link" data-clear="{{ fid }}">Use default</button>{% endif %}
-        </div>
-      {% elif spec.kind == 'choice' %}
-        <select id="{{ fid }}" data-path="{{ path }}">
-          {% for choice in spec.choices %}<option value="{{ choice }}" {{ 'selected' if choice == value }}>{{ choice if choice[0].isupper() else choice | capitalize }}</option>{% endfor %}
-        </select>
-      {% elif spec.kind == 'int' %}
-        <div class="cz-range">
-          <input type="range" id="{{ fid }}" data-path="{{ path }}" data-kind="int" min="{{ spec.minimum }}" max="{{ spec.maximum }}" value="{{ value }}">
-          <output for="{{ fid }}">{{ value }}</output>
-        </div>
-      {% elif spec.kind == 'textarea' %}
-        <textarea id="{{ fid }}" data-path="{{ path }}" maxlength="{{ spec.max_len }}" rows="3">{{ value }}</textarea>
-      {% elif spec.kind == 'image' %}
-        <div class="cz-image" data-image-slot="{{ spec.image_kind }}">
-          <input type="hidden" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}">
-          <div class="cz-image-thumb">{% if value %}<img src="{{ asset_url(value) }}" alt="">{% else %}<span>No image</span>{% endif %}</div>
-          <div class="cz-image-actions">
-            <label class="cz-btn cz-btn-light"><i class="fas fa-upload"></i> Upload
-              <input type="file" accept="image/jpeg,image/png,image/webp" data-upload-for="{{ fid }}" data-kind="{{ spec.image_kind }}" hidden>
-            </label>
-            <button type="button" class="cz-link" data-remove-image="{{ fid }}" {{ 'hidden' if not value }}>Remove</button>
+    {% elif spec.kind == 'order' %}
+      <div class="cz-list" data-list="{{ path }}" data-list-kind="order" aria-labelledby="{{ fid }}-label">
+        {% for key in value %}
+        <div class="cz-row cz-order-row" data-key="{{ key }}">
+          <div class="cz-row-move">
+            <button type="button" class="cz-icon-btn" data-move="-1" aria-label="Move {{ spec.labels[key] }} up"><i class="fas fa-chevron-up"></i></button>
+            <button type="button" class="cz-icon-btn" data-move="1" aria-label="Move {{ spec.labels[key] }} down"><i class="fas fa-chevron-down"></i></button>
           </div>
+          <div class="cz-row-body"><span class="cz-order-num"></span>{{ spec.labels[key] }}</div>
         </div>
-      {% elif spec.kind == 'icon' %}
-        <div class="cz-icon-input">
-          <i class="fas {{ value }}" data-icon-preview="{{ fid }}"></i>
-          <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}" placeholder="fa-star">
+        {% endfor %}
+      </div>
+    {% elif spec.kind == 'color' %}
+      {% set shown = value or spec.fallback or '#000000' %}
+      <div class="cz-color{{ ' is-default' if not value }}">
+        <span class="cz-swatch" style="--swatch:{{ shown }}">
+          <input type="color" value="{{ shown | lower }}" data-color-for="{{ fid }}" data-fallback="{{ spec.fallback | lower }}"
+                 aria-label="{{ spec.label }}: pick a colour" title="Click to pick a colour">
+        </span>
+        <input type="text" class="cz-hex" id="{{ fid }}" data-path="{{ path }}" value="{{ value | upper }}" maxlength="7"
+               spellcheck="false" autocomplete="off" inputmode="text"
+               placeholder="{{ (spec.fallback or '#000000') | upper }}" aria-describedby="{{ fid }}-state">
+        <span class="cz-color-state" id="{{ fid }}-state">{% if spec.allow_empty %}{{ 'Default' if not value else '' }}{% endif %}</span>
+        {% if spec.allow_empty %}<button type="button" class="cz-link cz-color-reset" data-clear="{{ fid }}" {{ 'hidden' if not value }}>Use default</button>{% endif %}
+      </div>
+    {% elif spec.kind == 'choice' %}
+      <select id="{{ fid }}" data-path="{{ path }}">
+        {% for choice in spec.choices %}<option value="{{ choice }}" {{ 'selected' if choice == value }}>{{ choice if choice[0].isupper() else choice | capitalize }}</option>{% endfor %}
+      </select>
+    {% elif spec.kind == 'int' %}
+      <div class="cz-range">
+        <input type="range" id="{{ fid }}" data-path="{{ path }}" data-kind="int" min="{{ spec.minimum }}" max="{{ spec.maximum }}" value="{{ value }}">
+        <output for="{{ fid }}">{{ value }}</output>
+      </div>
+    {% elif spec.kind == 'textarea' %}
+      <textarea id="{{ fid }}" data-path="{{ path }}" maxlength="{{ spec.max_len }}" rows="3">{{ value }}</textarea>
+    {% elif spec.kind == 'image' %}
+      <div class="cz-image" data-image-slot="{{ spec.image_kind }}">
+        <input type="hidden" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}">
+        <div class="cz-image-thumb">{% if value %}<img src="{{ asset_url(value) }}" alt="">{% else %}<span>No image</span>{% endif %}</div>
+        <div class="cz-image-actions">
+          <label class="cz-btn cz-btn-light"><i class="fas fa-upload"></i> Upload
+            <input type="file" accept="image/jpeg,image/png,image/webp" data-upload-for="{{ fid }}" data-kind="{{ spec.image_kind }}" aria-labelledby="{{ fid }}-label" hidden>
+          </label>
+          <button type="button" class="cz-link" data-remove-image="{{ fid }}" {{ 'hidden' if not value }}>Remove</button>
         </div>
-      {% else %}
-        <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}"
-               {% if spec.kind == 'url' %}placeholder="{inventory} or https://…"{% endif %}>
-      {% endif %}
-      {% if spec.help %}<small class="cz-help">{{ spec.help }}</small>{% endif %}
+      </div>
+    {% elif spec.kind == 'icon' %}
+      <div class="cz-icon-input">
+        <i class="fas {{ value }}" data-icon-preview="{{ fid }}"></i>
+        <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}" placeholder="fa-star">
+      </div>
+    {% else %}
+      <input type="text" id="{{ fid }}" data-path="{{ path }}" value="{{ value }}" maxlength="{{ spec.max_len }}"
+             {% if spec.kind == 'url' %}placeholder="{inventory} or https://…"{% endif %}>
+    {% endif %}
       <div class="cz-error" data-error-for="{{ path }}"></div>
     </div>
-  {% endif %}
+  </div>
 {% endmacro %}
 
 {% macro menu_row(item, with_icons) %}
@@ -153,7 +170,7 @@
   {% endif %}
   {% if audience == 'admin' and not dealer.website_name %}
   <div class="cz-alert cz-alert-action"><i class="fas fa-globe"></i>
-    <div>This dealer has no website name yet, so the mini-website has no address. Set one to preview and publish it.</div>
+    <div>This dealer has no website name yet, so the mini-website address uses the dealer's name. Set one to give it its own address.</div>
     <form method="post" action="{{ url_for('customization.admin_set_website_name', dealer_id=dealer.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="next" value="{{ request.path }}">
@@ -165,18 +182,22 @@
 
   <div class="cz-body">
     <div class="cz-panel">
-      <div class="cz-tabs" role="tablist">
+      <div class="cz-tabs" role="tablist" aria-label="Customization sections">
         {% for section in sections %}
+        {% if loop.first and audience == 'admin' %}<span class="cz-tabs-label">Mini website</span>{% endif %}
+        {% if section.admin_only and (loop.first or not loop.previtem.admin_only) %}<span class="cz-tabs-label">Dealer panel · admin only</span>{% endif %}
         <button type="button" role="tab" class="cz-tab {{ 'on' if loop.first }}" data-tab="{{ section.key }}"
                 aria-selected="{{ 'true' if loop.first else 'false' }}"><i class="fas {{ section.icon }}"></i><span>{{ section.title }}</span></button>
         {% endfor %}
       </div>
       {% for section in sections %}
       <section class="cz-section" data-section="{{ section.key }}" {{ 'hidden' if not loop.first }}>
-        <h3><i class="fas {{ section.icon }}"></i> {{ section.title }}</h3>
+        <h3><i class="fas {{ section.icon }}"></i> {{ section.title }}{% if section.admin_only %} <span class="cz-badge">Admin only</span>{% endif %}</h3>
         {% if section.note %}<p class="cz-note">{{ section.note }}</p>{% endif %}
-        {% if section.key in ('hero', 'header', 'footer', 'home') %}<p class="cz-help">Text can use {site_name}, {company_name} and {city}. Links can be a page: {home} {inventory} {deals} {about} {contact} {whatsapp}.</p>{% endif %}
+        {% if section.key in ('hero', 'header', 'footer', 'home', 'seo') %}<p class="cz-help cz-tokens">Text can use {site_name}, {company_name} and {city}. Links can be a page: {home} {inventory} {deals} {about} {contact} {whatsapp}.</p>{% endif %}
+        {% set ns = namespace(group=None) %}
         {% for name, spec in section.fields.items() %}
+          {% if spec.group and spec.group != ns.group %}{% set ns.group = spec.group %}<h4 class="cz-group">{{ spec.group }}</h4>{% endif %}
           {{ field_input(section, name, spec, state.settings[section.key][name]) }}
         {% endfor %}
       </section>
@@ -193,12 +214,12 @@
           <button type="button" data-device="820px" title="Tablet"><i class="fas fa-tablet-screen-button"></i></button>
           <button type="button" data-device="390px" title="Mobile"><i class="fas fa-mobile-screen"></i></button>
         </div>
-        <a class="cz-link" id="czOpen" href="{{ preview_urls.values() | first }}" target="_blank" rel="noopener">Open preview <i class="fas fa-up-right-from-square"></i></a>
+        <a class="cz-link" id="czOpen" href="{{ (preview_urls.values() | list | first) or '#' }}" target="_blank" rel="noopener">Open preview <i class="fas fa-up-right-from-square"></i></a>
       </div>
-      {% if not site_ok %}
-      <div class="cz-alert cz-alert-info">The public website preview needs a Pro plan and a website name{% if audience == 'admin' %} (see above){% else %} (My Website){% endif %}. The sidebar preview works now.</div>
+      {% if audience == 'admin' and not plan_ok %}
+      <div class="cz-alert cz-alert-info cz-preview-note">Preview only: visitors can open this mini-website once the dealer is on Pro.</div>
       {% endif %}
-      <div class="cz-frame-wrap"><iframe id="czFrame" title="Preview" src="{{ preview_urls.values() | first }}"></iframe></div>
+      <div class="cz-frame-wrap"><iframe id="czFrame" title="Preview" src="{{ (preview_urls.values() | list | first) or 'about:blank' }}"></iframe></div>
       <p class="cz-help">Preview shows your draft. Visitors see it only after you click Publish.</p>
     </div>
   </div>

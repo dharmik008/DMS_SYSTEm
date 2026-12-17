@@ -31,9 +31,9 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
-from . import ai_engine, config, damage_info, db, services, storage
+from . import ai_engine, config, damage_info, db, engine_audio, services, storage
 from .ai_engine import detector
-from .report import build_report
+from .report import build_report, damage_overview
 from credits import hooks as credit_hooks
 from credits import service as credits
 
@@ -59,6 +59,8 @@ CSRF_SESSION_KEY = "detection_csrf"
 
 _engine_lock = threading.Lock()
 _engine_started = False
+_models_ready = threading.Event()        # set once the AI models are loaded (or failed to load)
+MODEL_WAIT_SECONDS = 180
 
 
 # ============================================================ engine start (lazy)
@@ -75,13 +77,33 @@ def _ensure_engine() -> None:
             return
         db.init_db()
         services.recover_interrupted()
+        engine_audio.recover_interrupted()          # engine sound checks a restart cut off
         credit_hooks.settle_inspection_images()     # refund photos a restart interrupted
+        # The models load (and warm up) in the background, so the first page opens at once
+        # instead of waiting ~10 s. Anything that needs them waits: _wait_for_models().
+        if detector.ready:
+            _models_ready.set()
+        else:
+            _models_ready.clear()
+            threading.Thread(target=_load_models, daemon=True, name="detection-models").start()
+        _engine_started = True
+
+
+def _load_models() -> None:
+    try:
         detector.load()                  # YOLO damage model (load_error is shown on the page if it fails)
         ai_engine.car_locator.load()     # car finder (sirf car par focus)
-        _engine_started = True
         log.info("Detection Model ready: damage model %s, car focus %s",
                  "READY" if detector.ready else f"NOT LOADED ({detector.load_error})",
                  "ON" if ai_engine.car_locator.ready else "OFF")
+    finally:
+        _models_ready.set()
+    ai_engine.warm_up()                  # first real photo no longer pays the model's start-up cost
+
+
+def _wait_for_models() -> None:
+    """Upload / analyze right after a restart: wait for the models instead of reporting them missing."""
+    _models_ready.wait(MODEL_WAIT_SECONDS)
 
 
 # ============================================================ access
@@ -224,7 +246,7 @@ def dashboard():
     data = services.list_inspections(dealer_id, request.args.get("q", "").strip(), valid_status(),
                                      request.args.get("page", 1, type=int))
     return render_template("detection/dashboard.html", stats=services.user_stats(dealer_id),
-                           ai=detector.info(), **data)
+                           ai={**detector.info(), "loading": not _models_ready.is_set()}, **data)
 
 
 # ============================================================ inspections
@@ -301,6 +323,7 @@ def new_inspection():
         linked = _own_vehicle(dealer["id"], vehicle_id) if vehicle_id else None
         if vehicle_id and not linked:
             errors.append("Choose one of your inventory vehicles.")
+        audio_file, audio_raw = _engine_audio_upload(errors)
         if errors:
             for e in errors:
                 flash(e, "error")
@@ -324,9 +347,65 @@ def new_inspection():
             if data["notes"]:
                 db.execute("INSERT INTO notes(inspection_id,author_id,author_name,text,created_at) VALUES (?,?,?,?,?)",
                            (insp_id, dealer["id"], dealer.get("name") or "Dealer", data["notes"], db.now()))
+            if audio_raw:
+                engine_audio.save_upload(db.one("SELECT * FROM inspections WHERE id=?", (insp_id,)),
+                                         secure_filename(audio_file.filename) or "engine-audio.webm", audio_raw)
+                flash("Engine sound is being checked. The result appears on the Vehicle details tab.", "info")
             return redirect(url_for("detection.inspection_detail", insp_id=insp_id, tab="images"))
     return render_template("detection/new_inspection.html", form=form, FUELS=FUELS, TRANSMISSIONS=TRANSMISSIONS,
                            vehicles=_dealer_vehicles(dealer["id"]))
+
+
+def _engine_audio_upload(errors: list):
+    """The optional engine sound file of the form: (file, bytes), or (None, None). Problems go into errors."""
+    f = request.files.get("engine_audio")
+    if not f or not f.filename:
+        return None, None
+    if not engine_audio.allowed_file(f.filename):
+        errors.append("Engine sound: use an audio file (MP3, WAV, M4A) or a video (MP4, MOV, WEBM, 3GP).")
+        return None, None
+    raw = f.read()
+    if not raw:
+        errors.append("Engine sound: the file is empty.")
+        return None, None
+    if len(raw) > engine_audio.MAX_UPLOAD_BYTES:
+        errors.append(f"Engine sound: the file is bigger than {engine_audio.MAX_UPLOAD_MB:.0f} MB. "
+                      "Cut the video to the part where the engine is running.")
+        return None, None
+    return f, raw
+
+
+@detection_bp.post("/inspections/<int:insp_id>/engine-audio")
+def upload_engine_audio(insp_id):
+    insp = authorized_inspection(insp_id)
+    if insp.get("engine_status") in ("queued", "processing"):
+        flash("The engine sound is still being checked. Wait for it to finish.", "error")
+        return to_detail(insp_id)
+    errors = []
+    f, raw = _engine_audio_upload(errors)
+    if not raw and not errors:
+        errors.append("Choose an engine sound recording or record one.")
+    if errors:
+        for e in errors:
+            flash(e, "error")
+    else:
+        engine_audio.save_upload(insp, secure_filename(f.filename) or "engine-audio.webm", raw)
+        flash("Engine sound is being checked.", "info")
+    return to_detail(insp_id)
+
+
+@detection_bp.get("/inspections/<int:insp_id>/engine-audio")
+def engine_audio_file(insp_id):
+    insp = authorized_inspection(insp_id)
+    if not insp.get("engine_audio_path"):
+        abort(404)
+    try:
+        path = storage.full_path(insp["engine_audio_path"])
+    except ValueError:
+        abort(404)
+    if not path.exists():
+        abort(404)
+    return send_file(path, download_name=insp.get("engine_audio_name") or path.name, conditional=True)
 
 
 def authorized_inspection(insp_id: int) -> dict:
@@ -367,9 +446,18 @@ def inspection_detail(insp_id):
     return render_template(
         "detection/inspection_detail.html", insp=insp, tab=tab, images=images, completed=completed,
         dms=_dms_report_state(insp) if tab == "report" else None,
+        combined=_combined_state(insp) if tab == "report" else None,
+        ask_engine=tab == "report" and request.args.get("ask") == "engine",
+        overview=damage_overview(images) if tab == "report" else None,
         report_paid=credit_hooks.inspection_report_paid(insp_id),
+        image_cost={i["id"]: (IMAGE_CREDIT_RATE if n > credit_hooks.FREE_IMAGES_PER_INSPECTION
+                              and not credit_hooks.image_paid(i["id"]) else 0)
+                    for n, i in enumerate(images, start=1)} if tab == "images" else {},
+        FREE_IMAGES=credit_hooks.FREE_IMAGES_PER_INSPECTION,
         classes=classes, requested=requested, summary=services.build_summary(images),
         notes=services.load_notes(insp_id), all_detections=[{**d, "img": i} for i in completed for d in i["detections"]],
+        engine=engine_audio.summarize(engine_audio.load_result(insp) or {}) if tab == "vehicle" else None,
+        engine_available=engine_audio.available() if tab == "vehicle" else False,
         sel=sel, done_count=sum(1 for i in images if i["analysis_status"] in ("completed", "failed")),
         busy=any(i["analysis_status"] in ("processing", "queued") for i in images))
 
@@ -381,7 +469,7 @@ def inspection_status(insp_id):
     images = db.query("SELECT id, analysis_status, detection_count, error_message FROM images WHERE inspection_id=? ORDER BY id",
                       (insp_id,))
     credit_hooks.settle_inspection_images(_current_dealer()["id"])
-    return jsonify(status=insp["status"], total=len(images),
+    return jsonify(status=insp["status"], engine_status=insp.get("engine_status"), total=len(images),
                    done=sum(1 for i in images if i["analysis_status"] in ("completed", "failed")), images=images,
                    credit_balance=credits.balance(_current_dealer()["id"]))
 
@@ -395,6 +483,7 @@ def delete_inspection(insp_id):
     storage.remove_folder(f"original/{insp['inspection_code']}")
     storage.remove_folder(f"annotated/{insp['inspection_code']}")
     storage.remove_folder(f"enhanced/{insp['inspection_code']}")
+    storage.remove_folder(f"engine_audio/{insp['inspection_code']}")
     db.execute("DELETE FROM inspections WHERE id=?", (insp_id,))
     flash("Inspection deleted.", "info")
     return redirect(url_for("detection.dashboard"))
@@ -429,7 +518,7 @@ def upload_images(insp_id):
         flash(f"An inspection can hold at most {config.MAX_IMAGES_PER_INSPECTION} images.", "error")
         return to_detail(insp_id, tab="images")
 
-    accepted = 0
+    accepted = []
     for f in files:
         data = f.read()
         try:
@@ -439,13 +528,42 @@ def upload_images(insp_id):
             continue
         ext, mime = ("jpg", "image/jpeg") if fmt == "JPEG" else ("png", "image/png")
         key = storage.save(f"original/{insp['inspection_code']}/{uuid.uuid4()}.{ext}", data)
-        db.execute("INSERT INTO images(inspection_id,original_name,original_path,mime_type,size_bytes,width,height,created_at) "
-                   "VALUES (?,?,?,?,?,?,?,?)", (insp_id, f.filename[:120], key, mime, len(data), w, h, db.now()))
-        accepted += 1
+        accepted.append(db.execute(
+            "INSERT INTO images(inspection_id,original_name,original_path,mime_type,size_bytes,width,height,created_at) "
+            "VALUES (?,?,?,?,?,?,?,?)", (insp_id, f.filename[:120], key, mime, len(data), w, h, db.now())).id)
     if accepted:
         services.refresh_inspection(insp_id)
-        flash(f"{accepted} photo(s) uploaded. Click 'Analyze all pending' to run the AI.", "info")
+        _analyze_new_photos(insp_id, accepted)
     return to_detail(insp_id, tab="images")
+
+
+def _analyze_new_photos(insp_id: int, image_ids: list) -> None:
+    """Photos are analyzed as soon as they are added. Photos 1-10 are free, from the 11th 1 credit each."""
+    n = len(image_ids)
+    _wait_for_models()
+    if not detector.ready:
+        flash(f"{n} photo(s) uploaded, but the AI model is not loaded, so they were not analyzed yet. "
+              f"{detector.load_error or ''}".strip(), "error")
+        return
+    rows = db.query(f"SELECT id, analyzed_at FROM images WHERE inspection_id=? AND id IN ({','.join('?' * n)})",
+                    (insp_id, *image_ids))
+    paid = credit_hooks.chargeable_images(insp_id, rows)
+    try:
+        credit_hooks.reserve_inspection_images(_current_dealer()["id"], insp_id, paid)
+    except credits.CreditError as exc:
+        paid_ids = {r["id"] for r in paid}
+        free_ids = [i for i in image_ids if i not in paid_ids]
+        if free_ids:
+            services.queue_images(insp_id, free_ids)
+        flash(f"{n} photo(s) uploaded. {len(free_ids)} free photo(s) are being analyzed; {len(paid_ids)} photo(s) "
+              f"after the first {credit_hooks.FREE_IMAGES_PER_INSPECTION} need {IMAGE_CREDIT_RATE} credit each: "
+              f"{exc.message}", "error")
+        return
+    services.queue_images(insp_id, list(image_ids))
+    cost = len(paid) * IMAGE_CREDIT_RATE
+    flash(f"{n} photo(s) uploaded and being analyzed" +
+          (f": {len(paid)} photo(s) after the first {credit_hooks.FREE_IMAGES_PER_INSPECTION} × {IMAGE_CREDIT_RATE} = "
+           f"{cost} credit(s) reserved. Photos that fail are refunded." if paid else " (free).") , "info")
 
 
 @detection_bp.post("/inspections/<int:insp_id>/images/<int:image_id>/side")
@@ -500,22 +618,28 @@ def detection_zoom(insp_id, image_id, det_id):
 @detection_bp.post("/inspections/<int:insp_id>/images/<int:image_id>/analyze")
 def analyze_image(insp_id, image_id):
     img = authorized_image(insp_id, image_id)
+    _wait_for_models()
     if not detector.ready:
         flash(detector.load_error or "AI model is not loaded.", "error")
         return to_detail(insp_id, tab="images")
     dealer_id = _current_dealer()["id"]
     try:
-        reservation, = credit_hooks.reserve_inspection_images(dealer_id, insp_id, [img])
+        reservations = credit_hooks.reserve_inspection_images(dealer_id, insp_id, [img])
     except credits.CreditError as exc:
         flash(exc.message if not isinstance(exc, credits.DuplicateOperation)
               else "This image is already being analyzed.", "error")
         return to_detail(insp_id, tab="images")
     if not services.analyze_one(insp_id, image_id, ["pending", "completed", "failed"]):
-        credits.refund(reservation, "Image was already being analyzed")
+        for reservation in reservations:
+            credits.refund(reservation, "Image was already being analyzed")
         flash("This image is already being analyzed.", "error")
     else:
         charged, _refunded = credit_hooks.settle_inspection_images(dealer_id)
-        if charged:
+        status = db.one("SELECT analysis_status FROM images WHERE id=?", (image_id,))["analysis_status"]
+        if not reservations:
+            flash("Image analyzed (free)." if status == "completed" else "Analysis failed.",
+                  "info" if status == "completed" else "error")
+        elif charged:
             flash(f"Image analyzed: {charged} credits charged. Balance: {credits.balance(dealer_id)} credits.", "info")
         else:
             flash(f"Analysis failed, so no credits were charged. Balance: {credits.balance(dealer_id)} credits.", "error")
@@ -528,7 +652,7 @@ def analyze_all(insp_id):
     images = db.query("SELECT id, analysis_status FROM images WHERE inspection_id=?", (insp_id,))
     if any(i["analysis_status"] in ("processing", "queued") for i in images):
         flash("Analysis is already running for this inspection.", "error")
-    elif not detector.ready:
+    elif not (_wait_for_models() or detector.ready):
         flash(detector.load_error or "AI model is not loaded.", "error")
     else:
         force = request.form.get("force") == "true"
@@ -539,7 +663,7 @@ def analyze_all(insp_id):
             rows = db.query(f"SELECT id, analyzed_at FROM images WHERE inspection_id=? AND id IN "
                             f"({','.join('?' * len(ids))})", (insp_id, *ids))
             try:
-                credit_hooks.reserve_inspection_images(_current_dealer()["id"], insp_id, rows)
+                reservations = credit_hooks.reserve_inspection_images(_current_dealer()["id"], insp_id, rows)
             except credits.DuplicateOperation:
                 flash("Analysis is already running for this inspection.", "error")
                 return to_detail(insp_id, tab="images")
@@ -547,8 +671,9 @@ def analyze_all(insp_id):
                 flash(exc.message, "error")
                 return to_detail(insp_id, tab="images")
             services.queue_images(insp_id, ids)
-            flash(f"Analysis started for {len(ids)} image(s): {len(ids)} × {IMAGE_CREDIT_RATE} = "
-                  f"{len(ids) * IMAGE_CREDIT_RATE} credits reserved. Photos that fail are refunded.", "info")
+            flash(f"Analysis started for {len(ids)} image(s)" +
+                  (f": {len(reservations)} × {IMAGE_CREDIT_RATE} = {len(reservations) * IMAGE_CREDIT_RATE} credit(s) "
+                   "reserved. Photos that fail are refunded." if reservations else " (free)."), "info")
     return to_detail(insp_id, tab="images")
 
 
@@ -563,21 +688,76 @@ def report_pdf(insp_id):
     first_time = not credit_hooks.inspection_report_paid(insp_id)
     try:
         pdf = credit_hooks.charge_inspection_report(
-            dealer_id, insp_id,
-            lambda: build_report(insp, images, services.load_notes(insp_id), services.build_summary(images)))
+            dealer_id, insp_id, lambda: build_report(insp, images, services.load_notes(insp_id), with_engine=True))
     except credits.CreditError as exc:
         flash(exc.message if not isinstance(exc, credits.DuplicateOperation)
               else "The report is already being generated. Try again in a moment.", "error")
         return to_detail(insp_id, tab="report")
     if first_time:
-        flash(f"Report generated: {credits.RATES['inspection_report'].rate} credits charged. "
-              f"Balance: {credits.balance(dealer_id)} credits.", "info")
-    db.execute("UPDATE inspections SET report_generated_at=?, report_downloads=report_downloads+1 WHERE id=?",
-               (db.now(), insp_id))
+        flash(f"Report opened: {credits.RATES['inspection_report'].rate} credits charged. Downloading or viewing "
+              f"it again is free. Balance: {credits.balance(dealer_id)} credits.", "info")
+    db.execute("UPDATE inspections SET report_generated_at=COALESCE(report_generated_at, ?), "
+               "report_downloads=report_downloads+1 WHERE id=?", (db.now(), insp_id))
     insp = db.one("SELECT * FROM inspections WHERE id=?", (insp_id,))
     _auto_save_vehicle_report(insp)
-    return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=True,
+    return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=request.args.get("view") != "1",
                      download_name=f"{insp['inspection_code']}.pdf")
+
+
+# ============================================================ combined Detection + Engine report
+def _combined_state(insp: dict) -> dict:
+    """Report tab: this inspection's Engine results (combined reports) and Engine results that can be added."""
+    from credits import engine as engine_reports
+    dealer_id = _current_dealer()["id"]
+    return {"reports": engine_reports.for_inspection(dealer_id, insp["id"]),
+            "attachable": engine_reports.attachable(dealer_id), "kind_label": engine_reports.KINDS,
+            "status_labels": engine_reports.STATUS_LABELS}
+
+
+@detection_bp.post("/inspections/<int:insp_id>/report")
+def report_action(insp_id):
+    """
+    action=generate      generate and save the Detection Module report, then ask about the Engine Model
+    action=attach_engine include one of the dealer's Engine results in this inspection's combined report
+    """
+    insp = authorized_inspection(insp_id)
+    dealer_id = _current_dealer()["id"]
+    action = request.form.get("action", "")
+    if action == "generate":
+        images = services.load_images(insp_id)
+        if not any(i["analysis_status"] == "completed" for i in images):
+            flash("Analyze at least one image before generating a report.", "error")
+            return to_detail(insp_id, tab="report")
+        engine_status = insp.get("engine_status")
+        if engine_status in ("queued", "processing"):
+            flash("The engine sound is still being checked. Generate the report when it is done.", "error")
+            return to_detail(insp_id, tab="report")
+        skip_engine = request.form.get("skip_engine") == "1"
+        if engine_status != "completed" and not skip_engine:
+            return to_detail(insp_id, tab="report", ask="engine")      # no engine sound yet: ask first
+        db.execute("UPDATE inspections SET report_generated_at=? WHERE id=?", (db.now(), insp_id))
+        if credit_hooks.inspection_report_paid(insp_id):
+            flash("Report updated. Downloading or viewing it is free (already paid).", "info")
+        else:
+            flash(f"Report created" + (" (Detection + Engine)" if engine_status == "completed" else
+                                       " without engine sound") +
+                  f". Download or view it: {credits.RATES['inspection_report'].rate} credits the first time, "
+                  "free after that.", "info")
+        return to_detail(insp_id, tab="report")
+    if action == "attach_engine":
+        from credits import engine as engine_reports
+        report = engine_reports.find(dealer_id, request.form.get("engine_report", ""))
+        if report is None or report.status != "success":
+            flash("Choose one of your successful Engine Model results.", "error")
+        elif not engine_reports.link_inspection(report, insp):
+            flash(f"{report.report_code} is already part of the combined report of {report.inspection_code}.", "error")
+        else:
+            flash(f"Engine Model result {report.report_code} added. Combined report {report.combined_code} is ready "
+                  "to download.", "info")
+        if request.form.get("next") == "engine":
+            return redirect(url_for("engine.page", inspection=insp_id))
+        return to_detail(insp_id, tab="report")
+    abort(400, "Unknown report action.")
 
 
 # ============================================================ DMS vehicle report (detection_reports/)

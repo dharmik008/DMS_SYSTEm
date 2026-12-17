@@ -132,6 +132,10 @@ def create_app():
     # to True (and RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET env vars) to flip
     # subscription checkout over to the live gateway later.
     app.config['RAZORPAY_ENABLED'] = os.environ.get('RAZORPAY_ENABLED', 'False') == 'True'
+    # Gateway for credit-package payments (payments/gateway.py): 'demo' (default)
+    # moves no money. 'razorpay' is used only once RAZORPAY_ENABLED=True and real
+    # keys are set — until then checkout stays in demo mode.
+    app.config['PAYMENT_GATEWAY'] = os.environ.get('PAYMENT_GATEWAY', 'demo').strip().lower() or 'demo'
     # Admin-controlled switch for the "Use Free For Now" demo activation button.
     app.config['ALLOW_FREE_PLAN_ACTIVATION'] = os.environ.get('ALLOW_FREE_PLAN_ACTIVATION', 'True') == 'True'
     # ── v29 SaaS onboarding flow ───────────────────────────────────────────
@@ -253,6 +257,12 @@ def create_app():
     app.register_blueprint(engine_bp, url_prefix='/dealer/engine')
     app.register_blueprint(engine_api_bp, url_prefix='/api/engine-credits')
     app.register_blueprint(admin_credits_bp, url_prefix='/admin/credits')
+    from payments.routes import receipts_bp, wallet_bp                 # ← Credit Wallet, receipts
+    from payments.admin_routes import admin_payments_bp               # ← Payment & Credit Management
+    app.register_blueprint(wallet_bp, url_prefix='/dealer/wallet')
+    app.register_blueprint(receipts_bp, url_prefix='/dealer/receipts', name='dealer_receipts')
+    app.register_blueprint(receipts_bp, url_prefix='/account/receipts', name='account_receipts')
+    app.register_blueprint(admin_payments_bp, url_prefix='/admin/payment-management')
     import kyc_ai                                               # ← KYC automation (OCR checks on dealer KYC)
     kyc_ai.init_app(app)
     import lead_distribution                                    # ← automatic lead distribution (admin Leads page)
@@ -382,10 +392,47 @@ def create_app():
 
         seed_demo_data()
 
+        # Credit packages (first start only), then make sure every payment from
+        # the older payment tables is in the shared ledger with its receipt.
+        try:
+            from payments import packages as _packages, sources as _payment_sources
+            _packages.seed_defaults()
+            _payment_sources.reconcile_all()
+        except Exception:                      # a receipt check must never stop the app from starting
+            db.session.rollback()
+            log.exception('Payments start-up check failed; it runs again on the next start '
+                          'and from Admin → Payment & Credit Management → Receipts.')
+
         # Deals saved before the Purchase → Sale Trail kept a history get one
         # starting entry, so every deal reads as a single timeline.
         from utils.deal_history import start_tracking_existing_deals
         start_tracking_existing_deals()
+
+        # ── Migrate: Reassign display IDs (D1/D2, U1/U2, SA1/SA2) ───────────
+        try:
+            from sqlalchemy import text as _text
+            with db.engine.connect() as _conn:
+                if not _pg_column_exists(_conn, 'sub_admins', 'display_id'):
+                    _conn.execute(_text("ALTER TABLE sub_admins ADD COLUMN display_id TEXT"))
+                if not _pg_column_exists(_conn, 'users', 'display_id'):
+                    _conn.execute(_text("ALTER TABLE users ADD COLUMN display_id TEXT"))
+                for _role, _pfx in (('dealer', 'D'), ('user', 'U')):
+                    _rows = _conn.execute(_text(
+                        "SELECT id FROM users WHERE role=:role "
+                        "ORDER BY COALESCE(created_at, '1970-01-01'::timestamp), id"
+                    ), {"role": _role}).fetchall()
+                    for _i, _r in enumerate(_rows, 1):
+                        _conn.execute(_text("UPDATE users SET display_id=:d WHERE id=:i"),
+                                      {"d": f"{_pfx}{_i}", "i": _r[0]})
+                _sa_rows = _conn.execute(_text(
+                    "SELECT id FROM sub_admins ORDER BY COALESCE(created_at, '1970-01-01'::timestamp), id"
+                )).fetchall()
+                for _i, _r in enumerate(_sa_rows, 1):
+                    _conn.execute(_text("UPDATE sub_admins SET display_id=:d WHERE id=:i"),
+                                  {"d": f"SA{_i}", "i": _r[0]})
+                _conn.commit()
+        except Exception:
+            pass
 
     from db import user_get_by_id
 
@@ -410,6 +457,19 @@ def create_app():
             CAR_COLORS=CAR_COLORS,
             color_options=color_options,
             normalise_color=normalise_color,
+        )
+
+    # ── Make / year / document-type dropdowns — same idea as colours ──────
+    @app.context_processor
+    def inject_car_makes():
+        from utils.car_makes import (CAR_MAKES, document_type_options,
+                                     make_options, normalise_make, year_options)
+        return dict(
+            CAR_MAKES=CAR_MAKES,
+            make_options=make_options,
+            normalise_make=normalise_make,
+            year_options=year_options,
+            document_type_options=document_type_options,
         )
 
     # ── Status dropdowns — one option list per status field ───────────────
@@ -545,5 +605,12 @@ def create_app():
 
 
 if __name__ == '__main__':
+    # Load .env.local and .env before building the app, the same way run.py
+    # does, so `python app.py` sees DATABASE_URL, MONGO_URI and the rest.
+    # Real environment variables still win.
+    from dotenv import load_dotenv
+    _root = Path(__file__).resolve().parent
+    load_dotenv(_root / '.env.local', override=False)
+    load_dotenv(_root / '.env', override=False)
     app = create_app()
     app.run(debug=True, port=5000)

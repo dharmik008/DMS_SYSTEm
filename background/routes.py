@@ -81,6 +81,9 @@ background_bp = Blueprint('background', __name__,
 class StudioImage(db.Model):
     __tablename__ = 'studio_image'
     id                = db.Column(db.String(50),  primary_key=True)
+    # The dealer who uploaded it. Studio routes only ever serve a dealer their
+    # own images (_own_image); rows from before this column have no owner.
+    dealer_id         = db.Column(db.Integer, index=True)
     filename          = db.Column(db.String(255))
     car_name          = db.Column(db.String(255))
     original_path     = db.Column(db.String(500))
@@ -98,6 +101,7 @@ class StudioImage(db.Model):
 class StudioCreditLog(db.Model):
     __tablename__ = 'studio_credit_log'
     id        = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    dealer_id = db.Column(db.Integer, index=True)
     action    = db.Column(db.String(100))
     cost      = db.Column(db.Integer, default=0)
     timestamp = db.Column(db.DateTime, default=_now_ist)
@@ -119,6 +123,54 @@ def _custom_bg_folder():
     folder = os.path.join(current_app.root_path, 'static', 'custom_bgs')
     os.makedirs(folder, exist_ok=True)
     return folder
+
+
+# ─── Ownership ────────────────────────────────────────────────────────────────
+# Every dealer shares the studio_image table, so each lookup goes through these:
+# another dealer's image (or vehicle photo) is simply "not found".
+
+def _own_image(image_id):
+    """The signed-in dealer's Studio image, or None."""
+    if not image_id or not isinstance(image_id, (str, int)):
+        return None
+    car = db.session.get(StudioImage, str(image_id))
+    if car is None or car.dealer_id != g.user['id']:
+        return None
+    return car
+
+
+def _own_frames(car):
+    """The 360° set `car` belongs to (only the owner's frames), in order."""
+    if not car.session_group:
+        return [car]
+    return (StudioImage.query.filter_by(session_group=car.session_group, dealer_id=car.dealer_id)
+            .order_by(StudioImage.frame_order.asc()).all())
+
+
+def _own_vehicle_image(vi_id):
+    """A VehicleImage on one of the signed-in dealer's vehicles, or None."""
+    from models import Vehicle, VehicleImage
+    try:
+        vi = db.session.get(VehicleImage, int(vi_id))
+    except (TypeError, ValueError):
+        return None
+    if vi is None:
+        return None
+    vehicle = db.session.get(Vehicle, vi.vehicle_id)
+    return vi if vehicle is not None and vehicle.dealer_id == g.user['id'] else None
+
+
+def _custom_bg_file(path):
+    """`path` if it is a file in the custom backgrounds folder, else None.
+
+    The browser sends this path back, so it must not name any other file."""
+    if not path or not isinstance(path, str):
+        return None
+    folder = os.path.realpath(_custom_bg_folder())
+    full = os.path.realpath(path)
+    if os.path.dirname(full) != folder or not os.path.isfile(full):
+        return None
+    return full
 
 
 # ─── Main Studio Page ─────────────────────────────────────────────────────────
@@ -169,7 +221,7 @@ def direct_upload_no_bg():
                 continue
 
             car = StudioImage(
-                id=uid, filename=fname,
+                id=uid, dealer_id=g.user['id'], filename=fname,
                 car_name=os.path.splitext(f.filename)[0],
                 original_path=path,
                 nobg_path=None, status='uploaded',
@@ -210,7 +262,7 @@ def direct_upload_no_bg():
 @feature_required('studio')
 @studio_credits.remove_bg   # credits (credits/studio.py)
 def remove_bg_route(image_id):
-    car  = StudioImage.query.get(image_id)
+    car  = _own_image(image_id)
     if car is None:
         return jsonify({'error': 'Image not found'}), 404
     data = request.get_json(silent=True) or {}
@@ -249,7 +301,7 @@ def remove_bg_route(image_id):
     car.status             = 'bg_removed' if bg_removed else 'uploaded'
     car.bg_removal_method  = method
     car.bg_removal_quality = quality
-    db.session.add(StudioCreditLog(action=f'BG Removal [{method}]', cost=0))
+    db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'BG Removal [{method}]', cost=0))
     db.session.commit()
 
     return jsonify({
@@ -280,7 +332,7 @@ def remove_bg_batch():
         return jsonify({'error': 'No image IDs provided'}), 400
 
     processed_folder = _processed_folder()
-    cars = {cid: StudioImage.query.get(cid) for cid in ids}
+    cars = {cid: _own_image(cid) for cid in ids}
 
     def _process_one(args):
         car_id, orig_path = args
@@ -314,7 +366,9 @@ def remove_bg_batch():
         except Exception as e:
             return {'id': car_id, 'error': str(e), 'success': False}
 
-    task_args = [(cid, cars[cid].original_path) for cid in ids if cid in cars]
+    task_args = [(cid, car.original_path) for cid, car in cars.items() if car is not None]
+    if not task_args:
+        return jsonify({'error': 'Images not found'}), 404
     results   = []
     with ThreadPoolExecutor(max_workers=min(len(task_args), 4)) as ex:
         futs = {ex.submit(_process_one, a): a[0] for a in task_args}
@@ -332,7 +386,7 @@ def remove_bg_batch():
                 car.status             = 'bg_removed' if res.get('bg_removed') else 'uploaded'
                 car.bg_removal_method  = res.get('method', 'auto')
                 car.bg_removal_quality = quality
-                db.session.add(StudioCreditLog(action=f'Batch BG [{res.get("method")}]', cost=0))
+                db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'Batch BG [{res.get("method")}]', cost=0))
     db.session.commit()
 
     done = sum(1 for r in results if r.get('success'))
@@ -346,7 +400,7 @@ def remove_bg_batch():
 @feature_required('studio')
 @studio_credits.apply_bg   # credits (credits/studio.py)
 def apply_bg_route(image_id):
-    car  = StudioImage.query.get(image_id)
+    car  = _own_image(image_id)
     if car is None:
         return jsonify({'error': 'Image not found'}), 404
     data = request.json or {}
@@ -391,7 +445,7 @@ def apply_bg_route(image_id):
                 car.status             = 'bg_removed'
                 car.bg_removal_method  = method
                 car.bg_removal_quality = quality
-                db.session.add(StudioCreditLog(action=f'Auto BG [{method}]', cost=0))
+                db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'Auto BG [{method}]', cost=0))
                 auto_removed = True
         except Exception as e:
             print(f'Auto BG remove failed: {e}')
@@ -427,8 +481,8 @@ def apply_bg_route(image_id):
     else:
         bg_rgb = None
         bg_image_path = None
-        if custom_bg_path and os.path.exists(custom_bg_path):
-            bg_image_path = custom_bg_path
+        if _custom_bg_file(custom_bg_path):
+            bg_image_path = _custom_bg_file(custom_bg_path)
         elif bg_id == 'custom' and custom_color:
             bg_rgb = hex_to_rgb(custom_color)
         else:
@@ -447,7 +501,7 @@ def apply_bg_route(image_id):
     result.save(out_path, 'JPEG', quality=95)
     car.processed_path = out_path
     car.status         = 'completed'
-    db.session.add(StudioCreditLog(action=f'Apply Background [{bg_used}]', cost=0))
+    db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'Apply Background [{bg_used}]', cost=0))
     db.session.commit()
 
     return jsonify({
@@ -491,8 +545,8 @@ def apply_to_all():
             if found:
                 tint_color = hex_to_rgb(found['color'])
     else:
-        if custom_bg_path and os.path.exists(custom_bg_path):
-            bg_image_path = custom_bg_path
+        if _custom_bg_file(custom_bg_path):
+            bg_image_path = _custom_bg_file(custom_bg_path)
         elif bg_id == 'custom' and custom_color:
             bg_rgb = hex_to_rgb(custom_color)
         else:
@@ -501,7 +555,7 @@ def apply_to_all():
             bg_rgb  = hex_to_rgb(found['color']) if found else (255, 255, 255)
 
     pf   = _processed_folder()
-    cars = {cid: StudioImage.query.get(cid) for cid in ids}
+    cars = {cid: _own_image(cid) for cid in ids}
 
     def _process_one(cid):
         car = cars.get(cid)
@@ -572,7 +626,7 @@ def apply_to_all():
                 car.nobg_path = info['nobg']
             car.processed_path = info['proc']
             car.status         = 'completed'
-            db.session.add(StudioCreditLog(action='Bulk Process', cost=0))
+            db.session.add(StudioCreditLog(dealer_id=g.user['id'], action='Bulk Process', cost=0))
             done += 1
     db.session.commit()
     return jsonify({'done': done, 'total': len(ids)})
@@ -632,7 +686,7 @@ def static_bg_thumb():
 @_studio_dealer_required
 @feature_required('studio')
 def get_gallery():
-    cars = StudioImage.query.filter_by(in_gallery=True)\
+    cars = StudioImage.query.filter_by(in_gallery=True, dealer_id=g.user['id'])\
                 .order_by(StudioImage.created_at.desc()).all()
     return jsonify([{
         'id': c.id, 'car_name': c.car_name, 'status': c.status,
@@ -650,8 +704,8 @@ def get_gallery():
 @_studio_dealer_required
 @feature_required('studio')
 def save_gallery():
-    for cid in request.json.get('ids', []):
-        car = StudioImage.query.get(cid)
+    for cid in (request.get_json(silent=True) or {}).get('ids') or []:
+        car = _own_image(cid)
         if car:
             car.in_gallery = True
     db.session.commit()
@@ -676,7 +730,7 @@ def save_to_inventory():
         if not image_id or not vehicle_id:
             return jsonify({'error': 'image_id and vehicle_id are required'}), 400
 
-        car = StudioImage.query.get(image_id)
+        car = _own_image(image_id)
         if not car:
             return jsonify({'error': 'Studio image not found'}), 404
 
@@ -686,8 +740,11 @@ def save_to_inventory():
             return jsonify({'error': 'No processed image found. Apply a background in Studio first, or just remove background.'}), 400
 
         from models import Vehicle
-        vehicle = Vehicle.query.get(int(vehicle_id))
-        if not vehicle:
+        try:
+            vehicle = db.session.get(Vehicle, int(vehicle_id))
+        except (TypeError, ValueError):
+            vehicle = None
+        if not vehicle or vehicle.dealer_id != g.user['id']:
             return jsonify({'error': f'Vehicle {vehicle_id} not found'}), 404
 
         # Copy into uploads folder with a unique filename
@@ -753,7 +810,9 @@ def save_to_inventory():
 @_studio_dealer_required
 @feature_required('studio')
 def delete_gallery(image_id):
-    car = StudioImage.query.get(image_id)
+    car = _own_image(image_id)
+    if car is None:
+        return jsonify({'error': 'Image not found'}), 404
     for p in [car.original_path, car.nobg_path, car.processed_path]:
         if p and os.path.exists(p):
             try:
@@ -771,7 +830,9 @@ def delete_gallery(image_id):
 @_studio_dealer_required
 @feature_required('studio')
 def download_image(image_id):
-    car  = StudioImage.query.get(image_id)
+    car  = _own_image(image_id)
+    if car is None:
+        return jsonify({'error': 'Image not found'}), 404
     path = car.processed_path or car.original_path
     if not path or not os.path.exists(path):
         return jsonify({'error': 'File not found'}), 404
@@ -785,11 +846,10 @@ def download_image(image_id):
 @_studio_dealer_required
 @feature_required('studio')
 def car_360_view(image_id):
-    car = StudioImage.query.get(image_id)
+    car = _own_image(image_id)
     if car is None:
         return jsonify({'error': 'Image not found'}), 404
-    frames = StudioImage.query.filter_by(session_group=car.session_group)\
-                 .order_by(StudioImage.frame_order.asc()).all() if car.session_group else [car]
+    frames = _own_frames(car)
     result = []
     for f in frames:
         url = (_static_url(f.processed_path)
@@ -837,13 +897,11 @@ def save_360_to_vehicle():
         return jsonify({'error': 'Vehicle not found'}), 404
 
     image_id = data.get('image_id')
-    car = StudioImage.query.get(image_id) if image_id else None
+    car = _own_image(image_id) if image_id else None
     if car is None:
         return jsonify({'error': 'Studio image not found'}), 404
 
-    frames = (StudioImage.query.filter_by(session_group=car.session_group)
-              .order_by(StudioImage.frame_order.asc()).all()
-              if car.session_group else [car])
+    frames = _own_frames(car)
     sources = [path for path in map(_best_frame_path, frames) if path is not None]
     if len(sources) < MIN_SPIN_FRAMES:
         return jsonify({'error': f'A 360° view needs at least {MIN_SPIN_FRAMES} photos in the set. '
@@ -892,18 +950,27 @@ def upload_360_video():
         choices = ', '.join(map(str, FRAME_COUNT_CHOICES))
         return jsonify({'error': f'Frame count must be one of {choices}.'}), 400
 
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        video_path = Path(tmp_dir) / f'walkaround{Path(video.filename).suffix.lower()}'
+        video.save(video_path)
+        try:
+            results = studio_frames_from_video(video_path, Path(video.filename).stem, frame_count)
+        except SpinVideoError as exc:
+            return jsonify({'error': str(exc)}), 422
+    return jsonify(results)
+
+
+def studio_frames_from_video(video_path: Path, car_name: str, frame_count: int) -> list:
+    """Split a walkaround video into one Studio 360° set; returns the upload JSON rows.
+
+    Raises SpinVideoError when frames can't be taken from the video.
+    """
     session_group = str(uuid.uuid4())[:12]
-    car_name = Path(video.filename).stem
     upload_folder = _upload_folder()
     results, saved_paths = [], []
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
-        video_path = tmp_path / f'walkaround{Path(video.filename).suffix.lower()}'
-        video.save(video_path)
-        try:
-            raw_frames = extract_spin_frames(video_path, tmp_path, 'frame', frame_count)
-        except SpinVideoError as exc:
-            return jsonify({'error': str(exc)}), 422
+        raw_frames = extract_spin_frames(video_path, tmp_path, 'frame', frame_count)
 
         try:
             for order, raw_frame in enumerate(raw_frames):
@@ -917,7 +984,7 @@ def upload_360_video():
                                                 max_size=SPIN_FRAME_MAX_SIZE)
                 saved_paths.append(Path(upload_folder) / fname)
                 db.session.add(StudioImage(
-                    id=uid, filename=fname, car_name=car_name,
+                    id=uid, dealer_id=g.user['id'], filename=fname, car_name=car_name,
                     original_path=str(saved_paths[-1]), nobg_path=None, status='uploaded',
                     bg_removal_method='none', bg_removal_quality='standard',
                     session_group=session_group, frame_order=order,
@@ -935,7 +1002,7 @@ def upload_360_video():
             for path in saved_paths:
                 path.unlink(missing_ok=True)
             raise
-    return jsonify(results)
+    return results
 
 
 # ─── 360° Background Blur ─────────────────────────────────────────────────────
@@ -957,7 +1024,7 @@ def blur_360_frame(image_id):
     The Studio sends the frames of a set one by one, so it can show progress:
     cutting out the car takes the AI a couple of seconds per frame.
     """
-    car = StudioImage.query.get(image_id)
+    car = _own_image(image_id)
     if car is None:
         return jsonify({'error': 'Image not found'}), 404
     if not car.original_path or not os.path.isfile(car.original_path):
@@ -982,7 +1049,7 @@ def blur_360_frame(image_id):
 
     car.processed_path = out_path
     car.status = 'completed'
-    db.session.add(StudioCreditLog(action=f'Blur 360° Background [{method}]', cost=0))
+    db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'Blur 360° Background [{method}]', cost=0))
     db.session.commit()
     return jsonify({
         'id': car.id,
@@ -1017,7 +1084,7 @@ def _car_cutout(car, quality, engine):
     car.status = 'bg_removed'
     car.bg_removal_method = method
     car.bg_removal_quality = quality
-    db.session.add(StudioCreditLog(action=f'BG Removal [{method}]', cost=0))
+    db.session.add(StudioCreditLog(dealer_id=g.user['id'], action=f'BG Removal [{method}]', cost=0))
     return cutout, method
 
 
@@ -1049,8 +1116,12 @@ def _has_blurred_background(image):
 @_studio_dealer_required
 @feature_required('studio')
 def watermark_route(image_id):
-    car = StudioImage.query.get(image_id)
+    car = _own_image(image_id)
+    if car is None:
+        return jsonify({'error': 'Image not found'}), 404
     src = car.processed_path or car.nobg_path or car.original_path
+    if not src or not os.path.isfile(src):
+        return jsonify({'error': 'The image file is missing'}), 404
     img = Image.open(src).convert('RGB')
     W, H    = img.size
     canvas  = img.convert('RGBA')
@@ -1072,7 +1143,7 @@ def watermark_route(image_id):
 @_studio_dealer_required
 @feature_required('studio')
 def resize_route(image_id):
-    car  = StudioImage.query.get(image_id)
+    car  = _own_image(image_id)
     if car is None:
         return jsonify({'error': 'Image not found'}), 404
     data = request.json or {}
@@ -1094,7 +1165,7 @@ def resize_route(image_id):
 @_studio_dealer_required
 @feature_required('studio')
 def credit_logs():
-    logs = StudioCreditLog.query.order_by(StudioCreditLog.timestamp.desc()).limit(100).all()
+    logs = StudioCreditLog.query.filter_by(dealer_id=g.user['id']).order_by(StudioCreditLog.timestamp.desc()).limit(100).all()
     return jsonify([{'action': l.action, 'cost': l.cost,
                      'time': l.timestamp.isoformat()} for l in logs])
 
@@ -1111,7 +1182,7 @@ def credit_logs():
 def mask_editor_load(vi_id):
     """Return base64 of a VehicleImage so the mask editor can show it."""
     from models import VehicleImage
-    vi = VehicleImage.query.get(vi_id)
+    vi = _own_vehicle_image(vi_id)
     if not vi:
         return jsonify({'error': 'Image not found'}), 404
     path = os.path.join(current_app.root_path, 'static', 'images', 'uploads', vi.filename)
@@ -1144,7 +1215,7 @@ def mask_editor_upload():
     vi_id = request.form.get('vi_id')
     if not vi_id:
         return jsonify({'error': 'vi_id required'}), 400
-    vi = VehicleImage.query.get(int(vi_id))
+    vi = _own_vehicle_image(vi_id)
     if not vi:
         return jsonify({'error': 'VehicleImage not found'}), 404
 
@@ -1161,7 +1232,7 @@ def mask_editor_upload():
     shutil.copy2(src_path, dest)
 
     car = StudioImage(
-        id=uid, filename=fname,
+        id=uid, dealer_id=g.user['id'], filename=fname,
         car_name=vi.filename,
         original_path=dest,
         nobg_path=None, status='uploaded',
@@ -1196,11 +1267,11 @@ def mask_editor_save_back():
     if not studio_id or not vi_id:
         return jsonify({'error': 'studio_id and vi_id required'}), 400
 
-    car = StudioImage.query.get(studio_id)
+    car = _own_image(studio_id)
     if not car:
         return jsonify({'error': 'Studio record not found'}), 404
 
-    vi = VehicleImage.query.get(int(vi_id))
+    vi = _own_vehicle_image(vi_id)
     if not vi:
         return jsonify({'error': 'VehicleImage not found'}), 404
 
@@ -1247,7 +1318,7 @@ def mask_editor_save_back():
 def studio_detect_plate(studio_id):
     """Detect license plate on a StudioImage and return bounding box."""
     from .utils import detect_number_plate
-    car = StudioImage.query.get(studio_id)
+    car = _own_image(studio_id)
     if not car:
         return jsonify({'detected': False, 'message': 'Studio image not found'}), 404
     path = car.original_path
@@ -1274,7 +1345,7 @@ def studio_detect_plate(studio_id):
 def studio_process_car(studio_id):
     """One-click: plate remove + BG remove + showroom BG. Returns processed image URL."""
     from .utils import process_plate_and_background
-    car = StudioImage.query.get(studio_id)
+    car = _own_image(studio_id)
     if not car:
         return jsonify({'success': False, 'message': 'Studio image not found'}), 404
     data = request.get_json(silent=True) or {}
@@ -1359,7 +1430,7 @@ def studio_process_car(studio_id):
 def studio_download_inline(studio_id):
     """Serve processed studio image inline (for canvas operations in mask editor)."""
     from flask import make_response
-    car = StudioImage.query.get(studio_id)
+    car = _own_image(studio_id)
     if not car:
         return jsonify({'error': 'not found'}), 404
     path = car.processed_path or car.original_path
@@ -1370,3 +1441,7 @@ def studio_download_inline(studio_id):
         return resp
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# Add Vehicle → Studio → back to the vehicle (registers its routes on background_bp).
+from . import vehicle_flow  # noqa: E402,F401

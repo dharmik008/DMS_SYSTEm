@@ -441,6 +441,8 @@ def activate_plan_for_dealer(dealer_id, plan, *, price=0, payment_method='Demo',
     - writes the DealerSubscription + DealerPayment audit rows
     - syncs the legacy User.subscription_* columns (feature gating reads them)
     - commits once
+    - then records a paid activation in the shared payment ledger, which
+      issues its receipt (free activations are not payments: no receipt)
 
     Because the row is in the database, the plan survives logout, a new
     browser, a different device and a server restart.
@@ -469,7 +471,7 @@ def activate_plan_for_dealer(dealer_id, plan, *, price=0, payment_method='Demo',
     db.session.add(sub)
     db.session.flush()                 # need sub.id for the payment row
 
-    db.session.add(DealerPayment(
+    payment = DealerPayment(
         dealer_id=dealer_id,
         subscription_id=sub.id,
         amount=int(price or 0),
@@ -477,7 +479,8 @@ def activate_plan_for_dealer(dealer_id, plan, *, price=0, payment_method='Demo',
         payment_status=payment_status,
         transaction_id=transaction_id,
         notes=notes or f'{dealer_name or "Dealer"} activated {plan_key} via {payment_method}.',
-    ))
+    )
+    db.session.add(payment)
 
     # keep legacy columns in sync — subscription_features.py reads them
     try:
@@ -492,4 +495,10 @@ def activate_plan_for_dealer(dealer_id, plan, *, price=0, payment_method='Demo',
             u.subscription_status = 'active'
 
     db.session.commit()
+
+    # Shared payment ledger + receipt (payments/sources.py). A paid activation
+    # is already committed above, so a problem here is logged and healed by the
+    # start-up reconcile instead of undoing the plan.
+    from payments.sources import safe_sync, sync_subscription_payment
+    safe_sync(sync_subscription_payment, payment)
     return sub

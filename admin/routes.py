@@ -21,6 +21,7 @@ def _now_ist():
     return datetime.now(_IST).replace(tzinfo=None)
 import csv
 import hmac
+from utils.search import apply_search, contains_any, text_matches
 import os
 import random
 
@@ -769,144 +770,9 @@ def api_delete_kyc_review(review_id):
 
 
 # ─── Users ────────────────────────────────────────────────────────────────────
-
-@admin_bp.route('/users')
-@require_permission('users')
-def all_users():
-    from models import User
-    users = User.query.filter_by(role='user').order_by(
-        User.created_at.desc()).all()
-
-    # Export support
-    export_fmt = request.args.get('export', '').strip()
-    if export_fmt in ('csv', 'xlsx'):
-        headers_row = ['ID', 'Name', 'Email', 'Phone', 'City', 'Status', 'Joined']
-        rows_data = []
-        for u in users:
-            rows_data.append([
-                u.display_id or ('U' + str(u.id)),
-                u.name,
-                u.email,
-                u.phone or '',
-                u.city or '',
-                'Active' if u.is_active else 'Blocked',
-                u.created_at.strftime('%Y-%m-%d') if u.created_at else ''
-            ])
-        if export_fmt == 'xlsx':
-            try:
-                import openpyxl
-                from openpyxl.styles import Font, PatternFill, Alignment
-                wb = openpyxl.Workbook()
-                ws = wb.active
-                ws.title = 'Users'
-                header_fill = PatternFill('solid', fgColor='0369A1')
-                header_font = Font(bold=True, color='FFFFFF')
-                ws.append(headers_row)
-                for cell in ws[1]:
-                    cell.fill = header_fill
-                    cell.font = header_font
-                    cell.alignment = Alignment(horizontal='center')
-                for row in rows_data:
-                    ws.append(row)
-                for col in ws.columns:
-                    max_len = max((len(str(c.value or '')) for c in col), default=10)
-                    ws.column_dimensions[col[0].column_letter].width = min(max_len + 4, 40)
-                buf = io.BytesIO()
-                wb.save(buf)
-                buf.seek(0)
-                output = make_response(buf.read())
-                output.headers['Content-Disposition'] = 'attachment; filename=users_export.xlsx'
-                output.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                return output
-            except ImportError:
-                flash('openpyxl is required for Excel export.', 'error')
-                return redirect(url_for('admin.all_users'))
-        else:
-            si = io.StringIO()
-            cw = csv.writer(si)
-            cw.writerow(headers_row)
-            for row in rows_data:
-                cw.writerow(row)
-            output = make_response(si.getvalue())
-            output.headers['Content-Disposition'] = 'attachment; filename=users_export.csv'
-            output.headers['Content-type'] = 'text/csv'
-            return output
-
-    return render_template('admin/users.html', users=users, page='users')
-
-
-@admin_bp.route('/users/add', methods=['GET', 'POST'])
-@require_permission('users')
-def add_user():
-    from models import User
-    from extensions import db
-    from werkzeug.security import generate_password_hash
-    if request.method == 'POST':
-        name = request.form.get('name', '').strip()
-        email = request.form.get('email', '').strip()
-        phone = request.form.get('phone', '').strip()
-        city = request.form.get('city', '').strip()
-        password = request.form.get('password', 'user123').strip()
-        is_active = request.form.get('is_active', '1') == '1'
-
-        if not name or not email:
-            flash('Name and email are required.', 'error')
-            return render_template('admin/add_user.html', form=request.form, page='users')
-
-        if User.query.filter_by(email=email).first():
-            flash('A user with this email already exists.', 'error')
-            return render_template('admin/add_user.html', form=request.form, page='users')
-
-        user = User(
-            name=name, email=email, phone=phone, city=city,
-            role='user', is_active=is_active,
-            password_hash=generate_password_hash(password)
-        )
-        db.session.add(user)
-        db.session.commit()
-        # Reassign all user IDs to keep series gapless (U1, U2, U3 …)
-        try:
-            from db import reassign_display_ids
-            reassign_display_ids(role='user')
-        except Exception:
-            pass
-        log_admin_action(f"Added new user {name}", 'Users')
-        flash(f'User "{name}" added successfully!', 'success')
-        return redirect(url_for('admin.all_users'))
-
-    return render_template('admin/add_user.html', form={}, page='users')
-
-
-@admin_bp.route('/users/<int:user_id>')
-@require_permission('users')
-def view_user(user_id):
-    from models import User, Lead
-    user = User.query.get_or_404(user_id)
-    leads = Lead.query.filter_by(dealer_id=user_id).all()
-    return render_template('admin/view_user.html', user=user,
-                           leads=leads, page='users')
-
-
-@admin_bp.route('/users/<int:user_id>/edit', methods=['GET', 'POST'])
-@require_permission('users')
-def edit_user(user_id):
-    from models import User
-    from extensions import db
-    user = User.query.get_or_404(user_id)
-    if request.method == 'POST':
-        user.name = request.form.get('name', user.name).strip()
-        user.email = request.form.get('email', user.email).strip()
-        user.phone = request.form.get('phone', user.phone or '').strip()
-        user.city = request.form.get('city', user.city or '').strip()
-        status_val = request.form.get('is_active', '')
-        if status_val != '':
-            user.is_active = (status_val == '1')
-        db.session.commit()
-        log_admin_action(f"Updated user {user.name}", 'Users')
-        flash('User updated successfully!', 'success')
-        return redirect(url_for('admin.all_users'))
-    return render_template('admin/edit_user.html', user=user, page='users')
-
+# The admin User Management pages (list, add, view, edit) were removed in v45.
+# User accounts, sign-in and registration are untouched; these three actions
+# stay available to the Super Admin as backend endpoints.
 
 @admin_bp.route('/api/users/<int:user_id>/toggle-status', methods=['POST'])
 @require_permission_api('users')
@@ -1197,8 +1063,15 @@ def feature_vehicle(vehicle_id):
 @admin_bp.route('/payments')
 @require_permission('reports')
 def payments():
+    """Subscription payments now live in Payment & Credit Management → Package Payment."""
+    return redirect(url_for('admin_payments.overview', tab='package', **request.args.to_dict()))
+
+
+def subscription_payments(status: str = '', method: str = '', plan: str = '', search: str = '',
+                          source: str = 'all') -> dict:
     """
-    Every payment across every dealer, in one place.
+    Every subscription (package) payment across every dealer, in one place.
+    Used by Payment & Credit Management → Package Payment.
 
     Two tables hold money and they answer different questions, so both are
     shown rather than one being picked:
@@ -1213,13 +1086,7 @@ def payments():
     """
     from models import User, DealerPayment, PaymentOrder, DealerSubscription
     from extensions import db
-    from datetime import datetime, timedelta
-
-    status = (request.args.get('status') or '').strip()
-    method = (request.args.get('method') or '').strip()
-    plan = (request.args.get('plan') or '').strip()
-    search = (request.args.get('search') or '').strip()
-    source = (request.args.get('source') or 'all').strip()
+    from datetime import datetime
 
     rows = []
 
@@ -1242,6 +1109,7 @@ def payments():
                 'reference': pay.transaction_id or '—',
                 'notes': pay.notes or '',
                 'when': pay.created_at,
+                'subscription': sub,
             })
 
     # ── razorpay orders ────────────────────────────────────────────────────
@@ -1262,6 +1130,7 @@ def payments():
                 'reference': order.razorpay_payment_id or order.razorpay_order_id or '—',
                 'notes': '',
                 'when': order.paid_at or order.created_at,
+                'subscription': None,
             })
 
     # ── filters ────────────────────────────────────────────────────────────
@@ -1272,10 +1141,10 @@ def payments():
     if plan:
         rows = [r for r in rows if (r['plan'] or '').lower() == plan.lower()]
     if search:
-        needle = search.lower()
-        rows = [r for r in rows if needle in (r['dealer'].name or '').lower()
-                or needle in (r['dealer'].email or '').lower()
-                or needle in str(r['reference']).lower()]
+        rows = [r for r in rows if text_matches(
+            search, r['dealer'].name, r['dealer'].email, r['dealer'].phone,
+            r['dealer'].company_name, r['dealer'].display_id, r['reference'],
+            r['plan'], r['method'], r['status'], r.get('amount'))]
 
     # ── de-duplicate across the two tables ─────────────────────────────────
     # A successful Razorpay payment is usually written to BOTH: once as a
@@ -1311,18 +1180,10 @@ def payments():
     pending = sum(1 for r in rows if (r['status'] or '').lower() in ('pending', 'created'))
     failed = sum(1 for r in rows if (r['status'] or '').lower() == 'failed')
 
-    return render_template('admin/payments.html',
-                           page='payments',
-                           rows=rows,
-                           collected=collected,
-                           this_month=this_month,
-                           pending=pending,
-                           failed=failed,
-                           statuses=sorted({r['status'] for r in rows if r['status']}),
-                           methods=sorted({r['method'] for r in rows if r['method']}),
-                           plans=sorted({r['plan'] for r in rows if r['plan'] and r['plan'] != '—'}),
-                           f_status=status, f_method=method, f_plan=plan,
-                           f_search=search, f_source=source)
+    return {'rows': rows, 'collected': collected, 'this_month': this_month, 'pending': pending, 'failed': failed,
+            'statuses': sorted({r['status'] for r in rows if r['status']}),
+            'methods': sorted({r['method'] for r in rows if r['method']}),
+            'plans': sorted({r['plan'] for r in rows if r['plan'] and r['plan'] != '—'})}
 
 
 @admin_bp.route('/payments/<source>/<int:record_id>/invoice')
@@ -1349,7 +1210,7 @@ def payment_invoice(source, record_id):
                .filter(DealerPayment.id == record_id).first())
         if not row:
             flash('Payment not found', 'error')
-            return redirect(url_for('admin.payments'))
+            return redirect(url_for('admin_payments.overview', tab='package'))
         pay, dealer, sub = row
         payment = {
             'source_key': 'subscription', 'id': pay.id, 'dealer': dealer,
@@ -1364,7 +1225,7 @@ def payment_invoice(source, record_id):
                .filter(PaymentOrder.id == record_id).first())
         if not row:
             flash('Payment not found', 'error')
-            return redirect(url_for('admin.payments'))
+            return redirect(url_for('admin_payments.overview', tab='package'))
         order, dealer = row
         payment = {
             'source_key': 'gateway', 'id': order.id, 'dealer': dealer,
@@ -1375,17 +1236,35 @@ def payment_invoice(source, record_id):
         }
     else:
         flash('Unknown payment source', 'error')
-        return redirect(url_for('admin.payments'))
+        return redirect(url_for('admin_payments.overview', tab='package'))
 
     if (payment['status'] or '').lower() not in SETTLED:
         flash('No invoice for a payment that was not settled ({}).'.format(payment['status']),
               'error')
-        return redirect(url_for('admin.payments'))
+        return redirect(url_for('admin_payments.overview', tab='package'))
 
     return render_template('admin/payment_invoice.html',
                            page='payments',
                            inv=build_invoice(payment),
                            payment=payment)
+
+
+def _search_admin_leads(query, search):
+    """Admin lead search: customer details, the car, and the dealer's name."""
+    from models import Lead, User, Vehicle
+    from extensions import db
+
+    def related(word):
+        cars = db.session.query(Vehicle.id).filter(contains_any(
+            word, Vehicle.make, Vehicle.model, Vehicle.variant,
+            Vehicle.registration_number, Vehicle.year))
+        dealers = db.session.query(User.id).filter(contains_any(
+            word, User.name, User.company_name, User.display_id))
+        return [Lead.vehicle_id.in_(cars), Lead.dealer_id.in_(dealers)]
+
+    return apply_search(query, search, Lead.customer_name, Lead.customer_phone,
+                        Lead.customer_email, Lead.customer_city, Lead.source, Lead.stage,
+                        Lead.assigned_to, Lead.notes, Lead.inquiry_type, extra=related)
 
 
 @admin_bp.route('/leads')
@@ -1408,12 +1287,7 @@ def all_leads():
     # Export (CSV or Excel)
     export_fmt = request.args.get('export', '')
     if export_fmt in ('csv', 'xlsx'):
-        query = Lead.query
-        if search:
-            query = query.filter(
-                Lead.customer_name.ilike(f'%{search}%') |
-                Lead.customer_phone.ilike(f'%{search}%') |
-                Lead.customer_email.ilike(f'%{search}%'))
+        query = _search_admin_leads(Lead.query, search)
         if stage_f:
             query = query.filter_by(stage=stage_f)
         if dealer_f:
@@ -1484,10 +1358,7 @@ def all_leads():
     if search_lead_id:
         query = query.filter(Lead.id == search_lead_id)
     elif search:
-        query = query.filter(
-            Lead.customer_name.ilike(f'%{search}%') |
-            Lead.customer_phone.ilike(f'%{search}%') |
-            Lead.customer_email.ilike(f'%{search}%'))
+        query = _search_admin_leads(query, search)
     if stage_f:
         query = query.filter_by(stage=stage_f)
     if dealer_f:
@@ -1937,14 +1808,9 @@ def activity():
             )
         except ValueError:
             pass
-    if search:
-        like = f'%{search}%'
-        q = q.filter(
-            (AdminLog.action.ilike(like)) |
-            (AdminLog.admin_user.ilike(like)) |
-            (AdminLog.module.ilike(like)) |
-            (AdminLog.ip_address.ilike(like))
-        )
+    q = apply_search(q, search, AdminLog.action, AdminLog.admin_user, AdminLog.module,
+                     AdminLog.ip_address, AdminLog.user_role, AdminLog.description,
+                     AdminLog.device, AdminLog.browser, AdminLog.status)
 
     q = q.order_by(AdminLog.created_at.desc())
     total         = q.count()
@@ -1994,14 +1860,9 @@ def activity_export():
             )
         except ValueError:
             pass
-    if search:
-        like = f'%{search}%'
-        q = q.filter(
-            (AdminLog.action.ilike(like)) |
-            (AdminLog.admin_user.ilike(like)) |
-            (AdminLog.module.ilike(like)) |
-            (AdminLog.ip_address.ilike(like))
-        )
+    q = apply_search(q, search, AdminLog.action, AdminLog.admin_user, AdminLog.module,
+                     AdminLog.ip_address, AdminLog.user_role, AdminLog.description,
+                     AdminLog.device, AdminLog.browser, AdminLog.status)
 
     logs = q.order_by(AdminLog.created_at.desc()).all()
     output = io.StringIO()
@@ -2044,16 +1905,10 @@ def visitor_logs():
     per_page   = 30
 
     q = VisitorLog.query
-    if search:
-        like = f'%{search}%'
-        q = q.filter(
-            VisitorLog.ip_address.ilike(like) |
-            VisitorLog.browser.ilike(like) |
-            VisitorLog.operating_system.ilike(like) |
-            VisitorLog.page_url.ilike(like) |
-            VisitorLog.country.ilike(like) |
-            VisitorLog.visitor_name.ilike(like)
-        )
+    q = apply_search(q, search, VisitorLog.ip_address, VisitorLog.browser,
+                     VisitorLog.operating_system, VisitorLog.page_url, VisitorLog.country,
+                     VisitorLog.city, VisitorLog.device_type, VisitorLog.referrer,
+                     VisitorLog.visitor_name, VisitorLog.visitor_role)
     if date_f:
         try:
             from datetime import datetime as _dt2
@@ -3020,11 +2875,11 @@ ALL_PERMISSIONS = [
     ('vehicles',  'Vehicles',  'fas fa-car'),
     ('leads',     'Leads',     'fas fa-user-tag'),
     ('kyc',       'KYC',       'fas fa-id-card'),
-    ('users',     'Users',     'fas fa-users'),
     ('documents', 'Documents', 'fas fa-database'),
     ('reports',   'Reports',   'fas fa-chart-bar'),
     ('settings',  'Settings',  'fas fa-cog'),
     ('customization', 'Website Customization', 'fas fa-palette'),
+    ('payments', 'Payments & Credits', 'fas fa-wallet'),
 ]
 
 
@@ -3613,14 +3468,12 @@ def imported_leads_list():
 
     query = ImportedLead.query
 
-    if search:
-        like = f'%{search}%'
-        query = query.filter(
-            (ImportedLead.name.ilike(like)) |
-            (ImportedLead.phone.ilike(like)) |
-            (ImportedLead.email.ilike(like)) |
-            (ImportedLead.company.ilike(like))
-        )
+    query = apply_search(query, search, ImportedLead.name, ImportedLead.phone,
+                         ImportedLead.email, ImportedLead.company, ImportedLead.address,
+                         ImportedLead.source, ImportedLead.status, ImportedLead.extra_data,
+                         extra=lambda word: ImportedLead.assigned_dealer_id.in_(
+                             db.session.query(_User.id).filter(
+                                 contains_any(word, _User.name, _User.company_name))))
     if status_f:
         query = query.filter(ImportedLead.status == status_f)
     if dealer_f:

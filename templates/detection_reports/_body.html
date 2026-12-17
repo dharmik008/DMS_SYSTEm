@@ -58,7 +58,7 @@
       · {{ img.analysis_status }}</span>
     <div class="drp-photos">
       {% if img.original_path %}<figure><img loading="lazy" src="{{ image_url(img.id, 'original') }}" alt="Photo {{ loop.index }}"><figcaption>Real photo</figcaption></figure>{% endif %}
-      {% if img.annotated_path %}<figure><img loading="lazy" src="{{ image_url(img.id, 'annotated') }}" alt="Photo {{ loop.index }} with damage marked"><figcaption>Detected damage (red = confirmed, orange = possible)</figcaption></figure>{% endif %}
+      {% if img.annotated_path %}<figure><img loading="lazy" src="{{ image_url(img.id, 'annotated') }}" alt="Photo {{ loop.index }} with damage marked"><figcaption>Detected damage (red = confirmed, yellow = possible)</figcaption></figure>{% endif %}
     </div>
     {% if img.detections %}
     <table>

@@ -1,6 +1,7 @@
 /* Vehicle 360° viewer — shared by the dealer inventory and the marketplace. */
 
 .vspin-page          { max-width: 1100px; margin: 0 auto; padding: 24px 16px 40px; }
+.page-content .vspin-page { max-width: none; padding: 0 0 32px; }   /* dealer panel: full width like every page */
 .vspin-header        { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .vspin-title         { margin: 0; font-size: 24px; font-weight: 800; color: #0f2444; }
 .vspin-subtitle      { margin: 4px 0 0; font-size: 14px; color: #6b7280; }

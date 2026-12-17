@@ -78,7 +78,7 @@ def usage_for(dealer_id, resource):
 def _studio_usage_this_month(dealer_id):
     """Studio renders since the 1st. Returns 0 if the table is not present."""
     try:
-        from models import StudioImage
+        from background.routes import StudioImage
         from datetime import datetime
         start = datetime.now().replace(day=1, hour=0, minute=0,
                                        second=0, microsecond=0)

@@ -1,21 +1,286 @@
 {% extends "dealer/base.html" %}
 {% block title %}Engine — Caryanams DMS{% endblock %}
 {% block page_title %}Engine{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/wallet.css') }}" />{% endblock %}
+
+{% macro status_badge(status) -%}
+  <span class="badge {{ {'success': 'badge-success', 'failed': 'badge-danger'}.get(status, 'badge-warning') }}">{{ statuses.get(status, status) }}</span>
+{%- endmacro %}
+
+{# Engine report details are JSON from the Engine app: shown as text, never as HTML. #}
+{% macro detail_value(value, depth=0) -%}
+  {%- if depth > 6 -%}<code class="wl-mono">{{ value | tojson }}</code>
+  {%- elif value is mapping -%}
+    <dl class="en-kv">{% for key, item in value.items() %}<div><dt>{{ key | replace('_', ' ') | capitalize }}</dt><dd>{{ detail_value(item, depth + 1) }}</dd></div>{% endfor %}</dl>
+  {%- elif value is string -%}
+    {%- if value.startswith('https://') or value.startswith('http://') -%}<a href="{{ value }}" target="_blank" rel="noopener noreferrer">{{ value }}</a>
+    {%- else -%}<span class="en-text">{{ value }}</span>{%- endif -%}
+  {%- elif value is sameas true -%}Yes
+  {%- elif value is sameas false -%}No
+  {%- elif value is none -%}—
+  {%- elif value is iterable -%}
+    <ul class="en-list">{% for item in value %}<li>{{ detail_value(item, depth + 1) }}</li>{% endfor %}</ul>
+  {%- else -%}{{ value }}
+  {%- endif -%}
+{%- endmacro %}
 
 {% block content %}
-<div class="cr-strip">
-  <span><i class="fas fa-coins"></i> Balance: <b id="engineBalance">{{ balance }}</b> credits</span>
-  {% for r in rates %}<span>{{ r.label }}: <b>{{ r.rate }}</b></span>{% endfor %}
-  <span style="color:#64748b">Charged only when an analysis or report succeeds; failures are refunded.</span>
+{% set history_args = filters.as_args() %}
+
+<!-- Credits -->
+<div class="wl-stats en-stats">
+  <div class="stat-card"><div class="stat-icon"><i class="fas fa-coins"></i></div><div class="stat-info">
+    <div class="stat-value" id="engineBalance">{{ balance }}</div><div class="stat-label">Available credits</div>
+    <div class="wl-stat-hint"><a href="{{ url_for('wallet.page') }}#buy">Buy credits</a></div></div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fas fa-hourglass-half"></i></div><div class="stat-info">
+    <div class="stat-value" id="engineReserved">{{ reserved }}</div><div class="stat-label">Held for running requests</div>
+    <div class="wl-stat-hint">Charged on success, refunded on failure</div></div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fas fa-bolt"></i></div><div class="stat-info">
+    <div class="stat-value" id="engineUsed">{{ totals.credits }}</div><div class="stat-label">Credits used on Engine</div>
+    <div class="wl-stat-hint">All successful requests</div></div></div>
+  <div class="stat-card"><div class="stat-icon"><i class="fas fa-file-waveform"></i></div><div class="stat-info">
+    <div class="stat-value" id="engineReports">{{ totals.reports }}</div><div class="stat-label">Engine reports</div>
+    <div class="wl-stat-hint"><span id="engineSuccess">{{ totals.success }}</span> success · <span id="engineFailed">{{ totals.failed }}</span> failed</div></div></div>
 </div>
-{% if frame_url %}
-  <iframe src="{{ frame_url }}" title="Engine" style="width:100%;height:calc(100vh - 210px);min-height:600px;border:1px solid #e2e8f0;border-radius:12px;background:#fff"
-          allow="microphone; camera; clipboard-write" referrerpolicy="no-referrer"></iframe>
-  <p style="font-size:13px;color:#64748b;margin-top:8px">If the Engine does not load here, <a href="{{ frame_url }}" target="_blank" rel="noopener">open it in a new tab</a>.</p>
-{% else %}
-  <div class="card"><div class="card-body">
-    <h3 style="margin-bottom:8px">Engine is not connected yet</h3>
-    <p>Set <code>ENGINE_APP_URL</code> (the Engine web app link) and <code>ENGINE_API_KEY</code> (a shared secret) in <code>.env</code>, then restart the DMS.</p>
-  </div></div>
+
+<div class="cr-strip">
+  <span><i class="fas fa-tags"></i> Credit rates:</span>
+  {% for r in rates %}<span>{{ r.label }}: <b>{{ r.rate }}</b> credit{{ 's' if r.rate != 1 }} {{ 'per report' if r.key == 'engine_report' else 'per file' }}</span>{% endfor %}
+  <span style="color:#64748b">Credits are checked before every request and charged only when it succeeds; failed requests are refunded.</span>
+</div>
+
+<div class="wl-demo-banner en-low" id="engineLow" {{ 'hidden' if balance >= min_rate }}>
+  <i class="fas fa-triangle-exclamation"></i>
+  <div>Not enough credits for an Engine request — the cheapest needs <b>{{ min_rate }}</b>. Requests are refused until you
+    <a href="{{ url_for('wallet.page') }}#buy">buy credits</a>.</div>
+</div>
+
+{% if inspection %}
+{# Opened from a Detection Model report: this Engine run goes into that inspection's combined report. #}
+<section class="card en-context" aria-labelledby="ctxTitle">
+  <div class="card-body">
+    <div class="en-context-head">
+      <div>
+        <div class="en-context-kicker"><i class="fas fa-layer-group"></i> Combined report</div>
+        <h3 id="ctxTitle">Engine Model for inspection {{ inspection.inspection_code }}</h3>
+        <p class="en-muted">{{ [inspection.year, inspection.brand, inspection.model, inspection.variant] | select | join(' ') }}{{ ' · ' ~ inspection.registration_number if inspection.registration_number }}.
+          Run the Engine Model below. Its result is added to this inspection's report, and both are combined into one PDF.</p>
+      </div>
+      <a class="btn btn-outline btn-sm" href="{{ url_for('detection.inspection_detail', insp_id=inspection.id, tab='report') }}"><i class="fas fa-arrow-left"></i> Back to the inspection report</a>
+    </div>
+    {% if inspection_reports %}
+    <div class="en-context-list">
+      {% for r in inspection_reports %}
+      <div class="en-context-row">
+        <span><b>{{ r.combined_code }}</b> · {{ r.report_code }} · {{ r.model_name }} {{ status_badge(r.status) }}
+          <small class="en-muted">{{ r.created_at.strftime('%d %b %Y, %H:%M') if r.created_at else '' }} · {{ r.credits_consumed if r.status != 'processing' else r.credits_reserved ~ ' held' }} credits</small></span>
+        {% if r.status == 'success' %}<a class="btn btn-primary btn-sm" href="{{ url_for('engine.page', report=r.combined_code, format='pdf') }}"><i class="fas fa-file-pdf"></i> Download Combined PDF</a>
+        {% elif r.status == 'processing' %}<span class="en-muted">Running…</span>
+        {% else %}<span class="en-muted">Failed — no credits charged</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="en-muted en-context-wait"><i class="fas fa-hourglass-half"></i> Waiting for an Engine Model result for this inspection.</p>
+    {% endif %}
+    {% if attachable %}
+    <form method="post" action="{{ url_for('detection.report_action', insp_id=inspection.id) }}" class="en-context-attach">
+      <input type="hidden" name="csrf_token" value="{{ detection_csrf }}">
+      <input type="hidden" name="action" value="attach_engine"><input type="hidden" name="next" value="engine">
+      <label class="en-muted" for="ctxAttach">Engine finished but its result is not listed above? Add it:</label>
+      <select id="ctxAttach" name="engine_report" required>
+        {% for e in attachable %}<option value="{{ e.report_code }}">{{ e.report_code }} — {{ e.title }} · {{ e.model_name }} · {{ e.created_at.strftime('%d %b, %H:%M') if e.created_at else '' }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-outline btn-sm" type="submit">Add to this report</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
 {% endif %}
+
+<!-- Engine | Report history -->
+<div class="wl-tabs en-tabs" role="tablist" aria-label="Engine">
+  <button class="wl-tab" role="tab" id="t-engine" aria-controls="tab-engine" aria-selected="{{ 'true' if tab == 'engine' else 'false' }}"><i class="fas fa-gears"></i> Engine</button>
+  <button class="wl-tab" role="tab" id="t-history" aria-controls="tab-history" aria-selected="{{ 'true' if tab == 'history' else 'false' }}"><i class="fas fa-clock-rotate-left"></i> Report history <span class="wl-count" id="engineReportCount">{{ totals.reports }}</span></button>
+</div>
+
+<section class="wl-panel en-panel" id="tab-engine" role="tabpanel" aria-labelledby="t-engine" {{ 'hidden' if tab != 'engine' }}>
+  {% if frame_url %}
+    <iframe class="en-frame" id="engineFrame" title="Engine" {{ ('src' if tab == 'engine' else 'data-src') }}="{{ frame_url }}"
+            allow="microphone; camera; clipboard-write" referrerpolicy="no-referrer"></iframe>
+    <p class="en-note">If the Engine does not load here, <a href="{{ frame_url }}" target="_blank" rel="noopener">open it in a new tab</a>.</p>
+  {% else %}
+    <div class="card"><div class="card-body">
+      <h3 style="margin-bottom:8px">Engine is not connected yet</h3>
+      <p>Set <code>ENGINE_APP_URL</code> (the Engine web app link) and <code>ENGINE_API_KEY</code> (a shared secret) in <code>.env</code>, then restart the DMS.</p>
+    </div></div>
+  {% endif %}
+
+  <div class="card en-recent-card">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-list-check" style="margin-right:8px;color:var(--gold-accent)"></i>Latest requests</div>
+      <a class="btn btn-sm btn-outline" href="{{ url_for('engine.page', tab='history') }}" data-open-tab="history">All reports</a>
+    </div>
+    <div class="en-recent" id="engineRecent" aria-live="polite">
+      {% for d in recent %}
+      <a class="en-recent-row" href="{{ url_for('engine.page', tab='history', report=d.id) }}">
+        <span class="en-recent-main"><b>{{ d.title }}</b><small>{{ d.id }} · {{ d.model }} · {{ d.created_at }}</small></span>
+        {{ status_badge(d.status) }}
+        <span class="en-credits">{% if d.status == 'processing' %}{{ d.credits_reserved }} held{% else %}{{ d.credits_consumed }} credit{{ 's' if d.credits_consumed != 1 }}{% endif %}</span>
+      </a>
+      {% else %}
+      <div class="wl-empty"><i class="fas fa-inbox"></i>No Engine requests yet. Each request appears here with the credits it used.</div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="wl-panel en-panel" id="tab-history" role="tabpanel" aria-labelledby="t-history" {{ 'hidden' if tab != 'history' }}>
+  <div class="card">
+    <div class="card-body en-history-head">
+      <div class="en-totals">
+        <span><b>{{ totals.reports }}</b> report{{ 's' if totals.reports != 1 }} generated</span>
+        <span><b>{{ totals.credits }}</b> API credits consumed</span>
+        {% if totals.combined %}<span><b>{{ totals.combined }}</b> combined report{{ 's' if totals.combined != 1 }}</span>{% endif %}
+        <span><b>{{ totals.success }}</b> success</span>
+        <span><b>{{ totals.failed }}</b> failed</span>
+        {% if totals.processing %}<span><b>{{ totals.processing }}</b> processing</span>{% endif %}
+      </div>
+      <form method="GET" action="{{ url_for('engine.page') }}" class="en-filters" role="search">
+        <input type="hidden" name="tab" value="history">
+        <label class="en-field en-field-wide form-group"><span>Search</span>
+          <input type="search" name="q" value="{{ filters.q }}" placeholder="Report name or ID (ER-000012)"></label>
+        <label class="en-field form-group"><span>Engine model</span>
+          <select name="model"><option value="">All models</option>
+            {% for name in model_names %}<option value="{{ name }}" {{ 'selected' if filters.model == name }}>{{ name }}</option>{% endfor %}
+          </select></label>
+        <label class="en-field form-group"><span>Report type</span>
+          <select name="type"><option value="">All types</option>
+            {% for key, label in kinds.items() %}<option value="{{ key }}" {{ 'selected' if filters.kind == key }}>{{ label }}</option>{% endfor %}
+          </select></label>
+        <label class="en-field form-group"><span>Status</span>
+          <select name="status"><option value="">All statuses</option>
+            {% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if filters.status == key }}>{{ label }}</option>{% endfor %}
+          </select></label>
+        <label class="en-field form-group"><span>From</span>
+          <input type="date" name="from" value="{{ filters.date_from.isoformat() if filters.date_from else '' }}"></label>
+        <label class="en-field form-group"><span>To</span>
+          <input type="date" name="to" value="{{ filters.date_to.isoformat() if filters.date_to else '' }}"></label>
+        <div class="en-filter-actions">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Apply</button>
+          {% if filters.active %}<a class="btn btn-outline" href="{{ url_for('engine.page', tab='history') }}">Reset</a>{% endif %}
+        </div>
+      </form>
+    </div>
+
+    <div class="en-result-line">
+      {% if history.total %}Showing {{ history.first }}–{{ history.last }} of <b>{{ history.total }}</b> report{{ 's' if history.total != 1 }}
+        · <b>{{ history.credits }}</b> credits consumed{% if filters.active %} (filtered){% endif %}
+      {% else %}{{ 'No reports match these filters.' if filters.active else 'No Engine reports yet.' }}{% endif %}
+    </div>
+
+    {% if history.rows %}
+    <div class="en-table-wrap">
+      <table class="table en-table">
+        <thead><tr><th>Report ID</th><th>Type</th><th>Report name</th><th>Engine model</th><th>Date &amp; time</th><th>Status</th><th>Credits</th><th class="en-col-summary">Summary</th><th><span class="sr-only">Details</span></th></tr></thead>
+        <tbody>
+        {% for r in history.rows %}
+          <tr>
+            <td data-label="Report ID"><span class="wl-mono en-code">{{ r.combined_code or r.report_code }}</span></td>
+            <td data-label="Type">{% if report_kind(r) == 'combined' %}<span class="badge badge-info">Combined report</span>{% else %}<span class="badge badge-muted">Engine report</span>{% endif %}</td>
+            <td data-label="Report name"><span class="en-cell"><b>{{ r.title }}</b>{% if r.subject %}<br><small class="en-muted">{{ r.subject }}</small>{% endif %}</span></td>
+            <td data-label="Engine model">{{ r.model_name }}</td>
+            <td data-label="Date &amp; time">{{ r.created_at.strftime('%d %b %Y, %H:%M') if r.created_at else '—' }}</td>
+            <td data-label="Status">{{ status_badge(r.status) }}</td>
+            <td data-label="Credits"><span class="en-cell"><b>{{ r.credits_consumed }}</b>{% if r.status == 'processing' %} <small class="en-muted">({{ r.credits_reserved }} held)</small>{% elif r.credits_refunded %} <small class="en-muted">({{ r.credits_refunded }} refunded)</small>{% endif %}</span></td>
+            <td data-label="Summary" class="en-summary"><span class="en-cell">{{ (r.summary or r.error_message or '—') | truncate(90, True, '…') }}</span></td>
+            <td><a class="btn btn-sm btn-outline" href="{{ url_for('engine.page', tab='history', report=r.report_code, page=history.page, **history_args) }}">View</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if history.pages > 1 %}
+    <nav class="pagination en-pagination" aria-label="Report pages">
+      {% set prev_page = history.page - 1 %}{% set next_page = history.page + 1 %}
+      <a class="page-link {{ 'disabled' if history.page == 1 }}" href="{{ url_for('engine.page', tab='history', page=prev_page, **history_args) }}" aria-label="Previous page">‹</a>
+      {% set ns = namespace(last=0) %}
+      {% for n in history.page_numbers %}
+        {% if n > ns.last + 1 %}<span class="page-link disabled">…</span>{% endif %}
+        <a class="page-link {{ 'active' if n == history.page }}" href="{{ url_for('engine.page', tab='history', page=n, **history_args) }}">{{ n }}</a>
+        {% set ns.last = n %}
+      {% endfor %}
+      <a class="page-link {{ 'disabled' if history.page == history.pages }}" href="{{ url_for('engine.page', tab='history', page=next_page, **history_args) }}" aria-label="Next page">›</a>
+    </nav>
+    {% endif %}
+  </div>
+</section>
+
+{% if selected %}
+{% set close_url = url_for('engine.page', tab='history', page=history.page, **history_args) %}
+<div class="modal-overlay open en-modal" id="engineReport" role="dialog" aria-modal="true" aria-labelledby="engineReportTitle" data-close-url="{{ close_url }}">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="engineReportTitle">{{ selected.title }}</div>
+        <div class="en-muted"><span class="wl-mono">{{ selected.report_code }}</span> · {{ status_badge(selected.status) }}</div>
+      </div>
+      <a class="modal-close" href="{{ close_url }}" aria-label="Close" data-close-report>&times;</a>
+    </div>
+    <div class="modal-body">
+      <dl class="en-facts">
+        <div><dt>Report ID</dt><dd class="wl-mono">{{ selected.report_code }}</dd></div>
+        <div><dt>Engine model</dt><dd>{{ selected.model_name }}</dd></div>
+        <div><dt>Request type</dt><dd>{{ as_dict(selected).operation }}{% if selected.files_count > 1 %} · {{ selected.files_count }} files{% endif %}</dd></div>
+        <div><dt>Date &amp; time</dt><dd>{{ selected.created_at.strftime('%d %b %Y, %H:%M:%S') if selected.created_at else '—' }}</dd></div>
+        <div><dt>Finished</dt><dd>{{ selected.completed_at.strftime('%d %b %Y, %H:%M:%S') if selected.completed_at else '—' }}</dd></div>
+        <div><dt>Status</dt><dd>{{ statuses.get(selected.status) }}</dd></div>
+        <div><dt>Credits consumed</dt><dd><b>{{ selected.credits_consumed }}</b>{% if selected.credits_refunded %} · {{ selected.credits_refunded }} refunded{% endif %}{% if selected.status == 'processing' %} · {{ selected.credits_reserved }} held{% endif %}</dd></div>
+        <div><dt>Engine job ID</dt><dd class="wl-mono">{{ job_id(selected) }}</dd></div>
+        {% if selected.subject %}<div><dt>Vehicle / customer</dt><dd>{{ selected.subject }}</dd></div>{% endif %}
+        <div><dt>Dealer</dt><dd>{{ selected.dealer.company_name or selected.dealer.name }}{% if selected.dealer.display_id %} ({{ selected.dealer.display_id }}){% endif %}<br><small class="en-muted">{{ selected.dealer.name }} · {{ selected.dealer.email }}</small></dd></div>
+      </dl>
+
+      {% if selected.error_message %}<div class="wl-co-error"><i class="fas fa-circle-exclamation"></i> {{ selected.error_message }}</div>{% endif %}
+
+      {% if selected.inspection_id %}
+      <div class="en-combined-box">
+        <div><b>Combined report {{ selected.combined_code }}</b> — Detection Module inspection
+          <a href="{{ url_for('detection.inspection_detail', insp_id=selected.inspection_id, tab='report') }}">{{ selected.inspection_code }}</a> + this Engine Model result.
+          {% if selected.combined_at %}<br><small class="en-muted">PDF saved {{ selected.combined_at.strftime('%d %b %Y, %H:%M') }}{% if combined_figures %} · {{ combined_figures.analyzed }} photo(s) analyzed, {{ combined_figures.with_damage }} with detected damage, {{ combined_figures.confirmed }} confirmed damage{% endif %}</small>{% endif %}</div>
+        {% if selected.status == 'success' %}<a class="btn btn-primary btn-sm" href="{{ url_for('engine.page', report=selected.combined_code, format='pdf') }}"><i class="fas fa-file-pdf"></i> Download Combined PDF</a>{% endif %}
+      </div>
+      {% endif %}
+
+      <h4 class="en-h4">Summary</h4>
+      <p class="en-text">{{ selected.summary or ('No summary was sent by the Engine.' if selected.status != 'processing' else 'The Engine is still working on this request.') }}</p>
+
+      <h4 class="en-h4">Report details</h4>
+      {% if selected_details is not none %}<div class="en-details">{{ detail_value(selected_details) }}</div>
+      {% else %}<p class="en-muted">No details were sent by the Engine.</p>{% endif %}
+
+      <h4 class="en-h4">Credit transactions</h4>
+      {% if selected_ledger %}
+      <div class="en-table-wrap"><table class="table en-ledger">
+        <thead><tr><th>Date</th><th>Type</th><th>Credits</th><th>Balance after</th><th>Note</th></tr></thead>
+        <tbody>{% for t in selected_ledger %}
+          <tr><td>{{ t.created_at.strftime('%d %b %Y, %H:%M:%S') }}</td><td>{{ t.type | title }}</td>
+              <td class="{{ 'wl-plus' if t.signed.startswith('+') else ('wl-minus' if t.signed.startswith('−') else '') }}">{{ t.signed }}</td>
+              <td>{{ t.balance_after if t.balance_after is not none else '—' }}</td><td>{{ t.note or '' }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="en-muted">No credits were taken: the request was refused before it ran.</p>{% endif %}
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+      <a class="btn btn-primary" href="{{ close_url }}" data-close-report>Close</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script type="application/json" id="engineState">{{ {'recent': recent, 'frameOrigin': frame_origin, 'minRate': min_rate, 'reloadOnFinish': inspection is not none} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/engine.js') }}"></script>
 {% endblock %}

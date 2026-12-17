@@ -86,13 +86,6 @@
 
 {% block scripts %}
 <script>
-function filterTable(inp, tableId) {
-  const q = inp.value.toLowerCase();
-  document.querySelectorAll('#' + tableId + ' tbody tr').forEach(row => {
-    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
-  });
-}
-
 function convertToLead(userId, userName) {
   if (!confirm('Convert user "' + userName + '" to a Lead? A new lead record will be created with their contact details.')) return;
   fetch('/admin/api/users/' + userId + '/convert-to-lead', {method: 'POST'})

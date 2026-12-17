@@ -1,5 +1,6 @@
 """
-Credits: one balance per account, charged by Inspection, Engine, Studio and 360°.
+Credits: one balance per account, charged by Inspection, Engine, Studio and 360°,
+and bought as credit packages in the Credit Wallet (payments/).
 
     service.py        rates (source of truth), reserve / finalize / refund / adjust, history
     hooks.py          connects charges to routes without changing their processing

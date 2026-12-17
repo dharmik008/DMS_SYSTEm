@@ -119,10 +119,10 @@ def charged_total(app, dealer_id):
 
 # ════════════════════════════════════════════════════════════ 1. rates (source of truth)
 @pytest.mark.parametrize('items, expected', [
-    ([('image_inspection', 1), ('inspection_report', 1)], 8),
-    ([('image_inspection', 3), ('inspection_report', 1)], 14),
-    ([('image_inspection', 5), ('inspection_report', 1)], 20),
-    ([('image_inspection', 10), ('inspection_report', 1)], 35),
+    ([('image_inspection', 1), ('inspection_report', 1)], 11),
+    ([('image_inspection', 3), ('inspection_report', 1)], 13),
+    ([('image_inspection', 5), ('inspection_report', 1)], 15),
+    ([('image_inspection', 10), ('inspection_report', 1)], 20),
     ([('audio_analysis', 1), ('engine_report', 1)], 15),
     ([('video_analysis', 1), ('engine_report', 1)], 20),
     ([('audio_analysis', 2), ('engine_report', 1)], 25),
@@ -177,7 +177,7 @@ def test_insufficient_credits_are_refused_and_nothing_changes(app, dealer_id):
     set_balance(app, dealer_id, 5)
     with app.app_context():
         with pytest.raises(service.InsufficientCredits) as exc:
-            service.reserve(dealer_id, 'image_inspection', 2)
+            service.reserve(dealer_id, 'custom_mask', 2)
         assert (exc.value.needed, exc.value.available) == (6, 5)
         assert service.balance(dealer_id) == 5
     assert ledger(app, dealer_id) == []
@@ -199,7 +199,7 @@ def test_concurrent_requests_never_overspend(app, dealer_id):
     def attempt(n):
         with app.app_context():
             try:
-                service.reserve(dealer_id, 'image_inspection', 1, f'img-{n}')
+                service.reserve(dealer_id, 'custom_mask', 1, f'img-{n}')
                 results.append('ok')
             except service.InsufficientCredits:
                 results.append('refused')
@@ -233,7 +233,8 @@ def test_concurrent_settlement_charges_once(app, dealer_id):
 
 
 # ════════════════════════════════════════════════════════════ 3. inspection
-def make_inspection(app, dealer_id, photos=3) -> tuple[int, list[int]]:
+def make_inspection(app, dealer_id, photos=3, after_free=True) -> tuple[int, list[int]]:
+    """after_free: 10 analyzed photos are added first, so the returned photos are number 11+ (the paid ones)."""
     ddb.execute("INSERT OR IGNORE INTO users(id,name,email,password_hash,role,active,created_at) VALUES (?,?,?,'','USER',1,?)",
                 (dealer_id, 'Rajesh Motors', f'caryanams-dealer-{dealer_id}', ddb.now()))
     insp = ddb.execute("INSERT INTO inspections(inspection_code,user_id,brand,model,year,odometer,fuel_type,transmission,"
@@ -242,6 +243,11 @@ def make_inspection(app, dealer_id, photos=3) -> tuple[int, list[int]]:
                         ddb.now())).id
     buf = io.BytesIO()
     Image.new('RGB', (40, 30), 'red').save(buf, format='JPEG')
+    for n in range(hooks.FREE_IMAGES_PER_INSPECTION if after_free else 0):
+        key = storage.save(f'original/T{insp}/free{n}.jpg', buf.getvalue())
+        ddb.execute("INSERT INTO images(inspection_id,original_name,original_path,mime_type,width,height,analysis_status,"
+                    "analyzed_at,created_at) VALUES (?,?,?,?,?,?,'completed',?,?)",
+                    (insp, f'free{n}.jpg', key, 'image/jpeg', 40, 30, ddb.now(), ddb.now()))
     ids = []
     for n in range(photos):
         key = storage.save(f'original/T{insp}/{n}.jpg', buf.getvalue())
@@ -268,7 +274,7 @@ def csrf(client):
         return sess[dm_routes.CSRF_SESSION_KEY]
 
 
-def test_inspection_charges_3_per_analyzed_photo_and_refunds_failures(app, dealer, dealer_id, model_ready, monkeypatch):
+def test_inspection_charges_1_per_photo_after_the_first_10_and_refunds_failures(app, dealer, dealer_id, model_ready, monkeypatch):
     set_balance(app, dealer_id, 100)
     insp, ids = make_inspection(app, dealer_id, photos=3)
     queued = []
@@ -277,15 +283,49 @@ def test_inspection_charges_3_per_analyzed_photo_and_refunds_failures(app, deale
 
     html = dealer.post(f'/dealer/detection/inspections/{insp}/analyze-all', data={'csrf_token': csrf(dealer)},
                        follow_redirects=True).get_data(as_text=True)
-    assert '3 × 3 = 9 credits reserved' in html and balance(app, dealer_id) == 91
+    assert '3 × 1 = 3 credit(s) reserved' in html and balance(app, dealer_id) == 97
 
     finish(ids[0]); finish(ids[1]); finish(ids[2], ok=False)          # background thread results
     page = dealer.get(f'/dealer/detection/inspections/{insp}').get_data(as_text=True)
 
-    assert '6 credits charged' in page and '3 credits refunded' in page
-    assert balance(app, dealer_id) == 94 and charged_total(app, dealer_id) == 6
+    assert '2 credits charged' in page and '1 credits refunded' in page
+    assert balance(app, dealer_id) == 98 and charged_total(app, dealer_id) == 2
     kinds = [(op, kind, c) for op, kind, c, *_ in ledger(app, dealer_id) if kind != 'reservation']
-    assert kinds.count(('image_inspection', 'deduction', 3)) == 2 and kinds.count(('image_inspection', 'refund', 3)) == 1
+    assert kinds.count(('image_inspection', 'deduction', 1)) == 2 and kinds.count(('image_inspection', 'refund', 1)) == 1
+
+
+def test_first_10_photos_are_free(app, dealer, dealer_id, model_ready, monkeypatch):
+    set_balance(app, dealer_id, 0)
+    insp, ids = make_inspection(app, dealer_id, photos=10, after_free=False)
+    queued = []
+    monkeypatch.setattr(dm_services, 'queue_images', lambda i, image_ids: queued.append(list(image_ids)) or
+                        ddb.execute("UPDATE images SET analysis_status='queued' WHERE inspection_id=?", (i,)))
+
+    html = dealer.post(f'/dealer/detection/inspections/{insp}/analyze-all', data={'csrf_token': csrf(dealer)},
+                       follow_redirects=True).get_data(as_text=True)
+
+    assert 'Analysis started for 10 image(s) (free).' in html
+    assert queued == [ids] and ledger(app, dealer_id) == [] and balance(app, dealer_id) == 0
+
+
+def test_added_photos_are_analyzed_at_once_and_the_11th_costs_1_credit(app, dealer, dealer_id, model_ready, monkeypatch):
+    set_balance(app, dealer_id, 5)
+    insp, _ids = make_inspection(app, dealer_id, photos=0)          # 10 photos already in the inspection
+    ddb.execute("UPDATE inspections SET inspection_code='INS-T-UPLOAD' WHERE id=?", (insp,))   # a valid folder name
+    queued = []
+    monkeypatch.setattr(dm_services, 'queue_images', lambda i, image_ids: queued.append(list(image_ids)) or
+                        ddb.execute("UPDATE images SET analysis_status='queued' WHERE analysis_status='pending'"))
+    monkeypatch.setattr(dm_routes.ai_engine, 'inspect_upload', lambda data: ('JPEG', 40, 30))
+    photo = io.BytesIO()
+    Image.new('RGB', (300, 300), 'red').save(photo, format='JPEG')
+    photo.seek(0)
+
+    html = dealer.post(f'/dealer/detection/inspections/{insp}/images', content_type='multipart/form-data',
+                       data={'csrf_token': csrf(dealer), 'images': [(photo, 'eleventh.jpg')]},
+                       follow_redirects=True).get_data(as_text=True)
+
+    assert '1 photo(s) uploaded and being analyzed' in html and len(queued) == 1
+    assert balance(app, dealer_id) == 4                                # 1 credit reserved for photo 11
 
 
 def test_inspection_status_poll_returns_the_updated_balance(app, dealer, dealer_id, model_ready, monkeypatch):
@@ -298,8 +338,8 @@ def test_inspection_status_poll_returns_the_updated_balance(app, dealer, dealer_
 
     response = dealer.get(f'/dealer/detection/inspections/{insp}/status')
 
-    assert response.get_json()['credit_balance'] == 7
-    assert response.headers['X-Credit-Balance'] == '7' and response.headers['X-Credits-Charged'] == '3'
+    assert response.get_json()['credit_balance'] == 9
+    assert response.headers['X-Credit-Balance'] == '9' and response.headers['X-Credits-Charged'] == '1'
 
 
 def test_single_photo_analysis_charges_or_refunds_at_once(app, dealer, dealer_id, model_ready, monkeypatch):
@@ -309,14 +349,14 @@ def test_single_photo_analysis_charges_or_refunds_at_once(app, dealer, dealer_id
     monkeypatch.setattr(dm_services, 'analyze_one', lambda i, image_id, allowed: finish(image_id, outcome['ok']) or True)
 
     dealer.post(f'/dealer/detection/inspections/{insp}/images/{ids[0]}/analyze', data={'csrf_token': csrf(dealer)})
-    assert balance(app, dealer_id) == 7
+    assert balance(app, dealer_id) == 9
     outcome['ok'] = False
     dealer.post(f'/dealer/detection/inspections/{insp}/images/{ids[1]}/analyze', data={'csrf_token': csrf(dealer)})
-    assert balance(app, dealer_id) == 7 and charged_total(app, dealer_id) == 3
+    assert balance(app, dealer_id) == 9 and charged_total(app, dealer_id) == 1
 
 
 def test_inspection_with_too_few_credits_is_not_started(app, dealer, dealer_id, model_ready, monkeypatch):
-    set_balance(app, dealer_id, 8)
+    set_balance(app, dealer_id, 2)
     insp, _ids = make_inspection(app, dealer_id, photos=3)
     queued = []
     monkeypatch.setattr(dm_services, 'queue_images', lambda *a: queued.append(a))
@@ -324,8 +364,8 @@ def test_inspection_with_too_few_credits_is_not_started(app, dealer, dealer_id, 
     html = dealer.post(f'/dealer/detection/inspections/{insp}/analyze-all', data={'csrf_token': csrf(dealer)},
                        follow_redirects=True).get_data(as_text=True)
 
-    assert 'Not enough credits: this needs 9 credits, you have 8.' in html
-    assert queued == [] and balance(app, dealer_id) == 8 and ledger(app, dealer_id) == []
+    assert 'Not enough credits: this needs 3 credits, you have 2.' in html
+    assert queued == [] and balance(app, dealer_id) == 2 and ledger(app, dealer_id) == []
 
 
 def test_repeated_analyze_request_does_not_reserve_twice(app, dealer_id):
@@ -348,36 +388,37 @@ def test_restart_interrupted_photos_are_refunded(app, dealer_id):
     ddb.execute("UPDATE images SET analysis_status='processing' WHERE id=?", (ids[0],))
     dm_services.recover_interrupted()                 # what a restart does
     with app.app_context():
-        assert hooks.settle_inspection_images() == (0, 3)
+        assert hooks.settle_inspection_images() == (0, 1)
     assert balance(app, dealer_id) == 10
 
 
-def test_inspection_report_costs_5_once_and_is_refunded_if_it_fails(app, dealer, dealer_id, monkeypatch):
+def test_inspection_report_costs_10_once_and_is_refunded_if_it_fails(app, dealer, dealer_id, monkeypatch):
     set_balance(app, dealer_id, 20)
     insp, ids = make_inspection(app, dealer_id, photos=1)
     finish(ids[0])
     url = f'/dealer/detection/inspections/{insp}/report.pdf'
-    monkeypatch.setattr(dm_routes, 'build_report', lambda *a: (_ for _ in ()).throw(RuntimeError('pdf failed')))
+    monkeypatch.setattr(dm_routes, 'build_report', lambda *a, **k: (_ for _ in ()).throw(RuntimeError('pdf failed')))
     assert dealer.get(url).status_code == 500
     assert balance(app, dealer_id) == 20                       # refunded
     assert [kind for _op, kind, *_ in ledger(app, dealer_id)] == ['reservation', 'refund']
 
-    monkeypatch.setattr(dm_routes, 'build_report', lambda *a: b'%PDF-1.4 test')
+    monkeypatch.setattr(dm_routes, 'build_report', lambda *a, **k: b'%PDF-1.4 test')
     first = dealer.get(url)
     second = dealer.get(url)
     assert first.data == second.data == b'%PDF-1.4 test'
-    assert balance(app, dealer_id) == 15 and charged_total(app, dealer_id) == 5    # downloads after the first are free
+    assert dealer.get(url + '?view=1').data == b'%PDF-1.4 test'                    # viewing: also free now
+    assert balance(app, dealer_id) == 10 and charged_total(app, dealer_id) == 10   # downloads after the first are free
 
 
 def test_inspection_report_needs_credits(app, dealer, dealer_id, monkeypatch):
-    set_balance(app, dealer_id, 4)
+    set_balance(app, dealer_id, 9)
     insp, ids = make_inspection(app, dealer_id, photos=1)
     finish(ids[0])
-    monkeypatch.setattr(dm_routes, 'build_report', lambda *a: b'%PDF')
+    monkeypatch.setattr(dm_routes, 'build_report', lambda *a, **k: b'%PDF')
 
     html = dealer.get(f'/dealer/detection/inspections/{insp}/report.pdf', follow_redirects=True).get_data(as_text=True)
 
-    assert 'Not enough credits' in html and balance(app, dealer_id) == 4
+    assert 'Not enough credits' in html and balance(app, dealer_id) == 9
 
 
 # ════════════════════════════════════════════════════════════ 4. studio
@@ -585,11 +626,273 @@ def test_engine_page_and_sidebar(app, dealer, monkeypatch):
     html = dealer.get('/dealer/engine/').get_data(as_text=True)
     assert 'Engine is not connected yet' in html
     side = dealer.get('/dealer/dashboard').get_data(as_text=True)
-    assert side.index('Detection Model') < side.index('>Engine<')
+    assert 'Detection Model' in side and '>Engine<' not in side     # Engine tab removed from the sidebar
 
     monkeypatch.setenv('ENGINE_APP_URL', 'https://engine.example.com/app')
     html = dealer.get('/dealer/engine/').get_data(as_text=True)
     assert 'src="https://engine.example.com/app?dms_token=' in html and 'dms_api=' in html
+
+
+# ════════════════════════════════════════════════════════════ 5b. Engine report history (same Engine page)
+from datetime import timedelta  # noqa: E402
+
+from credits import engine as engine_reports  # noqa: E402
+from models import EngineReport  # noqa: E402
+
+
+def reports(app, dealer_id):
+    with app.app_context():
+        return [(r.report_code, r.status, r.credits_reserved, r.credits_consumed, r.credits_refunded, r.title,
+                 r.model_name, r.error_message)
+                for r in EngineReport.query.filter_by(dealer_id=dealer_id).order_by(EngineReport.id)]
+
+
+def run_engine(client, dealer_id, op_id, operation='engine_report', files=1, success=True, report=None, **extra):
+    reserved = engine(client, 'reserve', dealer_id, operation=operation, files=files, operation_id=op_id,
+                      report={'title': report.get('title'), 'model': report.get('model')} if report else None)
+    done = engine(client, 'complete', dealer_id, operation_id=op_id, success=success, report=report, **extra)
+    return reserved, done
+
+
+def other_dealer(app):
+    with app.app_context():
+        user_create({'name': 'Sharma Auto Hub', 'email': 'sharma@autohub.in', 'phone': '9811100001',
+                     'role': 'dealer', 'password': 'Secret#123'})
+        dealer = User.query.filter_by(email='sharma@autohub.in').one()
+        dealer.credit_balance = 100
+        db.session.commit()
+        return dealer.id
+
+
+def test_engine_success_saves_a_report_with_the_credits_charged(app, dealer_id):
+    set_balance(app, dealer_id, 100)
+    client = app.test_client()
+    report = {'title': 'Creta engine sound check', 'model': 'EngineSense v2', 'subject': 'GJ01AB1234',
+              'summary': 'Healthy idle, slight tappet noise.', 'details': {'rpm': 820, 'faults': ['tappet']}}
+
+    reserved, done = run_engine(client, dealer_id, 'job-1', report=report)
+
+    assert reserved.get_json()['report_id'] == done.get_json()['report_id'] == 'ER-000001'
+    assert done.get_json()['credits_charged'] == 5 and done.get_json()['duplicate'] is False
+    assert reports(app, dealer_id) == [('ER-000001', 'success', 5, 5, 0, 'Creta engine sound check',
+                                        'EngineSense v2', None)]
+    assert charged_total(app, dealer_id) == 5 and balance(app, dealer_id) == 95
+    with app.app_context():
+        saved = EngineReport.query.one()
+        assert saved.operation_id == 'engine:%d:job-1' % dealer_id
+        assert engine_reports.parsed_details(saved) == {'rpm': 820, 'faults': ['tappet']}
+        assert saved.summary == 'Healthy idle, slight tappet noise.' and saved.subject == 'GJ01AB1234'
+
+
+def test_engine_failed_request_is_recorded_and_refunded(app, dealer_id):
+    set_balance(app, dealer_id, 100)
+
+    _reserved, done = run_engine(app.test_client(), dealer_id, 'job-2', operation='video_analysis', success=False,
+                                 reason='Video could not be decoded')
+
+    assert done.get_json()['credits_charged'] == 0 and done.get_json()['credits_refunded'] == 15
+    code, status, held, used, refunded, *_rest, error = reports(app, dealer_id)[0]
+    assert (status, held, used, refunded, error) == ('failed', 15, 0, 15, 'Video could not be decoded')
+    assert balance(app, dealer_id) == 100 and charged_total(app, dealer_id) == 0
+
+
+def test_engine_request_without_enough_credits_never_runs_and_is_recorded(app, dealer_id):
+    set_balance(app, dealer_id, 3)
+    client = app.test_client()
+
+    refused = engine(client, 'reserve', dealer_id, operation='video_analysis', operation_id='job-3',
+                     report={'title': 'Swift video check'})
+
+    assert refused.status_code == 402 and refused.get_json()['report_id'] == 'ER-000001'
+    assert ledger(app, dealer_id) == [] and balance(app, dealer_id) == 3
+    assert reports(app, dealer_id)[0][1:5] == ('failed', 0, 0, 0)
+    assert 'Not enough credits' in reports(app, dealer_id)[0][7]
+
+    set_balance(app, dealer_id, 50)           # the Engine retries the same job after a top-up
+    assert engine(client, 'reserve', dealer_id, operation='video_analysis', operation_id='job-3').status_code == 200
+    engine(client, 'complete', dealer_id, operation_id='job-3', success=True)
+    assert reports(app, dealer_id) == [('ER-000001', 'success', 15, 15, 0, 'Swift video check', 'Video analysis', None)]
+
+
+def test_engine_retries_keep_one_report_and_one_charge(app, dealer_id):
+    set_balance(app, dealer_id, 100)
+    client = app.test_client()
+    for _ in range(3):
+        engine(client, 'reserve', dealer_id, operation='engine_report', operation_id='job-4')
+    first = engine(client, 'complete', dealer_id, operation_id='job-4', success=True, report={'summary': 'First'})
+    again = engine(client, 'complete', dealer_id, operation_id='job-4', success=True, report={'summary': 'Second'})
+    late_fail = engine(client, 'complete', dealer_id, operation_id='job-4', success=False, reason='timeout')
+
+    assert first.get_json()['duplicate'] is False and again.get_json()['duplicate'] is True
+    assert late_fail.get_json()['status'] == 'completed'
+    assert len(reports(app, dealer_id)) == 1 and reports(app, dealer_id)[0][1:5] == ('success', 5, 5, 0)
+    with app.app_context():
+        assert EngineReport.query.one().summary == 'First'
+    assert charged_total(app, dealer_id) == 5 and balance(app, dealer_id) == 95
+
+
+def test_engine_partly_successful_batch_charges_only_what_worked(app, dealer_id):
+    set_balance(app, dealer_id, 100)
+
+    run_engine(app.test_client(), dealer_id, 'job-5', operation='audio_analysis', files=3, files_succeeded=2)
+
+    assert reports(app, dealer_id)[0][1:5] == ('success', 30, 20, 10)
+    assert balance(app, dealer_id) == 80
+
+
+def test_engine_charges_follow_the_configured_rates(app, dealer_id, monkeypatch):
+    monkeypatch.setitem(service.RATES, 'engine_report', service.Operation('engine_report', 'engine', 'Engine report', 7))
+    set_balance(app, dealer_id, 100)
+
+    run_engine(app.test_client(), dealer_id, 'job-6')
+
+    assert reports(app, dealer_id)[0][3] == 7 and balance(app, dealer_id) == 93
+
+
+def test_engine_request_without_a_result_is_refunded_after_the_timeout(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    engine(app.test_client(), 'reserve', dealer_id, operation='video_analysis', operation_id='job-7')
+    with app.app_context():
+        row = CreditTransaction.query.filter_by(txn_type='reservation').one()
+        row.created_at -= timedelta(hours=3)
+        db.session.commit()
+
+    dealer.get('/dealer/engine/')
+
+    assert balance(app, dealer_id) == 100
+    assert reports(app, dealer_id)[0][1:5] == ('failed', 15, 0, 15)
+    assert 'No result from the Engine within 120 minutes' in reports(app, dealer_id)[0][7]
+    late = engine(app.test_client(), 'complete', dealer_id, operation_id='job-7', success=True)
+    assert late.get_json()['duplicate'] is True and charged_total(app, dealer_id) == 0
+
+
+def test_engine_page_lists_requests_made_before_report_history(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    with app.app_context():                    # a v43 reservation: no report row
+        row = service.reserve(dealer_id, 'audio_analysis', 1, f'engine:{dealer_id}', f'engine:{dealer_id}:old-1')
+        service.finalize(row)
+
+    html = dealer.get('/dealer/engine/?tab=history').get_data(as_text=True)
+
+    assert reports(app, dealer_id) == [('ER-000001', 'success', 10, 10, 0, 'Audio analysis — old-1', 'Audio analysis', None)]
+    assert 'Audio analysis — old-1' in html
+
+
+def test_engine_page_shows_credits_and_latest_requests(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    client = app.test_client()
+    run_engine(client, dealer_id, 'job-8', report={'title': 'Nexon idle check', 'model': 'EngineSense v2'})
+    engine(client, 'reserve', dealer_id, operation='audio_analysis', operation_id='job-9', report={'title': 'Running one'})
+
+    html = dealer.get('/dealer/engine/').get_data(as_text=True)
+    state = dealer.get('/dealer/engine/?format=json').get_json()
+
+    assert 'id="engineBalance">85<' in html and 'id="engineReserved">10<' in html
+    assert 'Nexon idle check' in html and '5 credits' in html and '10 held' in html
+    assert state['balance'] == 85 and state['reserved'] == 10
+    assert state['totals'] == {'reports': 2, 'credits': 5, 'processing': 1, 'success': 1, 'failed': 0,
+                               'combined': 0}
+    assert [(r['id'], r['status'], r['credits_consumed']) for r in state['recent']] == [
+        ('ER-000002', 'processing', 0), ('ER-000001', 'success', 5)]
+    assert 'aria-selected="true"' in html.split('id="t-engine"')[1][:80]
+
+
+def test_engine_page_views_never_charge(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    run_engine(app.test_client(), dealer_id, 'job-10')
+    before = ledger(app, dealer_id)
+
+    for url in ('/dealer/engine/', '/dealer/engine/?format=json', '/dealer/engine/?tab=history&report=ER-000001'):
+        for _ in range(3):
+            assert dealer.get(url).status_code == 200
+
+    assert ledger(app, dealer_id) == before and balance(app, dealer_id) == 95 and len(reports(app, dealer_id)) == 1
+
+
+def test_engine_history_search_filters_and_totals(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 500)
+    client = app.test_client()
+    run_engine(client, dealer_id, 'a', report={'title': 'Creta idle', 'model': 'EngineSense v2'})
+    run_engine(client, dealer_id, 'b', operation='audio_analysis', report={'title': 'Swift knock', 'model': 'KnockNet'})
+    run_engine(client, dealer_id, 'c', operation='video_analysis', success=False,
+               report={'title': 'Creta smoke', 'model': 'KnockNet'})
+    with app.app_context():
+        old = EngineReport.query.filter_by(title='Swift knock').one()
+        old.created_at = old.created_at.replace(year=2025, month=1, day=15)
+        db.session.commit()
+
+    def history(query):
+        html = dealer.get('/dealer/engine/?tab=history&' + query).get_data(as_text=True)
+        panel = html.split('id="tab-history"')[1]
+        return [t for t in ('Creta idle', 'Swift knock', 'Creta smoke') if f'<b>{t}</b>' in panel], html
+
+    assert history('q=creta')[0] == ['Creta idle', 'Creta smoke']
+    assert history('q=ER-000002')[0] == ['Swift knock']
+    assert history('model=KnockNet')[0] == ['Swift knock', 'Creta smoke']
+    assert history('status=failed')[0] == ['Creta smoke']
+    assert history('from=2025-01-01&to=2025-01-31')[0] == ['Swift knock']
+    rows, html = history('')
+    assert rows == ['Creta idle', 'Swift knock', 'Creta smoke']
+    assert '<b>3</b> reports generated' in html and '<b>15</b> API credits consumed' in html
+    assert 'Showing 1–3 of <b>3</b> reports' in html
+    assert '<option value="KnockNet" >KnockNet</option>' in html
+
+
+def test_engine_history_has_pages(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 1000)
+    client = app.test_client()
+    for n in range(25):
+        run_engine(client, dealer_id, f'p{n}', report={'title': f'Report number {n:02d}'})
+
+    first = dealer.get('/dealer/engine/?tab=history').get_data(as_text=True)
+    second = dealer.get('/dealer/engine/?tab=history&page=2').get_data(as_text=True)
+
+    assert first.count('>View</a>') == 20 and second.count('>View</a>') == 5
+    assert '<b>Report number 24</b>' in first.split('id="tab-history"')[1]
+    assert '<b>Report number 00</b>' in second.split('id="tab-history"')[1]
+    assert 'Showing 21–25 of <b>25</b> reports' in second
+
+
+def test_engine_report_details_open_on_the_same_page(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    run_engine(app.test_client(), dealer_id, 'job-11', report={
+        'title': 'City drive check', 'model': 'EngineSense v2', 'summary': 'All good <b>really</b>',
+        'details': {'oil_pressure': 'normal', 'notes': '<script>alert(1)</script>', 'pdf': 'https://engine.example.com/r/11.pdf'}})
+
+    html = dealer.get('/dealer/engine/?tab=history&report=ER-000001').get_data(as_text=True)
+
+    assert 'id="engineReport"' in html and 'City drive check' in html
+    assert 'Oil pressure' in html and 'normal' in html
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html and '<script>alert(1)' not in html
+    assert 'All good &lt;b&gt;really&lt;/b&gt;' in html
+    assert 'href="https://engine.example.com/r/11.pdf"' in html
+    assert 'job-11' in html and 'Rajesh Motors' in html            # Engine job id and dealer
+    assert 'Reservation' in html and 'Deduction' in html             # its credit transactions
+
+
+def test_dealers_see_only_their_own_engine_reports(app, dealer, dealer_id):
+    set_balance(app, dealer_id, 100)
+    other_id = other_dealer(app)
+    run_engine(app.test_client(), other_id, 'secret', report={'title': 'Sharma private report'})
+    run_engine(app.test_client(), dealer_id, 'mine', report={'title': 'My own report'})
+
+    page = dealer.get('/dealer/engine/?tab=history').get_data(as_text=True)
+    peek = dealer.get('/dealer/engine/?tab=history&report=ER-000001').get_data(as_text=True)
+    state = dealer.get('/dealer/engine/?format=json').get_json()
+
+    assert 'My own report' in page and 'Sharma private report' not in page
+    assert 'id="engineReport"' not in peek and 'Sharma private report' not in peek
+    assert [r['title'] for r in state['recent']] == ['My own report']
+
+
+def test_engine_history_tab_without_the_engine_app_loading(app, dealer, monkeypatch):
+    monkeypatch.setenv('ENGINE_APP_URL', 'https://engine.example.com/app')
+
+    html = dealer.get('/dealer/engine/?tab=history').get_data(as_text=True)
+
+    assert 'data-src="https://engine.example.com/app?dms_token=' in html
+    assert 'src="https://engine.example.com/app?dms_token=' not in html.replace('data-src=', '')
+    assert '"frameOrigin": "https://engine.example.com"' in html
 
 
 # ════════════════════════════════════════════════════════════ 6. pages, admin and history
@@ -604,6 +907,49 @@ def test_balance_shows_in_the_top_bar_and_history(app, dealer, dealer_id, remove
     assert 'id="creditBalance">10<' in top
     assert 'Image mask' in history and 'Deduction' in history and 'Reservation' in history
     assert dealer.get('/dealer/credits/balance').get_json() == {'balance': 10}
+
+
+def test_dashboard_credit_usage_history_reads_the_wallet_ledger(app, dealer, dealer_id, remover):
+    set_balance(app, dealer_id, 12)
+    image_id, = upload(dealer, 1)
+    dealer.post(f'/studio/api/remove-bg/{image_id}', json={})            # 2 credits: held, then charged
+    with app.app_context():
+        service.adjust(dealer_id, 5, 'admin', 'Welcome bonus')
+
+    dashboard = dealer.get('/dealer/dashboard').get_data(as_text=True)
+    data = dealer.get('/dealer/credits/?format=json').get_json()
+    wallet = dealer.get('/dealer/wallet/').get_data(as_text=True)
+
+    assert 'id="creditUsage" data-url="/dealer/credits/"' in dashboard and 'js/credit-usage.js' in dashboard
+    assert data['balance'] == 15 == balance(app, dealer_id) and data['total'] == 3
+    adjustment, charged, held = data['items']                               # newest first
+    assert (held['type_label'], held['credits_text'], held['balance_after'], held['status_label']) == \
+        ('Reserved', '−2', 10, 'Completed')
+    assert (charged['type_label'], charged['credits_text'], charged['feature']) == \
+        ('Charged', '2 charged from hold', 'Studio')
+    assert charged['description'] == 'Image mask · 1 file' and charged['status_label'] == 'Completed'
+    assert (adjustment['credits_text'], adjustment['balance_after'], adjustment['note']) == ('+5', 15, 'Added: Welcome bonus')
+    for item in data['items']:                                              # same wording as the wallet's Credit usage tab
+        assert f"<td>{item['type_label']}</td>" in wallet
+
+
+def test_credit_usage_history_pages_filters_and_needs_a_dealer(app, dealer, dealer_id):
+    with app.app_context():
+        for _ in range(3):
+            service.adjust(dealer_id, 1, 'admin', 'Top-up')
+
+    first = dealer.get('/dealer/credits/?format=json&per_page=2').get_json()
+    second = dealer.get('/dealer/credits/?format=json&per_page=2&page=2').get_json()
+    studio_only = dealer.get('/dealer/credits/?format=json&module=studio').get_json()
+    unknown = dealer.get('/dealer/credits/?format=json&module=nonsense&per_page=999').get_json()
+    signed_out = app.test_client().get('/dealer/credits/?format=json')
+
+    assert (first['pages'], len(first['items']), len(second['items'])) == (2, 2, 1)
+    assert {i['id'] for i in first['items']}.isdisjoint(i['id'] for i in second['items'])
+    assert studio_only['items'] == [] and studio_only['total'] == 0
+    assert unknown['module'] == '' and unknown['total'] == 3 and unknown['per_page'] == 50
+    assert ['studio', 'Studio'] in first['modules']
+    assert signed_out.status_code == 401 and 'error' in signed_out.get_json()
 
 
 def test_admin_adds_and_removes_credits_with_history(app, admin, dealer_id):

@@ -96,6 +96,9 @@
   {% endfor %}
 {% endif %}
 
+{% set doc_count = (vehicle_documents|length) + (customer_documents|length if customer_documents else 0) %}
+{% set has_customer = vehicle.get('seller_name') or vehicle.get('seller_phone') or vehicle.get('seller_email')
+                      or vehicle.get('seller_city') or vehicle.get('seller_address') %}
 <div class="cy-detail-wrap">
 
   {# ── Breadcrumb ──────────────────────────────────────────────────────────── #}
@@ -105,311 +108,168 @@
     <span>{{ vehicle['year'] }} {{ vehicle['make'] }} {{ vehicle['model'] }}</span>
   </nav>
 
-  <div class="cy-detail-grid">
-
-    {# ════════════════════════════════════════════════════════════════════════ #}
-    {# LEFT — GALLERY COLUMN                                                    #}
-    {# ════════════════════════════════════════════════════════════════════════ #}
+  {# ════════════════════════════════════════════════════════════════════════ #}
+  {# OVERVIEW — photos beside the title, price, status and key facts         #}
+  {# ════════════════════════════════════════════════════════════════════════ #}
+  <div class="card vd-overview mb-24">
     <div class="cy-gallery-col">
-
-      {# ── UPDATED: gallery-container wraps the full gallery (mirrors static structure) #}
       <div class="gallery-container">
-
-        {# ── Main Image ──────────────────────────────────────────────────────── #}
         <div class="main-image cy-main-image-wrap" id="cyMainWrap">
-
-          {# UPDATED: left arrow — dynamic, calls shiftMain(-1) #}
-          <span class="arrow left" onclick="event.stopPropagation(); shiftMain(-1)">&#10094;</span>
-
-          {# UPDATED: src is first image from dynamic list; click opens lightbox #}
+          {% if all_imgs|length > 1 %}
+          <span class="arrow left" onclick="event.stopPropagation(); shiftMain(-1)" role="button" aria-label="Previous photo">&#10094;</span>
+          {% endif %}
           <img
             id="mainImage"
-            src="{% if all_imgs and all_imgs[0] %}
-                    {{ url_for('static', filename='images/uploads/' + all_imgs[0]) }}
-                {% else %}
-                    {{ url_for('static', filename='images/defaults/default_car.jpg') }}
-                {% endif %}"
+            src="{% if all_imgs and all_imgs[0] %}{{ url_for('static', filename='images/uploads/' + all_imgs[0]) }}{% else %}{{ url_for('static', filename='images/defaults/default_car.jpg') }}{% endif %}"
             alt="{{ vehicle['make'] }} {{ vehicle['model'] }}"
             class="cy-main-image"
             data-index="0"
             onclick="openLightbox(parseInt(this.dataset.index))"
-            onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/defaults/default_car.jpg') }}'" 
-          >
-
-          {# UPDATED: right arrow — dynamic, calls shiftMain(1) #}
-          <span class="arrow right" onclick="event.stopPropagation(); shiftMain(1)">&#10095;</span>
-
-          {# ADDED: image counter badge (1 / N) #}
+            onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/defaults/default_car.jpg') }}'">
+          {% if all_imgs|length > 1 %}
+          <span class="arrow right" onclick="event.stopPropagation(); shiftMain(1)" role="button" aria-label="Next photo">&#10095;</span>
+          {% endif %}
+          {% if all_imgs %}
           <div class="cy-img-counter" id="cyCounter">
             <i class="fas fa-images"></i>
+            <span id="cySwapLabel"></span>
             <span id="cyCounterText">1 / {{ all_imgs|length }}</span>
           </div>
-
-          {# ADDED: zoom hint on hover #}
           <div class="cy-zoom-hint"><i class="fas fa-expand"></i> Click to expand</div>
-
-          {# ADDED: Mask Edit button on main image #}
-          {% if all_imgs_typed and all_imgs_typed[0].get('id') %}
-          <button id="cyMaskEditBtn"
-            onclick="event.stopPropagation(); cyOpenCurrentMaskEdit()"
-            title="Mask Edit — Remove BG + Number Plate"
-            style="position:absolute;top:10px;right:10px;background:linear-gradient(135deg,#ff6b35,#f7c948);border:none;cursor:pointer;font-size:12px;padding:6px 11px;border-radius:8px;color:#111;font-weight:800;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,0.4);">
-            🎨 Mask Edit
-          </button>
           {% endif %}
-
           {% if has_spin %}
             {{ spin360.badge(url_for('dealer.inventory_spin360', car_id=vehicle['id'])) }}
           {% endif %}
-
-        </div>{# /.main-image #}
-
-        {# ── NO thumbnail strip — images navigated via Swap / arrows only ── #}
-        <div id="cyThumbStrip" style="display:none"></div>
-
-        {# ── Single Swap Bar — shows current image label + swap button ────── #}
-        {% if all_imgs|length > 0 %}
-        <div id="cySwapBar" style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;background:var(--card-bg,#151d2e);border:1.5px solid var(--card-border,rgba(255,255,255,.1));border-radius:10px;padding:8px 14px;">
-
-          {# Left: image type label + counter #}
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span id="cySwapLabel" style="font-size:13px;font-weight:800;color:var(--gold-accent,#ffd700);letter-spacing:.04em;">Front</span>
-            <span id="cySwapCounter" style="font-size:11px;color:var(--text-secondary,#8899aa);font-weight:600;">1 / {{ all_imgs|length }}</span>
-          </div>
-
-          {# Right: action buttons — Swap (cycle), Mask Edit, Replace #}
-          <div style="display:flex;align-items:center;gap:8px;">
-
-            {# Mask Edit button removed from dealer side #}
-
-            {# Replace button #}
-            {% if all_imgs_typed and all_imgs_typed[0].get('id') %}
-            <label id="cySwapReplaceBtn"
-              title="Replace this image"
-              style="background:rgba(30,30,60,0.9);border:1px solid rgba(255,255,255,.2);cursor:pointer;font-size:11px;padding:5px 10px;border-radius:7px;color:#adf;font-weight:900;display:flex;align-items:center;gap:4px;"
-              onclick="event.stopPropagation();">
-              🔄 Replace
-              <input type="file" accept="image/*" style="display:none;" id="cySwapReplaceInput"
-                onchange="cySwapReplace(this)">
-            </label>
-            {% endif %}
-
-            {# SWAP / Next Image button #}
-            <button
-              onclick="swapNextImage()"
-              title="Next Image"
-              style="background:linear-gradient(135deg,#1e3a5f,#0f2444);border:1.5px solid rgba(255,215,0,.35);cursor:pointer;font-size:13px;padding:6px 14px;border-radius:8px;color:#ffd700;font-weight:900;display:flex;align-items:center;gap:6px;transition:all .2s;"
-              onmouseover="this.style.background='linear-gradient(135deg,#2a4f80,#1e3a5f)'"
-              onmouseout="this.style.background='linear-gradient(135deg,#1e3a5f,#0f2444)'">
-              ⇄ Swap
-            </button>
-
-          </div>
         </div>
-        {% endif %}
+      </div>
+    </div>
 
-        {# ── Multi-Image Upload (dealer only) ───────────────────────────────── #}
-        <div class="cy-upload-section card">
-          <div class="card-header" style="padding:12px 16px">
-            <div class="card-title" style="font-size:13px">
-              <i class="fas fa-images" style="color:var(--gold-accent);margin-right:6px"></i>
-              Manage Photos
-            </div>
-          </div>
-          <div class="card-body" style="padding:14px 16px">
-            <form id="cyUploadForm" onsubmit="uploadExtraImages(event)">
-              <input type="hidden" name="vehicle_id" value="{{ vehicle['id'] }}">
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-                <button type="submit" class="btn btn-primary btn-sm" id="cyUploadBtn" style="display:none">
-                  <i class="fas fa-upload"></i> Upload
-                </button>
-                <a href="{{ url_for('background.background_removal') }}?vehicle_id={{ vehicle['id'] }}"
-                   target="_blank" class="btn btn-sm"
-                   style="background:linear-gradient(135deg,#0f2444,#1e3a5f);color:#fff;border:1px solid rgba(255,215,0,.3)">
-                  <i class="fas fa-magic" style="color:gold"></i> Studio
-                </a>
-              </div>
-              <div id="cyFilePreview" class="cy-file-preview" style="display:none"></div>
-            </form>
-          </div>
+    <div class="vd-summary">
+      <div class="vd-summary-head">
+        <div>
+          <h1 class="cy-vehicle-title">{{ vehicle['year'] }} {{ vehicle['make'] }} {{ vehicle['model'] }}</h1>
+          {% if vehicle.get('variant') %}
+          <div class="cy-vehicle-variant">{{ vehicle['variant'] }}</div>
+          {% endif %}
         </div>
-
-      </div>{# /.gallery-container #}
-    </div>{# /.cy-gallery-col #}
-
-    {# ════════════════════════════════════════════════════════════════════════ #}
-    {# RIGHT — DETAILS COLUMN (unchanged)                                       #}
-    {# ════════════════════════════════════════════════════════════════════════ #}
-    <div class="cy-info-col">
-
-      {# Header #}
-      <div class="cy-vehicle-header mb-16">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px">
-          <div>
-            <h1 class="cy-vehicle-title">{{ vehicle['year'] }} {{ vehicle['make'] }} {{ vehicle['model'] }}</h1>
-            {% if vehicle.get('variant') %}
-            <div class="cy-vehicle-variant">{{ vehicle['variant'] }}</div>
-            {% endif %}
-          </div>
-          {{ status_ui.inline('vehicle', url_for('dealer.update_vehicle_status', vid=vehicle['id']), 'status',
+        {{ status_ui.inline('vehicle', url_for('dealer.update_vehicle_status', vid=vehicle['id']), 'status',
                               vehicle['status'], 'Vehicle status', next=request.full_path) }}
-        </div>
+      </div>
 
-        <div class="cy-price-row mt-12">
-          <span class="cy-price">₹{{ "{:,.0f}".format(vehicle['price']) }}</span>
-          {% if vehicle.get('negotiable') %}
-          <span class="cy-negotiable"><i class="fas fa-handshake"></i> Negotiable</span>
+      <div class="cy-price-row">
+        <span class="cy-price">₹{{ "{:,.0f}".format(vehicle['price']) }}</span>
+        {% if vehicle.get('negotiable') %}
+        <span class="cy-negotiable"><i class="fas fa-handshake"></i> Negotiable</span>
+        {% endif %}
+      </div>
+
+      <dl class="vd-glance">
+        <div><i class="fas fa-calendar-alt"></i><dt>Year</dt><dd>{{ vehicle.get('year') or '—' }}</dd></div>
+        <div><i class="fas fa-gas-pump"></i><dt>Fuel</dt><dd>{{ vehicle.get('fuel_type') or '—' }}</dd></div>
+        <div><i class="fas fa-cog"></i><dt>Transmission</dt><dd>{{ vehicle.get('transmission') or '—' }}</dd></div>
+        <div><i class="fas fa-tachometer-alt"></i><dt>Mileage</dt><dd>{% if vehicle.get('mileage') %}{{ "{:,}".format(vehicle['mileage']) }} km{% else %}—{% endif %}</dd></div>
+        <div><i class="fas fa-id-card"></i><dt>Registration</dt><dd>{{ vehicle.get('registration_number') or '—' }}</dd></div>
+        <div><i class="fas fa-car"></i><dt>Condition</dt><dd>{{ vehicle.get('condition','used')|title }}</dd></div>
+      </dl>
+
+      <div class="vd-actions">
+        <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id']) }}" class="btn btn-primary">
+          <i class="fas fa-edit"></i> Edit Vehicle
+        </a>
+        <a href="{{ url_for('dealer.inventory') }}" class="btn btn-outline">
+          <i class="fas fa-arrow-left"></i> Back to Inventory
+        </a>
+        <form method="POST" action="{{ url_for('dealer.delete_vehicle', vid=vehicle['id']) }}"
+              onsubmit="return confirm('Delete this vehicle permanently?')" style="margin:0">
+          <button type="submit" class="btn" style="background:rgba(220,53,69,.1);color:var(--danger);border:1px solid rgba(220,53,69,.3)">
+            <i class="fas fa-trash"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {# ════════════════════════════════════════════════════════════════════════ #}
+  {# TABS — Details first; every other section one click away                #}
+  {# ════════════════════════════════════════════════════════════════════════ #}
+  <div class="vd-tabs" role="tablist" aria-label="Vehicle information">
+    <button type="button" role="tab" class="vd-tab on" id="vdt-details" data-vd-tab="details" aria-controls="vdp-details" aria-selected="true">
+      <i class="fas fa-list"></i> Details</button>
+    <button type="button" role="tab" class="vd-tab" id="vdt-documents" data-vd-tab="documents" aria-controls="documents" aria-selected="false" tabindex="-1">
+      <i class="fas fa-file-alt"></i> Documents &amp; Registration <span class="vd-count">{{ doc_count }}</span></button>
+    {% if profit %}
+    <button type="button" role="tab" class="vd-tab" id="vdt-profit" data-vd-tab="profit" aria-controls="vdp-profit" aria-selected="false" tabindex="-1">
+      <i class="fas fa-chart-line"></i> Cost &amp; Profit</button>
+    {% endif %}
+    <button type="button" role="tab" class="vd-tab" id="vdt-detection" data-vd-tab="detection" aria-controls="vdp-detection" aria-selected="false" tabindex="-1">
+      <i class="fas fa-car-crash"></i> Detection Report</button>
+    <button type="button" role="tab" class="vd-tab" id="vdt-customer" data-vd-tab="customer" aria-controls="vdp-customer" aria-selected="false" tabindex="-1">
+      <i class="fas fa-user-tie"></i> Customer &amp; Description</button>
+  </div>
+
+  {# Details #}
+  <div class="vd-panel" id="vdp-details" role="tabpanel" aria-labelledby="vdt-details" data-vd-panel="details">
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="fas fa-list" style="color:var(--gold-accent);margin-right:8px"></i>Specifications</div></div>
+      <div class="card-body">
+        <dl class="vd-facts">
+          <div><dt>Make</dt><dd>{{ vehicle.get('make') or '—' }}</dd></div>
+          <div><dt>Model</dt><dd>{{ vehicle.get('model') or '—' }}</dd></div>
+          <div><dt>Variant</dt><dd>{{ vehicle.get('variant') or '—' }}</dd></div>
+          <div><dt>Year</dt><dd>{{ vehicle.get('year') or '—' }}</dd></div>
+          <div><dt>Color</dt><dd>{{ vehicle.get('color') or '—' }}</dd></div>
+          <div><dt>Fuel Type</dt><dd>{{ vehicle.get('fuel_type') or '—' }}</dd></div>
+          <div><dt>Transmission</dt><dd>{{ vehicle.get('transmission') or '—' }}</dd></div>
+          <div><dt>Mileage</dt><dd>{% if vehicle.get('mileage') %}{{ "{:,}".format(vehicle['mileage']) }} km{% else %}—{% endif %}</dd></div>
+          <div><dt>Engine</dt><dd>{% if vehicle.get('engine_cc') %}{{ vehicle['engine_cc'] }} cc{% else %}—{% endif %}</dd></div>
+          <div><dt>Condition</dt><dd>{{ vehicle.get('condition','used')|title }}</dd></div>
+          <div><dt>Asking Price</dt><dd>₹{{ "{:,.0f}".format(vehicle['price']) }}{% if vehicle.get('negotiable') %} · Negotiable{% endif %}</dd></div>
+          <div><dt>Registration No.</dt><dd>{{ vehicle.get('registration_number') or '—' }}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  {# Documents & Registration — the registration details, then every document
+     saved for this vehicle and its customer on Add / Edit Vehicle. #}
+  <div class="vd-panel" id="documents" role="tabpanel" aria-labelledby="vdt-documents" data-vd-panel="documents" hidden>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-file-alt" style="color:var(--gold-accent);margin-right:8px"></i>Documents & Registration</div>
+        <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id'], _anchor='documents') }}" class="btn btn-sm btn-outline">
+          <i class="fas fa-pen"></i> Manage Documents
+        </a>
+      </div>
+      <div class="card-body">
+        <dl class="vd-facts">
+          <div><dt>Registration No.</dt><dd>{{ vehicle.get('registration_number') or '—' }}</dd></div>
+          {% if vehicle.get('vin_number') %}<div><dt>VIN / Chassis</dt><dd style="font-family:monospace">{{ vehicle['vin_number'] }}</dd></div>{% endif %}
+          <div><dt>Insurance Till</dt><dd>{{ vehicle.get('insurance_valid_till') or '—' }}</dd></div>
+          <div><dt>RC Available</dt><dd>
+            {% if vehicle.get('rc_available') %}<span style="color:var(--success)"><i class="fas fa-check-circle"></i> Yes</span>
+            {% else %}<span style="color:var(--danger)"><i class="fas fa-times-circle"></i> No</span>{% endif %}</dd></div>
+        </dl>
+        <div class="vd-docs-wrap">
+          <div class="vd-docs-head"><i class="fas fa-car"></i> Vehicle Documents <span class="vd-count">{{ vehicle_documents|length }}</span></div>
+          {% if vehicle_documents %}
+            {{ document_list(vehicle_documents) }}
+          {% else %}
+            <p class="vd-docs-empty">No vehicle documents yet &mdash; add RC, insurance, PUC and others from
+              <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id'], _anchor='documents') }}">Edit Vehicle</a>.</p>
+          {% endif %}
+          {% if customer_documents %}
+          <div class="vd-docs-head"><i class="fas fa-id-badge"></i> Customer / Owner Documents <span class="vd-count">{{ customer_documents|length }}</span></div>
+          {{ document_list(customer_documents) }}
           {% endif %}
         </div>
       </div>
+    </div>
+  </div>
 
-      {# Key Specs Pills #}
-      <div class="cy-specs-pills mb-20">
-        {% if vehicle.get('fuel_type') %}
-        <div class="cy-spec-pill">
-          <i class="fas fa-gas-pump"></i>
-          <span>{{ vehicle['fuel_type'] }}</span>
-        </div>
-        {% endif %}
-        {% if vehicle.get('transmission') %}
-        <div class="cy-spec-pill">
-          <i class="fas fa-cog"></i>
-          <span>{{ vehicle['transmission'] }}</span>
-        </div>
-        {% endif %}
-        {% if vehicle.get('mileage') %}
-        <div class="cy-spec-pill">
-          <i class="fas fa-tachometer-alt"></i>
-          <span>{{ "{:,}".format(vehicle['mileage']) }} km</span>
-        </div>
-        {% endif %}
-        {% if vehicle.get('engine_cc') %}
-        <div class="cy-spec-pill">
-          <i class="fas fa-bolt"></i>
-          <span>{{ vehicle['engine_cc'] }} cc</span>
-        </div>
-        {% endif %}
-        <div class="cy-spec-pill">
-          <i class="fas fa-car"></i>
-          <span>{{ vehicle.get('condition','used')|title }}</span>
-        </div>
-      </div>
-
-      {# Detection Model report for this vehicle (detection_reports/) #}
-      {% include 'detection_reports/_vehicle_card.html' %}
-
-      {# Details Table #}
-      <div class="card mb-16">
-        <div class="card-header"><div class="card-title"><i class="fas fa-list" style="color:var(--gold-accent);margin-right:8px"></i>Specifications</div></div>
-        <div class="card-body" style="padding:0">
-          <table class="cy-spec-table">
-            <tbody>
-              <tr><td>Make</td><td>{{ vehicle.get('make','-') }}</td></tr>
-              <tr><td>Model</td><td>{{ vehicle.get('model','-') }}</td></tr>
-              {% if vehicle.get('variant') %}<tr><td>Variant</td><td>{{ vehicle['variant'] }}</td></tr>{% endif %}
-              <tr><td>Year</td><td>{{ vehicle.get('year','-') }}</td></tr>
-              <tr><td>Color</td><td>{{ vehicle.get('color','-') }}</td></tr>
-              <tr><td>Fuel Type</td><td>{{ vehicle.get('fuel_type','-') }}</td></tr>
-              <tr><td>Transmission</td><td>{{ vehicle.get('transmission','-') }}</td></tr>
-              <tr><td>Mileage</td><td>{% if vehicle.get('mileage') %}{{ "{:,}".format(vehicle['mileage']) }} km{% else %}—{% endif %}</td></tr>
-              <tr><td>Engine</td><td>{% if vehicle.get('engine_cc') %}{{ vehicle['engine_cc'] }} cc{% else %}—{% endif %}</td></tr>
-              <tr><td>Condition</td><td>{{ vehicle.get('condition','used')|title }}</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {# Documents & Registration — the registration details, then every document
-         saved for this vehicle and its customer on Add / Edit Vehicle. #}
-      <div class="card mb-16" id="documents">
-        <div class="card-header">
-          <div class="card-title"><i class="fas fa-file-alt" style="color:var(--gold-accent);margin-right:8px"></i>Documents & Registration</div>
-          <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id'], _anchor='documents') }}" class="btn btn-sm btn-outline">
-            <i class="fas fa-pen"></i> Manage Documents
-          </a>
-        </div>
-        <div class="card-body" style="padding:0">
-          <table class="cy-spec-table">
-            <tbody>
-              {% if vehicle.get('registration_number') %}
-              <tr><td>Registration No.</td><td>{{ vehicle['registration_number'] }}</td></tr>
-              {% endif %}
-              {% if vehicle.get('vin_number') %}
-              <tr><td>VIN / Chassis</td><td style="font-family:monospace;font-size:13px">{{ vehicle['vin_number'] }}</td></tr>
-              {% endif %}
-              {% if vehicle.get('insurance_valid_till') %}
-              <tr><td>Insurance Till</td><td>{{ vehicle['insurance_valid_till'] }}</td></tr>
-              {% endif %}
-              <tr>
-                <td>RC Available</td>
-                <td>
-                  {% if vehicle.get('rc_available') %}
-                  <span style="color:var(--success)"><i class="fas fa-check-circle"></i> Yes</span>
-                  {% else %}
-                  <span style="color:var(--danger)"><i class="fas fa-times-circle"></i> No</span>
-                  {% endif %}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="vd-docs-wrap">
-            <div class="vd-docs-head"><i class="fas fa-car"></i> Vehicle Documents <span class="vd-count">{{ vehicle_documents|length }}</span></div>
-            {% if vehicle_documents %}
-              {{ document_list(vehicle_documents) }}
-            {% else %}
-              <p class="vd-docs-empty">No vehicle documents yet &mdash; add RC, insurance, PUC and others from
-                <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id'], _anchor='documents') }}">Edit Vehicle</a>.</p>
-            {% endif %}
-            {% if customer_documents %}
-            <div class="vd-docs-head"><i class="fas fa-id-badge"></i> Customer / Owner Documents <span class="vd-count">{{ customer_documents|length }}</span></div>
-            {{ document_list(customer_documents) }}
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
-      {# Customer this vehicle came from — hidden entirely when nothing was recorded #}
-      {% if vehicle.get('seller_name') or vehicle.get('seller_phone') or vehicle.get('seller_email')
-            or vehicle.get('seller_city') or vehicle.get('seller_address') %}
-      <div class="card mb-16">
-        <div class="card-header"><div class="card-title"><i class="fas fa-user-tie" style="color:var(--gold-accent);margin-right:8px"></i>Customer Details</div></div>
-        <div class="card-body">
-          <table class="spec-table" style="width:100%">
-            <tbody>
-              {% if vehicle.get('seller_name') %}
-              <tr><td>Name</td><td>{{ vehicle['seller_name'] }}</td></tr>
-              {% endif %}
-              {% if vehicle.get('seller_phone') %}
-              <tr><td>Phone</td><td><a href="tel:{{ vehicle['seller_phone'] }}">{{ vehicle['seller_phone'] }}</a></td></tr>
-              {% endif %}
-              {% if vehicle.get('seller_email') %}
-              <tr><td>Email</td><td><a href="mailto:{{ vehicle['seller_email'] }}">{{ vehicle['seller_email'] }}</a></td></tr>
-              {% endif %}
-              {% if vehicle.get('seller_city') %}
-              <tr><td>City</td><td>{{ vehicle['seller_city'] }}</td></tr>
-              {% endif %}
-              {% if vehicle.get('seller_address') %}
-              <tr><td>Address</td><td>{{ vehicle['seller_address'] }}</td></tr>
-              {% endif %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {% endif %}
-
-      {# Description #}
-      {% if vehicle.get('description') %}
-      <div class="card mb-16">
-        <div class="card-header"><div class="card-title"><i class="fas fa-align-left" style="color:var(--gold-accent);margin-right:8px"></i>Description</div></div>
-        <div class="card-body">
-          <p style="line-height:1.7;color:var(--text-secondary);font-size:14px;margin:0">{{ vehicle['description'] }}</p>
-        </div>
-      </div>
-      {% endif %}
-
-      {# ── Cost & Profit (v29.2) ───────────────────────────────────────────── #}
-      {% if profit %}
-      <div class="card mb-16" id="cost-profit-card">
+  {# Cost & Profit #}
+  {% if profit %}
+  <div class="vd-panel" id="vdp-profit" role="tabpanel" aria-labelledby="vdt-profit" data-vd-panel="profit" hidden>
+      <div class="card" id="cost-profit-card">
         <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div class="card-title"><i class="fas fa-chart-line" style="color:var(--gold-accent);margin-right:8px"></i>Cost &amp; Profit</div>
           <button class="btn btn-primary btn-sm" onclick="openAddExpenseModal()" style="font-size:12px;padding:5px 14px;">
@@ -514,7 +374,44 @@
 
         </div>
       </div>
-      {% endif %}
+  </div>
+  {% endif %}
+
+  {# Detection Model report for this vehicle (detection_reports/) #}
+  <div class="vd-panel" id="vdp-detection" role="tabpanel" aria-labelledby="vdt-detection" data-vd-panel="detection" hidden>
+    {% include 'detection_reports/_vehicle_card.html' %}
+  </div>
+
+  {# Customer this vehicle came from, and its description #}
+  <div class="vd-panel" id="vdp-customer" role="tabpanel" aria-labelledby="vdt-customer" data-vd-panel="customer" hidden>
+    <div class="card">
+      <div class="card-header"><div class="card-title"><i class="fas fa-user-tie" style="color:var(--gold-accent);margin-right:8px"></i>Customer Details</div></div>
+      <div class="card-body">
+        {% if has_customer %}
+        <dl class="vd-facts">
+          {% if vehicle.get('seller_name') %}<div><dt>Name</dt><dd>{{ vehicle['seller_name'] }}</dd></div>{% endif %}
+          {% if vehicle.get('seller_phone') %}<div><dt>Phone</dt><dd><a href="tel:{{ vehicle['seller_phone'] }}">{{ vehicle['seller_phone'] }}</a></dd></div>{% endif %}
+          {% if vehicle.get('seller_email') %}<div><dt>Email</dt><dd><a href="mailto:{{ vehicle['seller_email'] }}">{{ vehicle['seller_email'] }}</a></dd></div>{% endif %}
+          {% if vehicle.get('seller_city') %}<div><dt>City</dt><dd>{{ vehicle['seller_city'] }}</dd></div>{% endif %}
+          {% if vehicle.get('seller_address') %}<div class="vd-fact-wide"><dt>Address</dt><dd>{{ vehicle['seller_address'] }}</dd></div>{% endif %}
+        </dl>
+        {% else %}
+        <p class="vd-docs-empty">No customer recorded for this vehicle &mdash; add one in
+          <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id']) }}">Edit Vehicle</a>.</p>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="card-header"><div class="card-title"><i class="fas fa-align-left" style="color:var(--gold-accent);margin-right:8px"></i>Description</div></div>
+      <div class="card-body">
+        {% if vehicle.get('description') %}
+        <p style="line-height:1.7;color:var(--text-secondary);font-size:14px;margin:0">{{ vehicle['description'] }}</p>
+        {% else %}
+        <p class="vd-docs-empty" style="margin:0">No description.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
 
       {# ── Add Expense Modal ───────────────────────────────────────────────── #}
       <div id="expenseModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;align-items:center;justify-content:center;">
@@ -550,24 +447,6 @@
         </div>
       </div>
 
-      {# Action Buttons #}
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id']) }}" class="btn btn-primary">
-          <i class="fas fa-edit"></i> Edit Vehicle
-        </a>
-        <a href="{{ url_for('dealer.inventory') }}" class="btn btn-outline">
-          <i class="fas fa-arrow-left"></i> Back to Inventory
-        </a>
-        <form method="POST" action="{{ url_for('dealer.delete_vehicle', vid=vehicle['id']) }}"
-              onsubmit="return confirm('Delete this vehicle permanently?')" style="margin:0">
-          <button type="submit" class="btn" style="background:rgba(220,53,69,.1);color:var(--danger);border:1px solid rgba(220,53,69,.3)">
-            <i class="fas fa-trash"></i> Delete
-          </button>
-        </form>
-      </div>
-
-    </div>{# /.cy-info-col #}
-  </div>{# /.cy-detail-grid #}
 </div>{# /.cy-detail-wrap #}
 
 {# ═══════════════════════════════════════════════════════════════════════════ #}
@@ -667,26 +546,64 @@
 /* EXTENDED CY STYLES — layout, sticky gallery, counter, zoom hint, lightbox  */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
-/* Layout */
-.cy-detail-wrap { max-width: 1200px; }
+/* Layout: overview card (photos + summary), then one tab panel at a time */
+.cy-detail-wrap { width: 100%; }
 .cy-breadcrumb  { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); }
-.cy-breadcrumb a{ color:var(--gold-accent); text-decoration:none; }
+.cy-breadcrumb a{ color:var(--gold-accent); text-decoration:none; min-height:0; min-width:0; }
 .cy-breadcrumb a:hover { text-decoration:underline; }
-.cy-detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
-@media(max-width:860px){ .cy-detail-grid{ grid-template-columns:1fr; } }
+.vd-overview { display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(320px, 1fr); gap:28px; padding:20px; align-items:start; }
+.vd-summary  { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.vd-summary-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.vd-actions  { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; padding-top:16px; border-top:1px solid var(--border); }
+@media (max-width:1023px) { .vd-overview { grid-template-columns:1fr; gap:20px; } }
+/* At a glance: the facts a dealer looks for first, beside the photo */
+.vd-glance { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:0; }
+.vd-glance > div { display:grid; grid-template-columns:34px 1fr; grid-template-rows:auto auto; column-gap:10px;
+                   align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); min-width:0; }
+.vd-glance i { grid-row:1 / 3; width:34px; height:34px; display:flex; align-items:center; justify-content:center;
+               border-radius:50%; background:rgba(200,169,110,.16); color:var(--gold-accent); font-size:14px; }
+.vd-glance dt { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); }
+.vd-glance dd { margin:0; font-size:14px; font-weight:600; color:var(--navy); overflow-wrap:anywhere; }
+@media (max-width:420px) { .vd-glance > div { grid-template-columns:28px 1fr; padding:9px 10px; column-gap:8px; }
+                           .vd-glance i { width:28px; height:28px; font-size:12px; } }
 
-/* Gallery column */
-.cy-gallery-col { position:sticky; top:20px; }
-@media(max-width:860px){ .cy-gallery-col{ position:static; } }
+/* Tabs */
+.vd-tabs { display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:thin; }
+.vd-tab {
+  display:inline-flex; align-items:center; gap:8px; flex-shrink:0; padding:12px 16px; margin-bottom:-1px;
+  border:0; border-bottom:3px solid transparent; background:none; cursor:pointer; white-space:nowrap;
+  font:600 14px 'Inter', sans-serif; color:var(--text-secondary); border-radius:8px 8px 0 0;
+}
+.vd-tab i { color:var(--text-muted); font-size:13px; }
+.vd-tab:hover { color:var(--navy); background:rgba(0,35,102,.04); }
+.vd-tab.on { color:var(--navy); border-bottom-color:var(--gold-accent); }
+.vd-tab.on i { color:var(--gold-accent); }
+.vd-tab:focus-visible { outline:2px solid var(--navy-mid); outline-offset:-2px; }
+.vd-tab .vd-count { font-weight:600; }
+.vd-panel[hidden] { display:none; }
 
-/* ADDED: Main image wrap — FIXED height so screen never resizes regardless of image count */
+/* Facts: label over value, at most three columns like every form */
+.vd-facts {
+  display:grid; gap:14px 24px; margin:0;
+  grid-template-columns:repeat(auto-fill, minmax(max(160px, calc((100% - 48px) / 3)), 1fr));
+}
+.vd-facts > div { padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--bg); min-width:0; }
+.vd-facts dt { font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); }
+.vd-facts dd { margin:4px 0 0; font-size:14.5px; font-weight:600; color:var(--navy); overflow-wrap:anywhere; }
+.vd-facts .vd-fact-wide { grid-column:1 / -1; }
+/* tablets and phones: two columns (the values are short) */
+@media (max-width:1023px) { .vd-facts { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } }
+@media (max-width:420px)  { .vd-facts > div { padding:10px 12px; } .vd-facts dd { font-size:14px; } }
+.mt-16 { margin-top:16px; }
+
+/* Main photo: fills its column, never taller than the screen allows */
 .cy-main-image-wrap {
   position:relative; border-radius:14px; overflow:hidden;
   background:var(--bg); cursor:pointer;
   box-shadow:0 4px 24px rgba(0,0,0,.18);
   aspect-ratio:4/3;
-  max-height:480px;
-  height:480px;
+  max-height:min(560px, 70vh);
+  width:100%;
 }
 .cy-main-image {
   width:100%; height:100%; object-fit:cover;
@@ -704,9 +621,9 @@
   transition:opacity .2s; white-space:nowrap;
 }
 
-/* ADDED: image counter badge */
+/* Image counter badge: photo name and position */
 .cy-img-counter {
-  position:absolute; top:10px; right:10px;
+  position:absolute; top:10px; left:10px;
   background:rgba(0,0,0,.6); color:#fff; font-size:12px; font-weight:600;
   padding:4px 10px; border-radius:20px; display:flex; align-items:center; gap:5px;
 }
@@ -730,7 +647,7 @@
 .cy-thumb-active img { border:none; opacity:1; }
 
 /* Documents on Vehicle Details */
-.vd-docs-wrap { padding:14px 16px 4px; border-top:1px solid var(--border); }
+.vd-docs-wrap { padding:16px 0 0; margin-top:16px; border-top:1px solid var(--border); }
 .vd-docs-head { display:flex; align-items:center; gap:8px; margin:4px 0 10px; font-size:12px; font-weight:700;
                 letter-spacing:.04em; text-transform:uppercase; color:var(--text-secondary); }
 .vd-docs-head i { color:var(--gold-accent); }
@@ -754,21 +671,6 @@
   .vd-doc { flex-wrap:wrap; }
   .vd-doc-actions { flex-direction:row; width:100%; }
 }
-
-/* Upload section */
-.cy-upload-section { margin-top:12px; }
-.cy-file-label {
-  display:inline-flex; align-items:center; gap:6px;
-  padding:7px 14px; background:var(--navy-mid,#1e3a5f); color:#fff;
-  border-radius:8px; font-size:12px; font-weight:700; cursor:pointer;
-  border:1px solid rgba(255,215,0,.2); transition:background .2s;
-}
-.cy-file-label:hover { background:var(--navy,#0f2444); }
-.cy-file-label input[type=file] { display:none; }
-.cy-file-preview {
-  display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;
-}
-.cy-file-preview img { width:56px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--card-border,#ddd); }
 
 /* Info column */
 .cy-vehicle-title   { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; color:var(--navy,#0f2444); margin:0; line-height:1.2; }
@@ -904,9 +806,6 @@
 {# ═══════════════════════════════════════════════════════════════════════════ #}
 <script>
 
-// ── VEHICLE_ID — used by mask editor and image upload ────────────────────────
-const VEHICLE_ID = {{ vehicle['id'] }};
-
 // ── images array — dynamically injected by Jinja ─────────────────────────
 const images = {{ all_imgs | select | list | tojson }};
 
@@ -969,43 +868,12 @@ function setImage(index) {
   updateSwapBar(index);
 }
 
-// ── ADDED: updateSwapBar — updates label + counter in the swap bar ───────────
+// ── updateSwapBar — names the current photo (Front, Rear …) in the counter badge ──
 function updateSwapBar(index) {
-  const labelEl   = document.getElementById('cySwapLabel');
-  const counterEl = document.getElementById('cySwapCounter');
-  if (labelEl) {
-    const rawType = imageLabels[index] || '';
-    const friendly = TYPE_LABEL_MAP[rawType] || rawType || ('Photo ' + (index + 1));
-    // Show only short label (Front, Rear, etc.)
-    const shortLabels = {
-      'Front View':'Front','Rear / Tail':'Rear','Right Side':'Right Side',
-      'Left Side':'Left Side','Engine Bay':'Engine','Boot / Trunk':'Boot','Interior':'Interior'
-    };
-    labelEl.textContent = shortLabels[friendly] || friendly || ('Photo ' + (index + 1));
-  }
-  if (counterEl) counterEl.textContent = (index + 1) + ' / ' + images.length;
-
-  // Update replace buttons with current image data
-  const imgMeta = allImgsMeta[index];
-  if (imgMeta) {
-    const replaceInput = document.getElementById('cySwapReplaceInput');
-    if (replaceInput) replaceInput._imgId = imgMeta.id;
-    if (replaceInput) replaceInput._imgType = imgMeta.imgType;
-  }
-}
-
-// ── ADDED: swapNextImage — cycles to next image (swap button click) ──────────
-function swapNextImage() {
-  const next = (currentIndex + 1) % images.length;
-  showImage(next);
-  updateSwapBar(next);
-}
-
-// ── ADDED: cySwapReplace — replaces current image ────────────────────────────
-function cySwapReplace(input) {
-  const imgId   = input._imgId;
-  const imgType = input._imgType;
-  if (imgId) cyReplaceImage(input, imgId, imgType || 'gallery');
+  const labelEl = document.getElementById('cySwapLabel');
+  if (!labelEl) return;
+  const friendly = TYPE_LABEL_MAP[imageLabels[index] || ''] || '';
+  labelEl.textContent = friendly ? friendly + ' ·' : '';
 }
 
 // ── ADDED: shiftMain — alias called by the arrow span elements ───────────────
@@ -1130,140 +998,51 @@ document.addEventListener("keydown", e => {
   }
 })();
 
-// File selected — just show upload button, no preview strip
-function previewFiles(input) {
-  const btn = document.getElementById("cyUploadBtn");
-  if (!input.files.length) { if(btn) btn.style.display="none"; return; }
-  if (btn) btn.style.display = "inline-flex";
-  // No image preview grid — keep UI clean
-}
+// ── Tabs: Details first; #documents, #cost-profit-card … open their tab ──────
+(function () {
+  const tabs = [...document.querySelectorAll('.vd-tab')];
+  const HASH_TABS = { documents: 'documents', 'cost-profit-card': 'profit', 'detection-report': 'detection',
+                      details: 'details', profit: 'profit', detection: 'detection', customer: 'customer' };
 
-// FIXED: create thumbnail strip DOM node if Jinja didn't render it.
-// The Jinja template only outputs <div id="cyThumbStrip"> when all_imgs|length > 1.
-// When a vehicle starts with only 1 photo, the element is absent. After the user
-// uploads additional images via AJAX, refreshThumbnailStrip() would find null and
-// silently return — thumbnails never appeared without a full page reload.
-// This function creates the strip on-the-fly before refreshThumbnailStrip() is called.
-function ensureThumbStripExists() {
-  // Thumbnail strip permanently hidden — no-op
-}
-
-// FIXED: AJAX upload for extra images
-// Root cause of "Unexpected token '<'" error:
-//   The original called `await res.json()` unconditionally. When the server
-//   returned an HTML error page (500, 302 redirect, etc.) instead of JSON,
-//   the browser tried to parse "<!doctype html>" as JSON and crashed.
-// Fix: check Content-Type header first; if not JSON, read as text and throw
-//   a descriptive error instead of a cryptic parse exception.
-async function uploadExtraImages(e) {
-  e.preventDefault();
-  const btn       = document.getElementById("cyUploadBtn");
-  const fileInput = document.getElementById("cyFileInput");
-  if (!fileInput.files.length) return;
-
-  btn.disabled    = true;
-  btn.innerHTML   = '<i class="fas fa-spinner fa-spin"></i> Uploading…';
-
-  const fd = new FormData(document.getElementById("cyUploadForm"));
-
-  try {
-    const res = await fetch("/dealer/inventory/upload-images", { method:"POST", body:fd });
-
-    // FIXED: validate Content-Type before calling .json()
-    // If the server returns an HTML error page, this prevents the
-    // "Unexpected token '<'" JSON parse crash.
-    const contentType = res.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) {
-      const text = await res.text();
-      console.error("Non-JSON response from server:", text.slice(0, 300));
-      throw new Error("Server returned an unexpected response. Please check server logs.");
-    }
-
-    const data = await res.json();
-    if (data.success) {
-      data.filenames.forEach(fn => { if (!images.includes(fn)) images.push(fn); });
-      ensureThumbStripExists();  // FIXED: create strip first if vehicle had only 1 image
-      refreshThumbnailStrip();
-      btn.innerHTML         = '<i class="fas fa-check"></i> Done!';
-      btn.style.background  = "var(--success,#28a745)";
-      document.getElementById("cyFilePreview").innerHTML   = "";
-      document.getElementById("cyFilePreview").style.display = "none";
-      fileInput.value       = "";
-      setTimeout(() => {
-        btn.style.display   = "none";
-        btn.disabled        = false;
-        btn.innerHTML       = '<i class="fas fa-upload"></i> Upload';
-        btn.style.background = "";
-      }, 2000);
-    } else {
-      alert(data.error || "Upload failed");
-      btn.disabled  = false;
-      btn.innerHTML = '<i class="fas fa-upload"></i> Upload';
-    }
-  } catch (err) {
-    alert("Upload error: " + err.message);
-    btn.disabled  = false;
-    btn.innerHTML = '<i class="fas fa-upload"></i> Upload';
+  function show(key, focus) {
+    const tab = tabs.find((t) => t.dataset.vdTab === key) || tabs[0];
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    document.querySelectorAll('[data-vd-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.vdPanel !== tab.dataset.vdTab;
+    });
+    if (focus) tab.focus();
+    return tab;
   }
-}
 
-// Thumbnail strip permanently hidden — navigation via Swap/arrows only
-function refreshThumbnailStrip() {
-  const counter = document.getElementById("cyCounterText");
-  if (counter) counter.textContent = `${currentIndex + 1} / ${images.length}`;
-}
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      show(tab.dataset.vdTab);
+      history.replaceState(null, '', tab.dataset.vdTab === 'details' ? location.pathname : '#' + tab.dataset.vdTab);
+    });
+    tab.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      tabs[(i + step + tabs.length) % tabs.length].click();
+      document.querySelector('.vd-tab.on').focus();
+    });
+  });
 
-// ── Mask Editor integration ──────────────────────────────────────────────────
-// Build a map of index → {id, filename, url} from Jinja-rendered data
-const _cyImgMeta = [
-  {% for item in all_imgs_typed %}
-  {% if item.get('id') %}
-  { idx: {{ loop.index0 }}, id: {{ item.id }}, filename: "{{ item.filename }}", url: "{{ url_for('static', filename='images/uploads/' + item.filename) }}", imgType: "{{ item.image_type }}" },
-  {% endif %}
-  {% endfor %}
-];
-
-// Alias so updateSwapBar can use allImgsMeta[index]
-const allImgsMeta = _cyImgMeta;
-
-// Mask editor removed from dealer side
-
-/* ── Replace existing image (dealer) ──────────────────────── */
-async function cyReplaceImage(input, viId, imgType) {
-  const file = input.files[0];
-  if (!file) return;
-  if (!confirm('Replace this image? The current image will be overwritten.')) { input.value=''; return; }
-
-  const fd = new FormData();
-  fd.append('vehicle_id', VEHICLE_ID || 0);
-  fd.append('images', file);
-  fd.append('image_types', imgType || 'gallery');
-  fd.append('replace_vi_id', viId);  // tell server which VehicleImage to replace
-
-  const status = document.createElement('div');
-  status.style = 'position:fixed;bottom:20px;right:20px;background:#1a1740;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,0.5);';
-  status.textContent = '⏳ Replacing image...';
-  document.body.appendChild(status);
-
-  try {
-    const res = await fetch('/dealer/inventory/replace-image', { method: 'POST', body: fd });
-    const data = await res.json();
-    if (data.success) {
-      status.style.background = '#064e3b';
-      status.textContent = '✅ Image replaced!';
-      setTimeout(() => { status.remove(); location.reload(); }, 1200);
-    } else {
-      status.style.background = '#7f1d1d';
-      status.textContent = '❌ ' + (data.error || 'Replace failed');
-      setTimeout(() => status.remove(), 3000);
-    }
-  } catch(e) {
-    status.style.background = '#7f1d1d';
-    status.textContent = '❌ Network error';
-    setTimeout(() => status.remove(), 3000);
+  function fromHash() {
+    const key = HASH_TABS[location.hash.slice(1)];
+    if (!key) return;
+    const tab = show(key);
+    document.querySelector('.vd-tabs').scrollIntoView({ block: 'start' });
+    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  input.value = '';
-}
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
 
 // ── Page load init ────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function() {

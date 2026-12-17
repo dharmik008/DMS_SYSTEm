@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Sidebar preview</title>
+    <title>Dealer panel preview</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dms.css') }}" />
@@ -16,26 +16,56 @@
       .sidebar { transform: none !important; left: 0 !important; }
       .cz-preview-main { margin-left: 260px; padding: 32px; font-family: var(--font-body); color: #475569; }
       .cz-preview-main h2 { color: #0f172a; font-size: 18px; margin: 0 0 8px; }
-      @media (max-width: 600px) { .cz-preview-main { display: none; } }
       .cz-preview-main .topbar { margin: -32px -32px 24px; }
       .cz-preview-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 20px 0; }
+      /* Narrow preview (inside the editor): keep the sidebar and show the dashboard sample beside it */
+      @media (max-width: 700px) {
+        .cz-preview-main { padding: 16px; }
+        .cz-preview-main .topbar { margin: -16px -16px 16px; padding: 12px 16px; }
+        .cz-preview-cards { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 420px) { .cz-preview-main { display: none; } }
     </style>
     {% include 'customization/_panel_theme.html' %}
   </head>
-  <body>
+  <body class="dash-page">
     {% include 'dealer/_sidebar.html' %}
-    <div class="cz-preview-main">
+    <div class="cz-preview-main page-content">
       <header class="topbar"><div class="topbar-title">Dashboard</div></header>
       <h2>Dealer panel preview</h2>
-      <p>This is how the sidebar and the dealer panel pages will look for this dealer after publishing. Padlocks follow the dealer's current plan.</p>
-      <div class="cz-preview-cards">
+      <p>This is how the sidebar, the dealer panel pages and the dashboard will look for this dealer after publishing. Padlocks follow the dealer's current plan.</p>
+      {% set dash = cz.dashboard %}
+      {% if dash.show_stats %}
+      <div class="cz-preview-cards dash-stats">
         <div class="stat-card"><div class="stat-icon"><i class="fas fa-car-side"></i></div><div class="stat-info"><div class="stat-value">24</div><div class="stat-label">Total Inventory</div></div></div>
         <div class="stat-card"><div class="stat-icon"><i class="fas fa-user-tag"></i></div><div class="stat-info"><div class="stat-value">11</div><div class="stat-label">Total Leads</div></div></div>
         <div class="stat-card"><div class="stat-icon"><i class="fas fa-handshake"></i></div><div class="stat-info"><div class="stat-value">5</div><div class="stat-label">Deals this month</div></div></div>
       </div>
-      <div class="card" style="padding:20px">
-        <h3 style="margin-bottom:12px">Sample card</h3>
-        <button class="btn btn-primary" type="button">Primary button</button>
+      {% endif %}
+      <div class="cz-preview-cards">
+        {% if dash.show_pipeline %}
+        <div class="card">
+          <div class="card-header"><div class="card-title"><i class="fas fa-filter" style="margin-right:8px;color:var(--gold-accent)"></i>Lead Pipeline</div></div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+            {% for stage, width in [('new', 70), ('contacted', 45), ('converted', 30), ('lost', 15)] %}
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:80px;font-size:12px;font-weight:600;color:var(--text-secondary);text-transform:capitalize">{{ stage }}</div>
+              <div class="dash-track" style="flex:1;background:var(--bg);border-radius:20px;height:10px;overflow:hidden">
+                <div class="dash-bar{% if stage == 'converted' %} dash-bar-converted{% elif stage == 'lost' %} dash-bar-lost{% endif %}" style="width:{{ width }}%;height:100%;border-radius:20px;background:{% if stage == 'converted' %}var(--success){% elif stage == 'lost' %}var(--danger){% else %}var(--navy-mid){% endif %}"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        <div class="card">
+          <div class="card-header"><div class="card-title">Sample card</div></div>
+          <div class="card-body">
+            <p style="margin-bottom:14px">Body text in the dealer panel.</p>
+            <button class="btn btn-primary" type="button">Primary button</button>
+            <button class="btn btn-outline" type="button">Outline button</button>
+          </div>
+        </div>
       </div>
     </div>
   </body>

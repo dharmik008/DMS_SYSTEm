@@ -36,6 +36,8 @@
       {% if current_user.get('role') == 'dealer' %}
       {# v29: route through the portal so the plan check always runs #}
       <a href="{{ url_for('portal.portal', **{'as': 'dealer'}) }}" class="btn-nav-dealer"><i class="fas fa-tachometer-alt"></i> DMS Dashboard</a>
+      {% else %}
+      <a href="{{ url_for('account_receipts.index') }}" class="btn-nav-dealer" title="Receipts for your purchases"><i class="fas fa-receipt"></i> My Receipts</a>
       {% endif %}
       <a href="{{ url_for('auth.logout', **{'as': (current_user.role if current_user and current_user.role == 'dealer' else 'user')}) }}" class="btn-nav-login"><i class="fas fa-sign-out-alt"></i> Logout</a>
     {% else %}

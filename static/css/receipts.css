@@ -1,0 +1,125 @@
+/* Receipts: the receipt document (.rcpt-doc) and the receipt popup (.rcpt-modal).
+   Colours are fixed (not page variables) so a receipt looks the same in the dealer
+   panel, the marketplace, the dark admin panel and on paper. */
+
+.rcpt-doc {
+  --rc-navy: #002366; --rc-gold: #C8A96E; --rc-text: #1E293B; --rc-muted: #64748B;
+  --rc-line: #E2E8F0; --rc-soft: #F8FAFC; --rc-green: #15803D; --rc-demo: #B45309;
+  position: relative; overflow: hidden; background: #fff; color: var(--rc-text);
+  font-family: 'Inter', system-ui, sans-serif; font-size: 13.5px; line-height: 1.5;
+  border-top: 6px solid var(--rc-navy); border-radius: 12px; padding: 26px 28px 20px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .08); text-align: left;
+  container-type: inline-size;      /* the layout below follows the receipt's own width */
+}
+.rcpt-doc * { box-sizing: border-box; }
+.rcpt-watermark {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 800 120px/1 'Poppins', sans-serif; letter-spacing: 12px; color: rgba(217, 119, 6, .07);
+  transform: rotate(-28deg); pointer-events: none; user-select: none; z-index: 0;
+}
+.rcpt-doc > :not(.rcpt-watermark) { position: relative; z-index: 1; }
+
+.rcpt-head { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+             padding-bottom: 18px; border-bottom: 1px solid var(--rc-line); }
+.rcpt-brand { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rcpt-logo { height: 46px; width: auto; max-width: 180px; object-fit: contain; object-position: left; }
+.rcpt-biz { display: flex; flex-direction: column; font-size: 12px; color: var(--rc-muted); }
+.rcpt-biz strong { color: var(--rc-navy); font-size: 13px; }
+.rcpt-title { text-align: right; }
+.rcpt-title h2 { margin: 0; font: 700 20px/1.2 'Poppins', sans-serif; color: var(--rc-navy);
+                 text-transform: uppercase; letter-spacing: .06em; }
+.rcpt-number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+               color: var(--rc-muted); margin-top: 4px; }
+.rcpt-badges { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; margin-top: 10px; }
+.rcpt-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+              font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.rcpt-badge-ok { background: #DCFCE7; color: var(--rc-green); }
+.rcpt-badge-demo { background: #FEF3C7; color: var(--rc-demo); border: 1px dashed #F59E0B; }
+
+.rcpt-grid { display: grid; grid-template-columns: minmax(180px, 1fr) 1.6fr; gap: 24px; padding: 18px 0; }
+.rcpt-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+              color: var(--rc-muted); margin-bottom: 4px; }
+.rcpt-customer { font: 600 15px/1.3 'Poppins', sans-serif; color: var(--rc-navy); }
+.rcpt-muted { color: var(--rc-muted); font-size: 12.5px; }
+.rcpt-facts { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.rcpt-fact { padding: 7px 0; border-bottom: 1px solid var(--rc-line); min-width: 0; }
+.rcpt-fact dt { font-size: 11px; color: var(--rc-muted); text-transform: uppercase; letter-spacing: .05em; }
+.rcpt-fact dd { margin: 1px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.rcpt-ok { color: var(--rc-green); }
+.rcpt-demo-text { color: var(--rc-demo); }
+
+.rcpt-items { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.rcpt-items th { background: var(--rc-soft); color: var(--rc-muted); font-size: 11px; font-weight: 700;
+                 text-transform: uppercase; letter-spacing: .06em; text-align: left; padding: 9px 12px;
+                 border-bottom: 1px solid var(--rc-line); }
+.rcpt-items td { padding: 12px; vertical-align: top; border-bottom: 1px solid var(--rc-line); font-size: 13.5px;
+                 white-space: normal; color: var(--rc-text); }
+.rcpt-items .rcpt-qty { text-align: center; white-space: nowrap; }
+.rcpt-items .rcpt-amt { text-align: right; white-space: nowrap; }
+.rcpt-item { font-weight: 600; color: var(--rc-navy); }
+.rcpt-items tfoot td { border-bottom: none; background: var(--rc-soft); }
+.rcpt-total-label { text-align: right; font-weight: 600; color: var(--rc-muted); }
+.rcpt-total { font: 800 18px/1.2 'Poppins', sans-serif; color: var(--rc-navy); }
+
+.rcpt-foot { margin-top: 16px; font-size: 12px; color: var(--rc-muted); }
+.rcpt-foot p { margin: 4px 0; }
+.rcpt-demo-note { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; border-radius: 8px;
+                  padding: 8px 12px; }
+
+@container (max-width: 640px) {
+  .rcpt-grid { grid-template-columns: 1fr; gap: 14px; }
+  .rcpt-watermark { font-size: 84px; }
+}
+@container (max-width: 470px) {
+  .rcpt-head { flex-direction: column; }
+  .rcpt-title { text-align: left; }
+  .rcpt-badges { justify-content: flex-start; }
+  .rcpt-facts { grid-template-columns: 1fr; }
+  .rcpt-watermark { font-size: 64px; }
+  .rcpt-items th, .rcpt-items td { padding: 9px 8px; }
+}
+@media (max-width: 640px) {
+  .rcpt-doc { padding: 18px 16px 14px; font-size: 13px; }
+}
+
+/* ── Receipt popup ─────────────────────────────────────────────────────── */
+.rcpt-modal { position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center;
+              padding: 20px; background: rgba(2, 8, 23, .6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.rcpt-modal.rcpt-open { display: flex; }
+.rcpt-dialog { width: 100%; max-width: 780px; max-height: calc(100vh - 40px); display: flex; flex-direction: column;
+               background: #F1F5F9; border-radius: 18px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 35, 102, .35);
+               animation: rcpt-in .28s cubic-bezier(.2, .9, .3, 1.2); font-family: 'Inter', system-ui, sans-serif; }
+@keyframes rcpt-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.rcpt-dialog-head { display: flex; align-items: center; gap: 14px; padding: 18px 22px; color: #fff;
+                    background: linear-gradient(135deg, #001A4D, #002366 60%, #003399); }
+.rcpt-check { width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center;
+              justify-content: center; background: #22C55E; font-size: 22px; font-weight: 800;
+              box-shadow: 0 0 0 6px rgba(34, 197, 94, .25); }
+.rcpt-dialog-title { font: 700 18px/1.25 'Poppins', sans-serif; margin: 0; color: #fff; }
+.rcpt-dialog-sub { font-size: 13px; opacity: .8; margin-top: 2px; }
+.rcpt-demo-pill { margin-left: auto; background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: 800;
+                  letter-spacing: .06em; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+.rcpt-x { background: rgba(255, 255, 255, .14); border: none; color: #fff; width: 34px; height: 34px; border-radius: 50%;
+          font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+.rcpt-x:hover { background: rgba(255, 255, 255, .28); }
+.rcpt-dialog-body { padding: 18px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.rcpt-dialog-foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 14px 18px;
+                    background: #fff; border-top: 1px solid #E2E8F0; }
+.rcpt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px;
+            border-radius: 9px; font: 600 14px/1 'Inter', sans-serif; cursor: pointer; text-decoration: none;
+            border: 1px solid transparent; transition: background .15s, border-color .15s; }
+.rcpt-btn-primary { background: #002366; color: #fff !important; }
+.rcpt-btn-primary:hover { background: #003399; }
+.rcpt-btn-outline { background: #fff; color: #1E293B !important; border-color: #CBD5E1; }
+.rcpt-btn-outline:hover { border-color: #002366; background: #F8FAFC; }
+.rcpt-loading { padding: 60px 20px; text-align: center; color: #64748B; }
+
+@media (max-width: 640px) {
+  .rcpt-modal { padding: 0; align-items: stretch; }
+  .rcpt-dialog { max-width: none; max-height: none; height: 100%; border-radius: 0; }
+  .rcpt-dialog-body { padding: 10px; }
+  .rcpt-dialog-foot { gap: 8px; }
+  .rcpt-dialog-foot .rcpt-btn { flex: 1 1 40%; padding: 12px 8px; font-size: 13.5px; }
+  .rcpt-dialog-foot .rcpt-btn-primary { flex-basis: 100%; }
+  .rcpt-demo-pill { display: none; }
+}

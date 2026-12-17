@@ -31,7 +31,7 @@ from db import (
 from models import db, User, Vehicle, VehicleImage
 from utils.deal_history import MAX_NOTE_LENGTH, DealStatusConflict, history_by_deal
 from utils.statuses import (
-    DEAL, DOCUMENT, VEHICLE, InvalidStatus, clean_status, same_status, status_label, status_values,
+    DEAL, DOCUMENT, LEAD, VEHICLE, InvalidStatus, clean_status, same_status, status_label, status_values,
 )
 from utils.vehicle_documents import (
     CUSTOMER_DOC_TYPES, MAX_DOCUMENT_BYTES, VEHICLE_DOC_TYPES, DocumentSaveError,
@@ -651,8 +651,15 @@ def add_vehicle():
                 current_app.logger.error(f'add_vehicle image commit error: {e}')
 
         log_dealer_action(f'Added vehicle: {vehicle_data.get("make")} {vehicle_data.get("model")} {vehicle_data.get("year")}', 'Vehicles')
+        # With Caryanams Studio the exterior photos and the 360° video go on to Studio,
+        # and come back to this vehicle's own slots from there (background/vehicle_flow.py).
+        to_studio = feature_allowed('studio')
         if spin_video is not None:
-            _create_vehicle_spin(vehicle_id, spin_video)
+            if to_studio:
+                from background.vehicle_flow import store_pending_video
+                store_pending_video(vehicle_id, spin_video)
+            else:
+                _create_vehicle_spin(vehicle_id, spin_video)
         try:
             saved_docs = save_documents(dealer_id=dealer_id, vehicle_id=vehicle_id, customer=customer,
                                         entries=doc_entries, owner_name=vehicle_data['seller_name'])
@@ -664,6 +671,12 @@ def add_vehicle():
             return redirect(url_for('dealer.edit_vehicle', vid=vehicle_id))
         if saved_docs:
             log_dealer_action(f'Uploaded {saved_docs} document(s) for vehicle #{vehicle_id}', 'Documents')
+        if to_studio:
+            from background.vehicle_flow import start_url
+            flash('Vehicle details saved' + (f' with {saved_docs} document(s)' if saved_docs else '')
+                  + '. Edit the exterior photos' + (' and the 360° view' if spin_video is not None else '')
+                  + ' here, then click "Finish & Save to Vehicle".', 'success')
+            return redirect(start_url(vehicle_id))
         flash('Vehicle added successfully'
               + (f' with {saved_docs} document(s)' if saved_docs else ''), 'success')
         return redirect(url_for('dealer.inventory'))
@@ -1367,10 +1380,42 @@ def leads():
                            current_page=leads_data['page'],
                            total_pages=leads_data['pages'],
                            total=leads_data['total'],
-                           stages=['new', 'interested',
-                                   'test_drive', 'negotiation', 'lost',
-                                   'connected', 'not_connected']
+                           stages=status_values(LEAD)
                            )
+
+
+@dealer_bp.route('/leads/<int:lid>/stage', methods=['POST'])
+@dealer_required
+@kyc_required
+def update_lead_stage(lid):
+    """The Stage dropdown in the CRM / Leads table: saves as soon as a stage is picked."""
+    lead = lead_get(lid)
+    if not lead or lead['dealer_id'] != get_dealer_id():
+        flash('Lead not found', 'error')
+        return redirect(url_for('dealer.leads'))
+    try:
+        stage = clean_status(LEAD, request.form.get('stage'), current=lead['stage'])
+    except InvalidStatus as exc:
+        flash(str(exc), 'error')
+        return _redirect_back('dealer.leads')
+    if stage == lead['stage']:
+        return _redirect_back('dealer.leads')
+
+    # Same rule as the Add / Edit Lead form: "Connected" needs a future
+    # follow-up date, and every other stage clears it.
+    update = {'stage': stage}
+    if stage == 'connected':
+        follow_up = lead['follow_up_date']
+        if not follow_up or follow_up.date() <= _datetime.now().date():
+            flash('Pick a follow-up date to mark this lead as Connected.', 'info')
+            return redirect(url_for('dealer.edit_lead', lid=lid, stage='connected'))
+    else:
+        update['follow_up_date'] = None
+
+    lead_update(lid, update)
+    log_dealer_action(f'Set lead ID:{lid} stage to {stage}', 'Leads')
+    flash(f'Lead stage set to {status_label(LEAD, stage)}.', 'success')
+    return _redirect_back('dealer.leads')
 
 
 @dealer_bp.route('/leads/add', methods=['GET', 'POST'])
@@ -2186,7 +2231,18 @@ def activate_subscription():
         'Subscription'
     )
 
+    # A paid activation has a receipt (payments/), shown to the dealer as a popup.
+    receipt = None
+    dealer_payment = sub.payments.first()
+    if dealer_payment is not None:
+        from payments.sources import receipt_for_source
+        from payments.receipts import popup_data
+        from payments.routes import receipt_urls
+        found = receipt_for_source('dealer_payments', dealer_payment.id)
+        receipt = popup_data(found, receipt_urls(found)) if found is not None else None
+
     return jsonify({
+        'receipt':        receipt,
         'success':        True,
         'plan':           plan['key'],
         'plan_name':      plan['name'],

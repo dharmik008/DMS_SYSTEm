@@ -13,6 +13,7 @@ tests compare the dealer endpoints with that API run on its own, and the "new ca
 document is built with the pipeline's own formula
 (price_prediction/pricegrid/newcar_from_api.make_prices).
 """
+import re
 import sys
 from pathlib import Path
 
@@ -218,10 +219,13 @@ def test_formula_price_matches_the_pipeline_formula(dealer):
 def test_add_vehicle_shows_predicted_price_under_asking_price(dealer):
     html = dealer.get(ADD_VEHICLE).get_data(as_text=True)
 
-    asking = html.index('name="price"')
-    predicted = html.index('id="ppPredict"')
-    purchase = html.index('name="purchase_price"')
-    assert asking < predicted < purchase
+    # The panel is its own cell of the 3-column .form-grid, placed so it lands
+    # directly under Asking Price (same column, next row).
+    grid = html[html.index('<div class="form-grid">'):]
+    cells = [m.start() for m in re.finditer(r'<div class="form-group[ "]', grid)]
+    cell_of = lambda marker: max(i for i, start in enumerate(cells) if start < grid.index(marker))
+    asking, predicted = cell_of('name="price"'), cell_of('id="ppPredict"')
+    assert predicted - asking == 3
     assert 'data-api="/dealer/price-predictions/api/"' in html
     assert '<select id="ppPredictVariant"' in html and 'name="ppPredict' not in html   # nothing new is submitted
 

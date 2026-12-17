@@ -1644,3 +1644,7 @@ button[style*="inline-flex"][style*="border-radius:8px"]:disabled {
 
 /* Push page content up so last row isn't hidden by the bar */
 body.hscroll-active { padding-bottom: 20px; }
+
+/* ── Search (static/js/admin.js filterTable / topbar search) ── */
+tr.search-miss { display: none !important; }
+.search-no-match { padding: 18px; text-align: center; color: var(--text-3); font-size: 13px; }

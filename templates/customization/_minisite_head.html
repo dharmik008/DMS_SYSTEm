@@ -5,22 +5,37 @@
   <meta property="og:title" content="{{ site.site_name }}" />
   {% if site.seo.description %}<meta property="og:description" content="{{ site.seo.description }}" />{% endif %}
   {% if site.seo.share_image_url %}<meta property="og:image" content="{{ request.url_root.rstrip('/') ~ site.seo.share_image_url }}" />{% endif %}
+  {% if site.seo.keywords %}<meta name="keywords" content="{{ site.seo.keywords }}" />{% endif %}
+  {% if not site.seo.allow_indexing %}<meta name="robots" content="noindex, nofollow" />{% endif %}
   {% if site.seo.favicon_url %}<link rel="icon" type="image/png" href="{{ site.seo.favicon_url }}" />{% endif %}
   {% if site.fonts %}
   <link href="https://fonts.googleapis.com/css2?{% for font in site.fonts %}family={{ font | replace(' ', '+') }}:wght@400;500;600;700;800{% if not loop.last %}&{% endif %}{% endfor %}&display=swap" rel="stylesheet" />
   {% endif %}
   {% set t = site.theme %}{% set h = site.hero %}{% set hd = site.header %}{% set f = site.footer %}
+  {% set hm = site.home %}{% set ls = site.listing %}{% set ab = site.about %}{% set ct = site.contact %}
   {% set footer_columns = [f.show_brand, f.show_links, f.show_contact] | select | list | length %}
   <style id="site-customization">
     :root{--primary:{{ t.primary }};--primary-dark:{{ t.primary_dark }};--accent:{{ t.accent }};--dark:{{ t.dark }};--bg:{{ t.background }}}
     body{font-family:'{{ t.font_body }}',sans-serif}
     h1,h2,h3,.ms-footer-logo,.hero h1{font-family:'{{ t.font_heading }}',sans-serif}
     .btn{border-radius:{{ {'rounded': '8px', 'pill': '999px', 'square': '2px'}[t.button_shape] }}}
+    {# New settings are empty until chosen; nothing is emitted for them until then. #}
+    {% if t.surface %}:root{--white:{{ t.surface }}}.stats-bar,.ms-featured,.filter-panel,.sort-select{background:{{ t.surface }}}.ms-card{background:{{ t.surface }}!important}{% endif %}
+    {% if t.muted %}:root{--muted:{{ t.muted }}}{% endif %}
+    {% if t.heading_color %}.section-header h2,.ms-page h2,.ms-page h3,.filter-panel h3,.car-card-name{color:{{ t.heading_color }}}{% endif %}
+    {% if t.heading_weight != 'extra-bold' %}h1,h2,.hero h1,.section-header h2,.cta-banner h2,.ms-footer-logo{font-weight:{{ {'bold': 700, 'semi-bold': 600}[t.heading_weight] }}!important}{% endif %}
+    {% if t.button_bg or t.button_text %}.btn-primary,.search-bar button,.filter-apply,.inquiry-form button{ {%- if t.button_bg %}background:{{ t.button_bg }};{% endif %}{% if t.button_text %}color:{{ t.button_text }}{% endif %}}{% endif %}
+    {% if t.button_hover %}.btn-primary:hover,.search-bar button:hover,.filter-apply:hover,.inquiry-form button:hover{background:{{ t.button_hover }}}{% endif %}
     .ms-nav{background:{{ hd.bg_color }}{% if not hd.sticky %};position:relative{% endif %}}
     .ms-page-banner,.inv-hero,.ms-deals-banner,.cta-banner{background:linear-gradient(135deg,{{ t.banner_color1 }},{{ t.banner_color2 }})!important}
     .ms-logo{color:{{ hd.brand_color }}}
     .ms-nav-links a{color:{{ hd.text_color }}}
     .ms-nav-links a:hover,.ms-nav-links a.active{background:{{ hd.active_bg }};color:var(--primary)}
+    {% if hd.active_text %}.ms-nav-links a.active{color:{{ hd.active_text }}}{% endif %}
+    {% if hd.hover_bg or hd.hover_text %}.ms-nav-links a:not(.active):hover{ {%- if hd.hover_bg %}background:{{ hd.hover_bg }};{% endif %}{% if hd.hover_text %}color:{{ hd.hover_text }}{% endif %}}{% endif %}
+    {% if hd.menu_bg %}.ms-nav-links{background:{{ hd.menu_bg }};border-radius:12px;padding:5px;flex:0 1 auto;margin-right:auto}.ms-nav-links.open{background:{{ hd.menu_bg }};border-radius:0}{% endif %}
+    {% if hd.logo_size != 44 %}.ms-logo img,.ms-logo-letter{width:{{ hd.logo_size }}px;height:{{ hd.logo_size }}px}.ms-logo-letter{font-size:{{ (hd.logo_size / 2) | round | int }}px}{% if hd.logo_size > 56 %}.ms-nav-inner{height:{{ hd.logo_size + 20 }}px}.ms-nav-links.open{top:{{ hd.logo_size + 20 }}px}{% endif %}{% endif %}
+    {% if not hd.shadow %}.ms-nav{box-shadow:none;border-bottom:1px solid rgba(15,23,42,.08)}{% endif %}
     .ms-hamburger{color:{{ hd.text_color }}}
     .hero{text-align:{{ h.align }};color:{{ h.text_color }};
       {%- if h.bg_type == 'image' and h.bg_image_url %}background:linear-gradient(rgba(0,0,0,{{ h.overlay / 100 }}),rgba(0,0,0,{{ h.overlay / 100 }})),url('{{ h.bg_image_url }}') center/cover no-repeat
@@ -37,14 +52,72 @@
     {%- endif %}
     .hero-btns{justify-content:{{ {'left': 'flex-start', 'center': 'center', 'right': 'flex-end'}[h.align] }};position:relative}
     .hero-btn{padding:14px 30px;font-size:15px}
-    .hero-btn-2{border-color:{{ h.text_color }};color:{{ h.text_color }}}
-    .hero-btn-2:hover{background:{{ h.text_color }};color:{{ h.bg_color1 }}}
+    {% set btn2 = h.btn2_color or h.text_color %}
+    .hero-btn-2{border-color:{{ btn2 }};color:{{ btn2 }}}
+    .hero-btn-2:hover{background:{{ btn2 }};color:{{ h.bg_color1 }}}
+    {% if h.btn1_bg or h.btn1_color %}.hero-btn-1,.hero-btn-1:hover{ {%- if h.btn1_bg %}background:{{ h.btn1_bg }};{% endif %}{% if h.btn1_color %}color:{{ h.btn1_color }}{% endif %}}.hero-btn-1:hover{filter:brightness(1.1)}{% endif %}
+    {% if h.tag_bg or h.tag_color %}.hero-tag{ {%- if h.tag_bg %}background:{{ h.tag_bg }};{% endif %}{% if h.tag_color %}color:{{ h.tag_color }}{% endif %}}{% endif %}
+    {% if h.height == 'compact' %}.hero{padding-top:56px;padding-bottom:48px}{% elif h.height == 'tall' %}.hero{padding-top:130px;padding-bottom:120px;min-height:72vh;display:flex;flex-direction:column;justify-content:center}{% endif %}
     /* Page styles that hardcode the Basic blue follow the theme colour */
     .stat-num,.detail-price{color:var(--primary)}
     .qf-btn.active,.qf-btn:hover{background:var(--primary);border-color:var(--primary)}
     .search-bar button,.filter-apply,.inquiry-form button{background:var(--primary)}
     .search-bar select:focus,.search-bar input:focus,.filter-group select:focus,.filter-group input:focus,.inquiry-form input:focus,.inquiry-form textarea:focus,.thumb.active{border-color:var(--primary)}
     [style*="color:#1a73e8"]{color:var(--primary)!important}
+    {# Home page sections #}
+    {% if hm.stats_bg %}.stats-bar{background:{{ hm.stats_bg }}}{% endif %}
+    {% if hm.stats_number_color %}.stat-num{color:{{ hm.stats_number_color }}}{% endif %}
+    {% if hm.stats_label_color %}.stat-lbl{color:{{ hm.stats_label_color }}}{% endif %}
+    {% if hm.featured_bg %}.ms-featured{background:{{ hm.featured_bg }}}{% endif %}
+    {% if hm.featured_heading_color %}.ms-featured .section-header h2{color:{{ hm.featured_heading_color }}}{% endif %}
+    {% if hm.featured_text_color %}.ms-featured .section-header p{color:{{ hm.featured_text_color }}}{% endif %}
+    {% if hm.cta_image_url %}.cta-banner.ms-cta{background:linear-gradient(rgba(15,23,42,.72),rgba(15,23,42,.72)),url('{{ hm.cta_image_url }}') center/cover no-repeat!important}{% endif %}
+    {% if hm.cta_title_color %}.cta-banner h2{color:{{ hm.cta_title_color }}}{% endif %}
+    {% if hm.cta_text_color %}.cta-banner p{color:{{ hm.cta_text_color }}}{% endif %}
+    {% if hm.map_bg %}.map-section{background:{{ hm.map_bg }};padding-top:56px}{% endif %}
+    {% if hm.order | list != ['stats', 'featured', 'cta', 'map'] %}.cta-banner.ms-cta{margin:48px 24px}.section+.cta-banner.ms-cta,.map-section+.cta-banner.ms-cta{margin-top:0}{% endif %}
+    {# Car cards and the inventory & deals pages #}
+    {% if ls.page_bg %}body.ms-listing-page{background:{{ ls.page_bg }}}{% endif %}
+    {% if ls.card_bg %}.car-card{background:{{ ls.card_bg }}}{% endif %}
+    {% if ls.banner_heading_color %}.inv-hero h1,.ms-deals-banner h1{color:{{ ls.banner_heading_color }}}{% endif %}
+    {% if ls.banner_text_color %}.inv-hero p,.ms-deals-banner p{color:{{ ls.banner_text_color }}!important}{% endif %}
+    {% if ls.card_title_color %}.car-card-name{color:{{ ls.card_title_color }}}{% endif %}
+    {% if ls.card_text_color %}.car-card-sub,.car-meta-pill,.car-card-price small{color:{{ ls.card_text_color }}}.car-card .ms-card-meta{color:{{ ls.card_text_color }}!important}{% endif %}
+    {% if ls.price_color %}.car-card-price,.detail-price{color:{{ ls.price_color }}}{% endif %}
+    {% if ls.badge_bg %}.car-card-badge{background:{{ ls.badge_bg }}}{% endif %}
+    {% if ls.link_color %}.car-card .ms-card-link,.breadcrumb a{color:{{ ls.link_color }}!important}{% endif %}
+    {% if ls.button_bg or ls.button_text %}.filter-apply,.inquiry-form button,.ms-listing-page .ms-page .btn-primary{ {%- if ls.button_bg %}background:{{ ls.button_bg }};{% endif %}{% if ls.button_text %}color:{{ ls.button_text }}{% endif %}}.filter-apply:hover,.inquiry-form button:hover,.ms-listing-page .ms-page .btn-primary:hover{filter:brightness(1.08)}{% endif %}
+    {% if ls.filter_bg %}.filter-panel{background:{{ ls.filter_bg }}}{% endif %}
+    {% if ls.filter_text %}.filter-panel h3,.filter-group label{color:{{ ls.filter_text }}}{% endif %}
+    {% if ls.filter_input_bg %}.filter-group select,.filter-group input{background:{{ ls.filter_input_bg }}}{% endif %}
+    {% if ls.filter_border %}.filter-group select,.filter-group input,.filter-reset,.sort-select{border-color:{{ ls.filter_border }}}.filter-panel h3{border-bottom-color:{{ ls.filter_border }}}{% endif %}
+    {# About page #}
+    {% if ab.page_bg %}body.ms-about-page{background:{{ ab.page_bg }}}{% endif %}
+    {% if ab.banner_heading_color %}.ms-about-page .ms-page-banner h1{color:{{ ab.banner_heading_color }}}{% endif %}
+    {% if ab.banner_text_color %}.ms-about-page .ms-page-banner p{color:{{ ab.banner_text_color }}!important}{% endif %}
+    {% if ab.card_bg %}.ms-about-card{background:{{ ab.card_bg }}!important}{% endif %}
+    {% if ab.heading_color %}.ms-about-card h3,.ms-about-name{color:{{ ab.heading_color }}!important}{% endif %}
+    {% if ab.text_color %}.ms-about-text,.ms-about-sub{color:{{ ab.text_color }}!important}{% endif %}
+    {% if ab.icon_color %}.ms-about-icon{color:{{ ab.icon_color }}!important}{% endif %}
+    {% if ab.button_bg or ab.button_color %}.ms-about-btn{ {%- if ab.button_bg %}background:{{ ab.button_bg }};{% endif %}{% if ab.button_color %}color:{{ ab.button_color }}{% endif %}}.ms-about-btn:hover{filter:brightness(1.08)}{% endif %}
+    {% if ab.card_radius != 16 %}.ms-about-card,.ms-about-page .ms-page iframe,.ms-about-image{border-radius:{{ ab.card_radius }}px!important}{% endif %}
+    {% if not ab.card_shadow %}.ms-about-card{box-shadow:none!important;border:1px solid var(--border)}{% endif %}
+    {% if ab.image_url %}.ms-about-image{width:100%;max-height:340px;object-fit:cover;border-radius:16px;margin-bottom:20px;box-shadow:0 4px 20px rgba(0,0,0,.07)}{% endif %}
+    {# Contact page #}
+    {% if ct.page_bg %}body.ms-contact-page{background:{{ ct.page_bg }}}{% endif %}
+    {% if ct.banner_heading_color %}.ms-contact-page .ms-page-banner h1{color:{{ ct.banner_heading_color }}}{% endif %}
+    {% if ct.banner_text_color %}.ms-contact-page .ms-page-banner p{color:{{ ct.banner_text_color }}!important}{% endif %}
+    {% if ct.form_bg %}.ms-contact-form{background:{{ ct.form_bg }}!important}{% endif %}
+    {% if ct.form_heading_color %}.ms-contact-form h2{color:{{ ct.form_heading_color }}}{% endif %}
+    {% if ct.label_color %}.ms-contact-form label{color:{{ ct.label_color }}!important}{% endif %}
+    {% if ct.input_bg or ct.input_border or ct.input_text %}.ms-contact-form input,.ms-contact-form textarea{ {%- if ct.input_bg %}background:{{ ct.input_bg }}!important;{% endif %}{% if ct.input_border %}border-color:{{ ct.input_border }}!important;{% endif %}{% if ct.input_text %}color:{{ ct.input_text }}!important{% endif %}}{% endif %}
+    {% if ct.input_border %}.ms-contact-form input:focus,.ms-contact-form textarea:focus{border-color:var(--primary)!important}{% endif %}
+    {% if ct.button_bg or ct.button_color %}.ms-contact-btn{ {%- if ct.button_bg %}background:{{ ct.button_bg }};{% endif %}{% if ct.button_color %}color:{{ ct.button_color }}{% endif %}}.ms-contact-btn:hover{filter:brightness(1.08)}{% endif %}
+    {% if ct.info_bg %}.ms-contact-info{background:{{ ct.info_bg }}!important}{% endif %}
+    {% if ct.info_heading_color %}.ms-contact-info h3{color:{{ ct.info_heading_color }}}{% endif %}
+    {% if ct.info_label_color %}.ms-contact-label{color:{{ ct.info_label_color }}!important}{% endif %}
+    {% if ct.info_text_color %}.ms-contact-value{color:{{ ct.info_text_color }}!important}{% endif %}
+    {% if ct.icon_bg or ct.icon_color %}.ms-contact-icon{ {%- if ct.icon_bg %}background:{{ ct.icon_bg }}!important;{% endif %}{% if ct.icon_color %}color:{{ ct.icon_color }}!important{% endif %}}{% endif %}
     .ms-footer{background:{{ f.bg_color }};color:{{ f.text_color }}}
     .ms-footer p,.ms-footer a{color:{{ f.text_color }}}
     .ms-footer h4,.ms-footer-logo,.ms-footer a:hover{color:{{ f.heading_color }}}
@@ -54,6 +127,11 @@
     .ms-footer-social{display:flex;gap:10px;margin-top:12px}
     .ms-footer-social a{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);line-height:1}
     .ms-footer-social a:hover{background:var(--primary);color:#fff}
+    {% if f.link_color %}.ms-footer a:not(.btn){color:{{ f.link_color }}}{% endif %}
+    {% if f.hover_color %}.ms-footer a:not(.btn):hover{color:{{ f.hover_color }}}{% endif %}
+    {% if f.bottom_text_color %}.ms-footer-bottom{color:{{ f.bottom_text_color }}}{% endif %}
+    {% if f.social_bg or f.social_color %}.ms-footer .ms-footer-social a{ {%- if f.social_bg %}background:{{ f.social_bg }};{% endif %}{% if f.social_color %}color:{{ f.social_color }}{% endif %}}{% endif %}
+    {% if f.social_hover_bg %}.ms-footer .ms-footer-social a:hover{background:{{ f.social_hover_bg }};color:#fff}{% endif %}
     @media (max-width:768px){.ms-footer-inner{grid-template-columns:1fr}}
   </style>
 {% endif %}

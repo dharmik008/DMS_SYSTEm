@@ -38,7 +38,7 @@
     {% include 'customization/_panel_theme.html' %}
     {% block extra_head %}{% endblock %}
   </head>
-  <body>
+  <body{% block body_class %}{% endblock %}>
     <!-- Sidebar -->
     {% include 'dealer/_sidebar.html' %}
 
@@ -57,8 +57,8 @@
           </div>
           {# ── Credits balance (credits/) — updated live after every charge or refund ── #}
           {% set _cr = credit_balance() %}
-          <a href="{{ url_for('credits.history') }}" class="btn-credits{% if _cr is not none and _cr < 10 %} cr-low{% endif %}"
-             id="creditBadge" title="Your credits — click for history">
+          <a href="{{ url_for('wallet.page') }}" class="btn-credits{% if _cr is not none and _cr < 10 %} cr-low{% endif %}"
+             id="creditBadge" title="Your credits — open your Credit Wallet">
             <i class="fas fa-coins"></i> <span id="creditBalance">{{ _cr if _cr is not none else 0 }}</span> <span class="cr-word">credits</span>
           </a>
           {# ── Price Predictions button ── #}

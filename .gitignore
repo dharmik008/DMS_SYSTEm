@@ -4,14 +4,3 @@ __pycache__/
 instance/
 .env
 .env.local
-
-# Local database files
-*.db
-*.sqlite
-*.sqlite3
-
-# Detection model local data and uploads
-/detection_model/data/*
-!/detection_model/data/.gitkeep
-/detection_model/uploads/*
-!/detection_model/uploads/.gitkeep

@@ -11,7 +11,7 @@
   <a href="{{ url_for('detection.new_inspection') }}" class="dm-btn dm-primary"><i class="fas fa-plus"></i> New inspection</a>
 </div>
 
-{% if not ai.loaded %}
+{% if not ai.loaded and not ai.loading %}
   <div class="dm-alert dm-model-off"><i class="fas fa-triangle-exclamation"></i>
     <div><b>AI model is not loaded.</b> You can create inspections and upload photos, but analysis will not run.
       <div class="dm-small">{{ ai.error }}</div></div></div>

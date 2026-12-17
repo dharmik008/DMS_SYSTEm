@@ -155,13 +155,6 @@
 
 {% block scripts %}
 <script>
-function filterTable(inp, tableId) {
-  const q = inp.value.toLowerCase();
-  document.querySelectorAll('#' + tableId + ' tbody tr').forEach(row => {
-    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
-  });
-}
-
 let currentApprovalFilter = 'all';
 
 function filterApproval(type, btn) {

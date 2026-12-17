@@ -398,8 +398,11 @@
         </div>
         <div>
           <label style="font-size:13px;font-weight:600;color:#374151;display:block;margin-bottom:6px;">Document Type</label>
-          <input type="text" name="document_type" placeholder="e.g. RC Book, Invoice"
-                 style="width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box;">
+          <select name="document_type"
+                 style="width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;box-sizing:border-box;background-color:#fff;">
+            <option value="">Select document type</option>
+            {% for t in document_type_options() %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
         </div>
       </div>
       <div style="margin-bottom:20px;">

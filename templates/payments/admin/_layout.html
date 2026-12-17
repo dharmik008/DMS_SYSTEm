@@ -1,0 +1,15 @@
+{% extends 'admin/base.html' %}
+{% block title %}{% block pm_title %}Payments{% endblock %} — Caryanams Admin{% endblock %}
+{% block page_title %}Payment &amp; Credit Management{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/payments_admin.css') }}">
+{# Payment Overview: every part of Payment & Credit Management is a tab of this one page. #}
+<nav class="pm-tabs" aria-label="Payment Overview">
+  {% for key, label, icon in pm_tabs %}
+  <a class="pm-tab{{ ' active' if tab == key }}" href="{{ url_for('admin_payments.overview', tab=None if key == 'overview' else key) }}"{% if tab == key %} aria-current="page"{% endif %}><i class="fas {{ icon }}"></i> {{ label }}</a>
+  {% endfor %}
+</nav>
+{% block pm_content %}{% endblock %}
+{% include 'payments/_receipt_modal.html' %}
+{% endblock %}

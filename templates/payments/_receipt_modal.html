@@ -1,0 +1,117 @@
+{# Receipt popup. Include once per page, then from JS:
+     CYReceipt.show(receiptData, {onClose: fn})   receiptData = payments/receipts.py:popup_data()
+     CYReceipt.open(jsonUrl, {title: 'Receipt'})  fetches {receipt: ...} first
+   Download, Print and Close are always shown; the HTML comes from the server's receipt partial. #}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/receipts.css') }}">
+<div class="rcpt-modal" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+  <div class="rcpt-dialog">
+    <div class="rcpt-dialog-head">
+      <div class="rcpt-check" aria-hidden="true">&#10003;</div>
+      <div>
+        <h3 class="rcpt-dialog-title" id="receiptModalTitle">Payment Successful</h3>
+        <div class="rcpt-dialog-sub" id="receiptModalSub"></div>
+      </div>
+      <span class="rcpt-demo-pill" id="receiptModalDemo">DEMO RECEIPT</span>
+      <button type="button" class="rcpt-x" data-rcpt-close aria-label="Close receipt">&times;</button>
+    </div>
+    <div class="rcpt-dialog-body" id="receiptModalBody"></div>
+    <div class="rcpt-dialog-foot">
+      <a class="rcpt-btn rcpt-btn-outline" id="receiptDownload" href="#" download><i class="fas fa-download"></i> Download Receipt</a>
+      <button type="button" class="rcpt-btn rcpt-btn-outline" id="receiptPrint"><i class="fas fa-print"></i> Print Receipt</button>
+      <button type="button" class="rcpt-btn rcpt-btn-primary" data-rcpt-close>Close</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  if (window.CYReceipt) return;
+  var modal = document.getElementById('receiptModal');
+  var body = document.getElementById('receiptModalBody');
+  var printUrl = '';
+  var onClose = null;
+  var opener = null;
+
+  function setOpen(open) {
+    modal.classList.toggle('rcpt-open', open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+
+  function show(data, opts) {
+    opts = opts || {};
+    opener = document.activeElement;
+    onClose = opts.onClose || null;
+    document.getElementById('receiptModalTitle').textContent = opts.title || 'Payment Successful';
+    document.getElementById('receiptModalSub').textContent = 'Receipt ' + data.receipt_number;
+    document.getElementById('receiptModalDemo').style.display = data.demo ? '' : 'none';
+    document.getElementById('receiptDownload').href = data.download_url;
+    printUrl = data.print_url;
+    body.innerHTML = data.html;
+    setOpen(true);
+    body.scrollTop = 0;
+    modal.querySelector('.rcpt-x').focus();
+  }
+
+  function open(url, opts) {
+    opener = document.activeElement;
+    body.innerHTML = '<div class="rcpt-loading"><i class="fas fa-spinner fa-spin"></i> Loading receipt…</div>';
+    setOpen(true);
+    return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.j.receipt) throw new Error(res.j.error || 'Could not load the receipt.');
+        show(res.j.receipt, opts);
+      })
+      .catch(function (e) {
+        var box = document.createElement('div');
+        box.className = 'rcpt-loading';
+        box.setAttribute('role', 'alert');
+        box.textContent = e.message || 'Could not load the receipt.';
+        body.innerHTML = '';
+        body.appendChild(box);
+      });
+  }
+
+  function close() {
+    if (!modal.classList.contains('rcpt-open')) return;
+    setOpen(false);
+    body.innerHTML = '';
+    var callback = onClose;
+    onClose = null;
+    if (opener && opener.focus) opener.focus();
+    if (callback) callback();
+  }
+
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal || e.target.closest('[data-rcpt-close]')) close();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!modal.classList.contains('rcpt-open')) return;
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key === 'Tab') {                     // keep keyboard focus inside the popup
+      var items = modal.querySelectorAll('a[href], button:not([disabled])');
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  document.getElementById('receiptPrint').addEventListener('click', function () {
+    if (!printUrl) return;
+    var url = printUrl + (printUrl.indexOf('?') === -1 ? '?' : '&') + 'autoprint=1';
+    // No 'noopener' feature: with it window.open() returns null and a blocked
+    // pop-up could not be told apart from an opened one.
+    var win = window.open(url, '_blank');
+    if (win) win.opener = null;
+    else window.location.href = url;           // pop-up blocked: open it here instead
+  });
+  // Any element with data-receipt-url opens that receipt in the popup.
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest('[data-receipt-url]');
+    if (!link) return;
+    e.preventDefault();
+    open(link.getAttribute('data-receipt-url'), { title: link.getAttribute('data-receipt-title') || 'Payment Receipt' });
+  });
+
+  window.CYReceipt = { show: show, open: open, close: close };
+})();
+</script>

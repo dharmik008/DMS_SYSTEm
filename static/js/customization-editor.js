@@ -11,6 +11,8 @@
   if (!root) return;
 
   const SAVE_DELAY_MS = 600;
+  const COLOUR_SAVE_DELAY_MS = 350;     // colours refresh the preview a little sooner
+  const HEX6 = /^#[0-9a-fA-F]{6}$/;
   const CONFIRM_WINDOW_MS = 4000;
   const actionUrl = (action) => root.dataset.actionUrl.replace('ACTION', action);
   const csrf = root.dataset.csrf;
@@ -75,13 +77,42 @@
       let value = input.value;
       if (input.dataset.kind === 'bool') value = input.checked;
       else if (input.dataset.kind === 'int') value = parseInt(input.value, 10);
+      else if (input.classList.contains('cz-hex')) value = normaliseHex(input.value) || input.value.trim();
       setPath(settings, input.dataset.path, value);
     });
     root.querySelectorAll('[data-list]').forEach((list) => {
       const kind = list.dataset.listKind;
-      setPath(settings, list.dataset.list, [...list.querySelectorAll(':scope > .cz-row')].map((row) => readRow(row, kind)));
+      const rows = [...list.querySelectorAll(':scope > .cz-row')];
+      setPath(settings, list.dataset.list, rows.map((row) => (kind === 'order' ? row.dataset.key : readRow(row, kind))));
     });
     return settings;
+  }
+
+  // ── Colours: swatch + visual picker + HEX code, kept in step ──────────────
+  // "1a73e8", "#1A73E8" and "#1ae" are all accepted and become "#1a73e8".
+  function normaliseHex(text) {
+    let value = String(text || '').trim();
+    if (!value) return '';
+    if (value[0] !== '#') value = `#${value}`;
+    if (/^#[0-9a-fA-F]{3}$/.test(value)) value = `#${value.slice(1).split('').map((c) => c + c).join('')}`;
+    return HEX6.test(value) ? value.toLowerCase() : '';
+  }
+
+  function paintColour(text) {
+    const box = text.closest('.cz-color');
+    const picker = box.querySelector('input[type=color]');
+    const value = normaliseHex(text.value);
+    const isDefault = !text.value.trim();
+    const shown = value || (isDefault ? picker.dataset.fallback || '#000000' : null);
+    if (shown) {
+      picker.value = shown;
+      box.querySelector('.cz-swatch').style.setProperty('--swatch', shown);
+    }
+    box.classList.toggle('is-default', isDefault);
+    const state = box.querySelector('.cz-color-state');
+    if (state && box.querySelector('[data-clear]')) state.textContent = isDefault ? 'Default' : '';
+    const reset = box.querySelector('[data-clear]');
+    if (reset) reset.hidden = isDefault;
   }
 
   // ── Errors next to fields ──────────────────────────────────────────────────
@@ -111,11 +142,11 @@
   }
 
   // ── Save draft + refresh preview ───────────────────────────────────────────
-  function scheduleSave() {
+  function scheduleSave(delay) {
     dirty = true;
     setSaveState('Unsaved changes…');
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveDraft, SAVE_DELAY_MS);
+    saveTimer = setTimeout(saveDraft, delay || SAVE_DELAY_MS);
   }
 
   async function saveDraft() {
@@ -167,17 +198,67 @@
     const page = document.getElementById('czPage');
     const current = page.selectedOptions[0] ? page.selectedOptions[0].text : '';
     let wanted = TAB_PAGES[key];
-    if (!wanted && (current === 'Dealer sidebar' || !current)) wanted = 'Home';
+    if (!wanted && (current === PANEL_PAGE || !current)) wanted = 'Home';
     const option = wanted && [...page.options].find((o) => o.text === wanted);
+    pendingSpot = TAB_SPOTS[key] || null;
     if (option && option.text !== current) {
       page.value = option.value;
-      page.dispatchEvent(new Event('change'));
+      page.dispatchEvent(new Event('change'));      // the spot is shown when the page has loaded
+    } else {
+      goToSpot();
     }
   }
 
+  const PANEL_PAGE = 'Dealer panel & dashboard';
   const TAB_PAGES = { hero: 'Home', home: 'Home', about: 'About', contact: 'Contact',
-                      listing: 'Inventory', sidebar: 'Dealer sidebar', panel: 'Dealer sidebar',
-                      dashboard: 'Dealer sidebar' };
+                      listing: 'Inventory', sidebar: PANEL_PAGE, panel: PANEL_PAGE, dashboard: PANEL_PAGE };
+  // Part of the page a tab changes, scrolled into view in the preview.
+  const TAB_SPOTS = { header: 'top', hero: 'top', footer: '.ms-footer' };
+  let pendingSpot = null;
+
+  function goToSpot() {
+    const spot = pendingSpot;
+    pendingSpot = null;
+    if (!spot) return;
+    try {
+      if (spot === 'top') {
+        frame.contentWindow.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        const target = frame.contentDocument.querySelector(spot);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (err) { /* page not loaded yet */ }
+  }
+
+  // Links and filters inside the mini-website preview keep showing the draft.
+  const PREVIEW_PARAM = 'cz_preview';
+  function keepPreviewLinks() {
+    let doc;
+    try { doc = frame.contentDocument; } catch (err) { return; }
+    if (!doc || !doc.location || !doc.location.pathname.startsWith('/caryanams/')) return;
+    const token = new URL(doc.location.href).searchParams.get(PREVIEW_PARAM);
+    if (!token) return;
+    const site = doc.location.pathname.split('/').slice(0, 4).join('/');     // /caryanams/<dealer>/<site>
+    doc.querySelectorAll('a[href]').forEach((link) => {
+      const url = new URL(link.getAttribute('href'), doc.location.href);
+      if (url.origin !== location.origin || !url.pathname.startsWith(site) || url.searchParams.has(PREVIEW_PARAM)) return;
+      url.searchParams.set(PREVIEW_PARAM, token);
+      link.setAttribute('href', url.pathname + url.search + url.hash);
+    });
+    doc.querySelectorAll('form').forEach((form) => {
+      if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get' || form.querySelector(`[name="${PREVIEW_PARAM}"]`)) return;
+      const input = doc.createElement('input');
+      input.type = 'hidden';
+      input.name = PREVIEW_PARAM;
+      input.value = token;
+      form.appendChild(input);
+    });
+  }
+
+  frame.addEventListener('load', () => {
+    keepPreviewLinks();
+    goToSpot();
+  });
 
   root.querySelectorAll('.cz-tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
 
@@ -196,12 +277,19 @@
   // ── Inputs ─────────────────────────────────────────────────────────────────
   root.addEventListener('input', (event) => {
     const target = event.target;
-    if (target.matches('[data-color-for]')) {
+    if (target.matches('[data-color-for]')) {            // visual picker → HEX code and swatch, at once
       const text = document.getElementById(target.dataset.colorFor);
-      text.value = target.value;
-    } else if (target.matches('.cz-color input[type=text]')) {
-      const picker = root.querySelector(`[data-color-for="${target.id}"]`);
-      if (/^#[0-9a-fA-F]{6}$/.test(target.value)) { picker.value = target.value; picker.disabled = false; }
+      text.value = target.value.toUpperCase();
+      text.classList.remove('cz-invalid');
+      paintColour(text);
+      scheduleSave(COLOUR_SAVE_DELAY_MS);
+      return;
+    } else if (target.matches('.cz-hex')) {               // typed HEX code → swatch, at once
+      paintColour(target);
+      const typed = target.value.trim();
+      if (typed && !normaliseHex(typed)) return;          // wait until the code is complete
+      scheduleSave(COLOUR_SAVE_DELAY_MS);
+      return;
     } else if (target.matches('input[type=range]')) {
       target.nextElementSibling.textContent = target.value;
     } else if (target.matches('.cz-icon-input input')) {
@@ -213,14 +301,24 @@
   root.addEventListener('change', (event) => {
     if (event.target.matches('select[data-path], select[data-item], input[type=checkbox]')) scheduleSave();
   });
+  // Tidy a typed HEX code when leaving the field: "1ae" → "#11AAEE".
+  root.addEventListener('focusout', (event) => {
+    const target = event.target;
+    if (!target.matches('.cz-hex')) return;
+    const value = normaliseHex(target.value);
+    if (value) target.value = value.toUpperCase();
+    else if (target.value.trim()) target.classList.add('cz-invalid');
+    paintColour(target);
+  });
 
   root.addEventListener('click', (event) => {
     const clear = event.target.closest('[data-clear]');
-    if (clear) {
+    if (clear) {                                          // back to the default look
       const text = document.getElementById(clear.dataset.clear);
       text.value = '';
-      root.querySelector(`[data-color-for="${text.id}"]`).disabled = true;
-      scheduleSave();
+      text.classList.remove('cz-invalid');
+      paintColour(text);
+      scheduleSave(COLOUR_SAVE_DELAY_MS);
       return;
     }
     const move = event.target.closest('[data-move]');

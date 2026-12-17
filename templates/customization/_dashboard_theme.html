@@ -1,0 +1,25 @@
+{# Dealer dashboard colours (admin only). Included by the panel theme, so it is only
+   emitted for customized dealers; each rule only when its colour is set. #}
+{% set d = czp.dashboard %}
+{% set dash_colours = ['page_bg', 'stat_bg', 'stat_icon_bg', 'stat_icon_color', 'stat_value_color', 'stat_label_color',
+                       'chart_bar', 'chart_converted', 'chart_lost', 'chart_track', 'heading_color', 'text_color',
+                       'button_bg', 'button_text'] %}
+{% set chosen = namespace(any=false) %}
+{% for key in dash_colours %}{% if d[key] %}{% set chosen.any = true %}{% endif %}{% endfor %}
+{% if chosen.any %}
+<style id="dashboard-customization">
+  {% if d.page_bg %}body.dash-page,.dash-page .main-content{background:{{ d.page_bg }}}{% endif %}
+  {% if d.stat_bg %}.dash-page .stat-card{background:{{ d.stat_bg }}}{% endif %}
+  {% if d.stat_icon_bg %}.dash-page .dash-stats .stat-icon{background:{{ d.stat_icon_bg }}!important}{% endif %}
+  {% if d.stat_icon_color %}.dash-page .dash-stats .stat-icon,.dash-page .dash-stats .stat-icon i{color:{{ d.stat_icon_color }}!important}{% endif %}
+  {% if d.stat_value_color %}.dash-page .stat-value{color:{{ d.stat_value_color }}}{% endif %}
+  {% if d.stat_label_color %}.dash-page .stat-label{color:{{ d.stat_label_color }}}{% endif %}
+  {% if d.chart_bar %}.dash-page .dash-bar{background:{{ d.chart_bar }}!important}{% endif %}
+  {% if d.chart_converted %}.dash-page .dash-bar-converted{background:{{ d.chart_converted }}!important}{% endif %}
+  {% if d.chart_lost %}.dash-page .dash-bar-lost{background:{{ d.chart_lost }}!important}{% endif %}
+  {% if d.chart_track %}.dash-page .dash-track{background:{{ d.chart_track }}!important}{% endif %}
+  {% if d.heading_color %}.dash-page .card-title{color:{{ d.heading_color }}}{% endif %}
+  {% if d.text_color %}.dash-page .page-content{color:{{ d.text_color }}}.dash-page .table td{color:{{ d.text_color }}}{% endif %}
+  {% if d.button_bg or d.button_text %}.dash-page .page-content .btn-primary,.dash-page .page-content .btn-navy{ {%- if d.button_bg %}background:{{ d.button_bg }};{% endif %}{% if d.button_text %}color:{{ d.button_text }}{% endif %}}.dash-page .page-content .btn-primary:hover,.dash-page .page-content .btn-navy:hover{filter:brightness(1.12)}{% endif %}
+</style>
+{% endif %}

@@ -1,102 +1,107 @@
 {% extends 'minisite/base.html' %}
-{% block title %}Contact — {{ site_settings(dealer).site_name }}{% endblock %}
+{% block title %}{{ site_settings(dealer).seo.contact_title }}{% endblock %}
+{% block body_class %} class="ms-contact-page"{% endblock %}
 {% block content %}
 {% set site = site_settings(dealer) %}
-<div class="ms-page-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#fff;padding:60px 24px;text-align:center">
-  <h1 style="font-size:38px;font-weight:800">{{ site.contact.heading }}</h1>
-  <p style="color:#94a3b8;margin-top:8px">{{ site.contact.subheading }}</p>
-</div>
-
-<div class="ms-page">
-  <div class="breadcrumb">
-    <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name)  }}">Home</a>
-    <span>/</span> Contact
+{% set info = site.info %}
+<section class="page-hero ms-page-banner">
+  <div class="container">
+    <p class="eyebrow eyebrow--light"><i class="fas fa-phone" aria-hidden="true"></i> Contact</p>
+    <h1>{{ site.contact.heading }}</h1>
+    <p>{{ site.contact.subheading }}</p>
   </div>
+</section>
 
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:12px">
-    <!-- FORM -->
-    <div style="background:#fff;border-radius:16px;padding:32px;box-shadow:0 4px 20px rgba(0,0,0,.07)">
-      <h2 style="font-size:22px;font-weight:800;margin-bottom:24px">{{ site.contact.form_title }}</h2>
+<div class="container ms-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('minisite.home', dealer_name=dealer.name, website_name=website_name) }}">Home</a>
+    <span>/</span> Contact
+  </nav>
+
+  <div class="two-col">
+    <!-- Form -->
+    <div class="ms-contact-form">
+      <h2>{{ site.contact.form_title }}</h2>
       <form method="POST">
-        <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">Your Name *</label>
-          <input name="name" required style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none" placeholder="Full Name" />
+        <div class="field">
+          <label for="c-name">Your Name *</label>
+          <input id="c-name" name="name" required placeholder="Full Name">
         </div>
-        <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">Phone Number *</label>
-          <input name="phone" type="tel" required style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none" placeholder="10-digit mobile" />
+        <div class="field">
+          <label for="c-phone">Phone Number *</label>
+          <input id="c-phone" name="phone" type="tel" required placeholder="10-digit mobile">
         </div>
-        <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">Email (optional)</label>
-          <input name="email" type="email" style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none" placeholder="you@example.com" />
+        <div class="field">
+          <label for="c-email">Email (optional)</label>
+          <input id="c-email" name="email" type="email" placeholder="you@example.com">
         </div>
-        <div style="margin-bottom:20px">
-          <label style="display:block;font-size:13px;font-weight:600;color:#374151;margin-bottom:6px">Message</label>
-          <textarea name="message" rows="4" style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;font-family:inherit;resize:vertical" placeholder="How can we help you?"></textarea>
+        <div class="field">
+          <label for="c-message">Message</label>
+          <textarea id="c-message" name="message" rows="4" placeholder="How can we help you?"></textarea>
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:14px;font-size:15px">
-          <i class="fas fa-paper-plane"></i> Send Message
+        <button type="submit" class="btn btn-primary btn-lg btn-block ms-contact-btn">
+          <i class="fas fa-paper-plane"></i> {{ site.contact.button_text }}
         </button>
       </form>
     </div>
 
-    <!-- INFO -->
-    <div>
-      <div style="background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px rgba(0,0,0,.07);margin-bottom:20px">
-        <h3 style="font-size:18px;font-weight:700;margin-bottom:20px">Get In Touch</h3>
-        {% if site_settings(dealer).info.phone %}
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
-          <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-phone"></i></div>
+    <!-- Contact details + map -->
+    <div class="stack">
+      <div class="ms-contact-info">
+        <h3>{{ site.contact.info_title }}</h3>
+        {% if info.phone %}
+        <div class="info-row">
+          <div class="ms-contact-icon"><i class="fas fa-phone" aria-hidden="true"></i></div>
           <div>
-            <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Call Us</div>
-            <a href="tel:{{ site_settings(dealer).info.phone }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ site_settings(dealer).info.phone }}</a>
+            <div class="ms-contact-label">Call Us</div>
+            <a href="tel:{{ info.phone }}" class="ms-contact-value">{{ info.phone }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if site_settings(dealer).info.whatsapp_number %}
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
-          <div style="width:48px;height:48px;background:#dcfce7;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#16a34a;font-size:18px;flex-shrink:0"><i class="fab fa-whatsapp"></i></div>
+        {% if info.whatsapp_number %}
+        <div class="info-row">
+          <div class="ms-contact-icon is-whatsapp"><i class="fab fa-whatsapp" aria-hidden="true"></i></div>
           <div>
-            <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">WhatsApp</div>
-            <a href="https://wa.me/91{{ site_settings(dealer).info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" style="font-size:16px;font-weight:700;color:#16a34a">{{ site_settings(dealer).info.whatsapp_number }}</a>
+            <div class="ms-contact-label">WhatsApp</div>
+            <a href="https://wa.me/91{{ info.whatsapp_number | replace('+91','') | replace(' ','') }}" target="_blank" rel="noopener" class="info-value is-whatsapp">{{ info.whatsapp_number }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if site_settings(dealer).info.email %}
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
-          <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-envelope"></i></div>
+        {% if info.email %}
+        <div class="info-row">
+          <div class="ms-contact-icon"><i class="fas fa-envelope" aria-hidden="true"></i></div>
           <div>
-            <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Email</div>
-            <a href="mailto:{{ site_settings(dealer).info.email }}" style="font-size:16px;font-weight:700;color:#0f172a">{{ site_settings(dealer).info.email }}</a>
+            <div class="ms-contact-label">Email</div>
+            <a href="mailto:{{ info.email }}" class="ms-contact-value">{{ info.email }}</a>
           </div>
         </div>
         {% endif %}
 
-        {% if site_settings(dealer).info.address %}
-        <div style="display:flex;align-items:start;gap:14px;margin-bottom:18px">
-          <div style="width:48px;height:48px;background:#fef3c7;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#d97706;font-size:18px;flex-shrink:0"><i class="fas fa-map-marker-alt"></i></div>
+        {% if info.address %}
+        <div class="info-row">
+          <div class="ms-contact-icon is-address"><i class="fas fa-location-dot" aria-hidden="true"></i></div>
           <div>
-            <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Address</div>
-            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.address }}</div>
+            <div class="ms-contact-label">Address</div>
+            <div class="ms-contact-value">{{ info.address }}</div>
           </div>
         </div>
         {% endif %}
 
-        {% if site_settings(dealer).info.business_hours %}
-        <div style="display:flex;align-items:center;gap:14px">
-          <div style="width:48px;height:48px;background:#eff6ff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#1a73e8;font-size:18px;flex-shrink:0"><i class="fas fa-clock"></i></div>
+        {% if info.business_hours %}
+        <div class="info-row">
+          <div class="ms-contact-icon"><i class="fas fa-clock" aria-hidden="true"></i></div>
           <div>
-            <div style="font-size:12px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Business Hours</div>
-            <div style="font-size:15px;font-weight:600;color:#0f172a">{{ site_settings(dealer).info.business_hours }}</div>
+            <div class="ms-contact-label">Business Hours</div>
+            <div class="ms-contact-value">{{ info.business_hours }}</div>
           </div>
         </div>
         {% endif %}
       </div>
 
       {% if dealer.google_maps_url %}
-      <iframe src="{{ dealer.google_maps_url }}" width="100%" height="260" style="border:none;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.1)" allowfullscreen loading="lazy"></iframe>
+      <iframe src="{{ dealer.google_maps_url }}" class="map-frame" title="Map" allowfullscreen loading="lazy"></iframe>
       {% endif %}
     </div>
   </div>

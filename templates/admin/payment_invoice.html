@@ -60,7 +60,7 @@
 {% endif %}
 
 <div class="inv-actions">
-  <a href="{{ url_for('admin.payments') }}" class="btn btn-outline btn-sm">&larr; Back to Payments</a>
+  <a href="{{ url_for('admin_payments.overview', tab='package') }}" class="btn btn-outline btn-sm">&larr; Back to Package Payment</a>
   <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
     <i class="fas fa-print"></i> Print / Save as PDF
   </button>

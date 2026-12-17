@@ -1,9 +1,10 @@
 {% extends "dealer/base.html" %}
+{% import 'dealer/_status.html' as status_ui %}
 {% block title %}{{ 'Edit' if lead else 'Add' }} Lead — Caryanams{% endblock %}
 {% block page_title %}{{ 'Edit' if lead else 'Add' }} Lead{% endblock %}
 
 {% block content %}
-<div style="max-width:760px">
+<div class="form-page">
   {% if lead and lead['inquiry_type'] %}
   {# Read-only: the inquiry exactly as the customer sent it. Notes below are the dealer's to edit. #}
   <div class="card mb-24">
@@ -93,9 +94,8 @@
           <div class="form-group">
             <label>Stage</label>
             <select name="stage" id="stageSelect" onchange="handleStageChange(this.value)">
-              {% for s in ['new','interested','test_drive','negotiation','lost','connected','not_connected'] %}
-              <option value="{{ s }}" {% if lead and lead['stage'] == s %}selected{% endif %}>{{ s.replace('_',' ').title() }}</option>
-              {% endfor %}
+              {% set current_stage = request.args.get('stage') or (lead['stage'] if lead else '') %}
+              {{ status_ui.options('lead', current_stage) }}
             </select>
           </div>
           <div class="form-group" id="followUpDateGroup" style="display:none;">

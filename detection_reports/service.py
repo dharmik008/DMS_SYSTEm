@@ -16,6 +16,8 @@ that same saved report.
     anyone with a verified (server-side) Razorpay purchase of that report.
   * Every important action goes to detection_report_history and is mirrored to
     admin_logs, the admin Activity Logs ("History") page.
+  * Purchases are mirrored into the shared payment ledger (payments/sources.py),
+    which issues the buyer's receipt once a purchase is paid.
 """
 from __future__ import annotations
 
@@ -555,6 +557,12 @@ def pdf_bytes(version: DetectionReportVersion) -> bytes:
 
 
 # ════════════════════════════════════════════════════════════ purchases (Razorpay)
+def _record_in_payment_ledger(purchase: DetectionReportPurchase) -> None:
+    """Mirror the purchase into the shared payment ledger, which issues the receipt once it is paid."""
+    from payments.sources import safe_sync, sync_report_purchase
+    safe_sync(sync_report_purchase, purchase)
+
+
 def create_gateway_order(amount_paise: int, receipt: str, notes: dict) -> dict:
     """Razorpay order (server side). Tests replace this function."""
     import razorpay
@@ -595,6 +603,7 @@ def create_order(report: DetectionReport, user: dict) -> dict:
             amount_paise=amount, currency=CURRENCY, razorpay_order_id=order['id'], status='created')
         db.session.add(purchase)
         db.session.commit()
+        _record_in_payment_ledger(purchase)
     return {'already_owned': False, 'order_id': purchase.razorpay_order_id, 'amount': purchase.amount_paise,
             'currency': purchase.currency, 'key_id': current_app.config.get('RAZORPAY_KEY_ID'),
             'description': f'Detection report {report.report_code}'}
@@ -626,6 +635,7 @@ def verify_payment(report: DetectionReport, user: dict, order_id: str, payment_i
             record(report, 'payment_failed', actor, amount_paise=purchase.amount_paise,
                    transaction_id=payment_id or order_id, details='Signature verification failed')
         db.session.commit()
+        _record_in_payment_ledger(purchase)
         raise ReportError('Payment could not be verified. The report was not unlocked.', 400)
     # Compare-and-set: of several simultaneous callbacks only one can move the order to "paid",
     # whether or not the database honours the row lock above.
@@ -651,6 +661,7 @@ def verify_payment(report: DetectionReport, user: dict, order_id: str, payment_i
     record(report, 'purchased', actor, amount_paise=purchase.amount_paise, transaction_id=payment_id)
     db.session.commit()
     db.session.refresh(purchase)
+    _record_in_payment_ledger(purchase)
     return purchase, True
 
 
@@ -671,3 +682,4 @@ def mark_failed(report: DetectionReport, user: dict, order_id: str, reason: str 
         record(report, 'payment_failed', actor_for_user(user), amount_paise=purchase.amount_paise,
                transaction_id=order_id, details=reason[:255])
     db.session.commit()
+    _record_in_payment_ledger(purchase)

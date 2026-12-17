@@ -333,3 +333,63 @@ def test_admin_sees_inquiry_leads_and_the_old_page_redirects(app, car_id):
     # Saving the admin edit form must not switch the source to the first option.
     edit_page = client.get(f"/admin/leads/{lead['id']}/edit").get_data(as_text=True)
     assert '<option value="marketplace" selected>' in edit_page
+
+
+# ── Stage dropdown in the CRM / Leads table ─────────────────────────────────
+LEAD_STAGES = ['new', 'interested', 'test_drive', 'negotiation', 'lost', 'connected', 'not_connected']
+
+
+def _lead_stage(app, lead_id):
+    with app.app_context():
+        return db.session.get(Lead, lead_id).stage
+
+
+def test_leads_table_has_a_stage_dropdown_with_every_stage(app, car_id, sign_in):
+    send_marketplace_inquiry(app.test_client(), car_id)
+    [lead] = inquiry_leads(app)
+
+    page = sign_in(SAMPLE_DEALER_PHONE).get('/dealer/leads').get_data(as_text=True)
+
+    assert f'action="/dealer/leads/{lead["id"]}/stage"' in page
+    start = page.index(f'action="/dealer/leads/{lead["id"]}/stage"')
+    form = page[start:page.index('</form>', start)]
+    assert [v for v in LEAD_STAGES if f'<option value="{v}"' in form] == LEAD_STAGES
+    assert '<option value="new" selected>New</option>' in form
+    for label in ('Test Drive', 'Not Connected'):
+        assert label in form
+
+
+def test_picking_a_stage_saves_it(app, car_id, sign_in):
+    send_marketplace_inquiry(app.test_client(), car_id)
+    [lead] = inquiry_leads(app)
+    client = sign_in(SAMPLE_DEALER_PHONE)
+
+    response = client.post(f'/dealer/leads/{lead["id"]}/stage',
+                           data={'stage': 'test_drive', 'next': '/dealer/leads?stage=new'})
+
+    assert response.status_code == 302 and response.headers['Location'].endswith('/dealer/leads?stage=new')
+    assert _lead_stage(app, lead['id']) == 'test_drive'
+    assert client.post(f'/dealer/leads/{lead["id"]}/stage', data={'stage': 'bogus'}).status_code == 302
+    assert _lead_stage(app, lead['id']) == 'test_drive'
+
+
+def test_connected_without_a_follow_up_date_opens_the_edit_form(app, car_id, sign_in):
+    send_marketplace_inquiry(app.test_client(), car_id)
+    [lead] = inquiry_leads(app)
+    client = sign_in(SAMPLE_DEALER_PHONE)
+
+    response = client.post(f'/dealer/leads/{lead["id"]}/stage', data={'stage': 'connected'})
+
+    assert f'/dealer/leads/edit/{lead["id"]}?stage=connected' in response.headers['Location']
+    assert _lead_stage(app, lead['id']) == 'new'
+    form = client.get(response.headers['Location']).get_data(as_text=True)
+    assert '<option value="connected" selected>Connected</option>' in form
+
+
+def test_another_dealer_cannot_change_the_stage(app, car_id, sign_in, other_dealer):
+    send_marketplace_inquiry(app.test_client(), car_id)
+    [lead] = inquiry_leads(app)
+
+    sign_in(other_dealer[2]).post(f'/dealer/leads/{lead["id"]}/stage', data={'stage': 'lost'})
+
+    assert _lead_stage(app, lead['id']) == 'new'

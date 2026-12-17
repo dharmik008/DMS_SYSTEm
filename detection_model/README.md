@@ -24,6 +24,14 @@ annotated images (red = confirmed, orange = possible), damage summary, notes and
 The first analysis after a restart loads the AI models (a few seconds); each photo takes
 about 5-15 seconds on CPU.
 
+**Report tab (v46):** *Generate report* saves the Detection report, then asks whether to run the
+Engine Model and include its results. *Yes* opens the Engine page for this inspection; when the
+Engine result arrives, *Download Combined PDF* gives one PDF with both (Detection section,
+Engine section, overall summary). *No* gives the Detection-only PDF; an Engine result can be
+added later from the same tab. Every PDF lists only photos with confirmed damage; photos
+without damage are counted but left out, and "possible" regions are never counted as damage.
+Details: `ENGINE.md` → *Combined report*.
+
 ## Where things are
 
 | Path | What |

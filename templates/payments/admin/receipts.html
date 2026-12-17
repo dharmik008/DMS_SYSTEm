@@ -1,0 +1,107 @@
+{% extends 'payments/admin/_layout.html' %}
+{% import 'payments/admin/_macros.html' as ui %}
+{% block pm_title %}Receipts{% endblock %}
+
+{% block pm_content %}
+<div class="pm-head">
+  <div>
+    <h2>Receipts</h2>
+    <p>One receipt for every successful payment, of every type. Available here even when the customer can't sign in.</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="td-muted" style="font-size:.8rem">{{ '{:,}'.format(s.receipts) }} issued · {{ '{:,}'.format(s.counts.success) }} successful payments</span>
+    <button class="btn btn-outline btn-sm" type="button" id="checkReceipts"><i class="fas fa-sync"></i> Check receipts</button>
+  </div>
+</div>
+{% if s.missing_receipts %}
+<div class="flash flash-error" style="margin-bottom:14px">{{ s.missing_receipts }} successful payment(s) have no receipt. Press <b>Check receipts</b> to issue them.</div>
+{% endif %}
+<div id="checkResult" class="flash flash-success" style="margin-bottom:14px;display:none"></div>
+
+<div class="card" style="margin-bottom:16px">
+  <form method="GET" action="{{ url_for('admin_payments.overview') }}">
+    <input type="hidden" name="tab" value="receipts">
+    <div class="pm-search">
+      <input type="search" name="q" value="{{ args.get('q', '') }}" aria-label="Search receipts"
+             placeholder="Receipt number, customer name, email, user ID or transaction ID">
+      <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i> Search</button>
+    </div>
+    <div class="pm-filters">
+      <div><label for="r-type">Payment type</label>
+        <select id="r-type" name="type"><option value="">All</option>
+          {% for key, label in types.items() %}<option value="{{ key }}" {{ 'selected' if args.get('type') == key }}>{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="r-mode">Demo / real</label>
+        <select id="r-mode" name="mode"><option value="">All</option>
+          <option value="DEMO" {{ 'selected' if args.get('mode') == 'DEMO' }}>Demo</option>
+          <option value="REAL" {{ 'selected' if args.get('mode') == 'REAL' }}>Real</option></select></div>
+      <div><label for="r-from">Paid from</label><input id="r-from" type="date" name="from" value="{{ args.get('from', '') }}"></div>
+      <div><label for="r-to">Paid to</label><input id="r-to" type="date" name="to" value="{{ args.get('to', '') }}"></div>
+      <div class="pm-actions"><button class="btn btn-primary btn-sm" type="submit">Filter</button>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('admin_payments.overview', tab='receipts') }}">Reset</a></div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header"><div class="card-title">{{ '{:,}'.format(total) }} receipt{{ 's' if total != 1 }}</div></div>
+  {% if rows %}
+  <div class="table-wrapper"><table class="pm-table pm-sticky-action">
+    <thead><tr><th>Receipt number</th><th>Payment date</th><th>Customer</th><th>User ID</th><th>Purchase</th><th>Amount</th><th>Mode</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="pm-mono"><strong>{{ r.receipt_number }}</strong></td>
+        <td>{{ r.payment_date.strftime('%d %b %Y') }}<span class="pm-sub">{{ r.payment_date.strftime('%I:%M %p') }}</span></td>
+        <td>{% if r.user_id %}<a class="pm-link" href="{{ url_for('admin_payments.customer', user_id=r.user_id) }}">{{ r.customer_name or '—' }}</a>{% else %}{{ r.customer_name or '—' }}{% endif %}
+          <span class="pm-sub">{{ r.customer_email or '' }}</span></td>
+        <td class="pm-mono">{{ r.customer_code or '—' }}</td>
+        <td>{{ r.item_name }}<span class="pm-sub">{{ types.get(r.purchase_type, r.purchase_type) }}{% if r.credits %} · {{ '{:,}'.format(r.credits) }} credits{% endif %}</span></td>
+        <td><strong>{{ format_inr(r.amount_paise) }}</strong></td>
+        <td>{{ ui.mode_badge(r.payment_mode) }}</td>
+        <td style="white-space:nowrap">
+          <a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.receipt_view', number=r.receipt_number) }}" data-receipt-url="{{ url_for('admin_payments.receipt_view', number=r.receipt_number, format='json') }}" title="Preview"><i class="fas fa-eye"></i></a>
+          <a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.receipt_download', number=r.receipt_number) }}" title="Download PDF"><i class="fas fa-download"></i></a>
+          <a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.receipt_print', number=r.receipt_number, autoprint=1) }}" target="_blank" rel="noopener" title="Print"><i class="fas fa-print"></i></a>
+          <a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.transaction_detail', payment_id=r.payment_id) }}" data-payment-detail="{{ url_for('admin_payments.transaction_detail', payment_id=r.payment_id, modal=1) }}" title="Payment transaction"><i class="fas fa-exchange-alt"></i> Payment</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if pages > 1 %}
+  <div class="pm-pages">
+    {% if page_num > 1 %}<a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.overview', tab='receipts', page=page_num - 1, **page_args) }}">&larr; Prev</a>{% endif %}
+    {% for n in range([1, page_num - 3]|max, [pages, page_num + 3]|min + 1) %}
+      <a class="btn btn-xs {{ 'btn-primary' if n == page_num else 'btn-outline' }}" href="{{ url_for('admin_payments.overview', tab='receipts', page=n, **page_args) }}">{{ n }}</a>
+    {% endfor %}
+    {% if page_num < pages %}<a class="btn btn-outline btn-xs" href="{{ url_for('admin_payments.overview', tab='receipts', page=page_num + 1, **page_args) }}">Next &rarr;</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="pm-empty"><i class="fas fa-receipt"></i>No receipts match these filters.</div>
+  {% endif %}
+</div>
+{% include 'payments/admin/_detail_modal.html' %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('checkReceipts').addEventListener('click', function () {
+  var btn = this, box = document.getElementById('checkResult');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking…';
+  fetch({{ url_for('admin_payments.receipts_check')|tojson }}, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: '{}'
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.success) throw new Error(j.message || 'Check failed');
+    box.className = 'flash flash-success';
+    box.textContent = 'Done: ' + j.payments_added + ' payment(s) recorded, ' + j.receipts_added + ' receipt(s) issued.';
+    box.style.display = '';
+    if (j.payments_added || j.receipts_added) setTimeout(function () { location.reload(); }, 1200);
+  }).catch(function (e) {
+    box.className = 'flash flash-error'; box.textContent = e.message; box.style.display = '';
+  }).then(function () { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sync"></i> Check receipts'; });
+});
+</script>
+{% endblock %}

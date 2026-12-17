@@ -16,7 +16,7 @@ from PIL import Image
 
 from app import create_app
 from customization import schema, service
-from models import DealerKYC, SiteAsset, SiteCustomization, User, db
+from models import DealerKYC, Lead, SiteAsset, SiteCustomization, User, db
 from subscription_gate import activate_plan_for_dealer
 
 DEMO_MOBILE, DEMO_OTP = '9999999999', '1111'
@@ -202,23 +202,36 @@ def test_dealer_cannot_use_another_dealers_image(app, admin, dealer_id, other_id
     assert 'header.logo' in response.get_json()['errors']
 
 
-def test_dealer_edits_only_their_own_site_and_sidebar(app, dealer_id, other_id):
+def dealer_client(app):
     client = app.test_client()
     client.post('/auth/demo-login', data={'phone': DEMO_MOBILE, 'otp': DEMO_OTP})
-    assert client.get('/dealer/customize').status_code == 200
-    settings = custom_settings()
+    return client
 
-    response = client.post('/dealer/customize/draft', json={'settings': settings},
-                           headers={'X-CSRF-Token': csrf(client)})
-    client.post('/dealer/customize/publish', headers={'X-CSRF-Token': csrf(client)})
 
-    assert response.get_json()['ok']
-    with app.app_context():
-        assert SiteCustomization.query.filter_by(dealer_id=dealer_id).count() == 1
-        assert SiteCustomization.query.filter_by(dealer_id=other_id).count() == 0
-    panel = client.get('/dealer/dashboard').get_data(as_text=True)
+def test_dealer_side_has_no_design_editor(app, dealer_id):
+    client = dealer_client(app)
+
+    settings_page = client.get('/dealer/website-settings').get_data(as_text=True)
+    assert 'Design &amp; Branding' not in settings_page and '/dealer/customize' not in settings_page
+    assert client.get('/dealer/customize').status_code == 404
+    assert client.post('/dealer/customize/publish').status_code in (404, 405)
+
+
+def test_admin_customizes_the_dealer_sidebar(app, admin, dealer_id):
+    save(admin, dealer_id, custom_settings())
+    admin_post(admin, dealer_id, 'publish')
+
+    panel = dealer_client(app).get('/dealer/dashboard').get_data(as_text=True)
+
     assert '<span class="brand-name">DriveHappy</span>' in panel
     assert '<span>Home Base</span>' in panel
+
+
+def test_admin_editor_shows_the_panel_sections(admin, dealer_id):
+    admin_page = admin.get(f'/admin/dealers/{dealer_id}/customize').get_data(as_text=True)
+
+    assert re.findall(r'data-tab="(\w+)"', admin_page) == [section.key for section in schema.SECTIONS]
+    assert 'Dealer panel · admin only' in admin_page
 
 
 # ── Access control ───────────────────────────────────────────────────────────
@@ -239,20 +252,6 @@ def test_sub_admin_needs_the_customization_permission(app, dealer_id):
     with client.session_transaction() as sess:
         sess['sub_admin_permissions'] = ['dealers', 'customization']
     assert client.get(f'/admin/dealers/{dealer_id}/customize').status_code == 200
-
-
-def test_dealer_without_pro_is_sent_to_upgrade(app, dealer_id):
-    with app.app_context():
-        activate_plan_for_dealer(dealer_id, 'growth', price=499, payment_method='Demo')
-        db.session.get(User, dealer_id).subscription_plan = 'growth'
-        db.session.commit()
-    client = app.test_client()
-    client.post('/auth/demo-login', data={'phone': DEMO_MOBILE, 'otp': DEMO_OTP})
-
-    response = client.get('/dealer/customize')
-
-    assert response.status_code == 302
-    assert '/dealer/subscription' in response.headers['Location']
 
 
 def test_actions_need_the_form_token(admin, dealer_id):
@@ -376,17 +375,15 @@ def test_default_about_story_is_kept_when_empty(app, dealer_id):
     assert 'Welcome to rajesh-motors! We are a trusted pre-owned car dealer' in about
 
 
-def test_dashboard_widgets_can_be_hidden(app, dealer_id):
-    client = app.test_client()
-    client.post('/auth/demo-login', data={'phone': DEMO_MOBILE, 'otp': DEMO_OTP})
+def test_dashboard_widgets_can_be_hidden(app, admin, dealer_id):
+    client = dealer_client(app)
     before = client.get('/dealer/dashboard').get_data(as_text=True)
     assert 'Lead Pipeline</div>' in before and 'Total Revenue</div>' in before
-    client.get('/dealer/customize')   # issues the form token
     settings = schema.defaults()
     settings['dashboard'].update(show_pipeline=False, show_stats=False)
 
-    client.post('/dealer/customize/draft', json={'settings': settings}, headers={'X-CSRF-Token': csrf(client)})
-    client.post('/dealer/customize/publish', headers={'X-CSRF-Token': csrf(client)})
+    save(admin, dealer_id, settings)
+    admin_post(admin, dealer_id, 'publish')
     after = client.get('/dealer/dashboard').get_data(as_text=True)
 
     assert 'Lead Pipeline</div>' not in after
@@ -450,16 +447,14 @@ def test_default_banners_are_unchanged(app, dealer_id):
     assert 'HOT DEALS' in deals and 'Featured Cars</h1>' in deals
 
 
-def test_panel_theme_applies_to_every_dealer_page(app, dealer_id):
-    client = app.test_client()
-    client.post('/auth/demo-login', data={'phone': DEMO_MOBILE, 'otp': DEMO_OTP})
+def test_panel_theme_applies_to_every_dealer_page(app, admin, dealer_id):
+    client = dealer_client(app)
     assert 'panel-customization' not in client.get('/dealer/inventory').get_data(as_text=True)
-    client.get('/dealer/customize')
     settings = schema.defaults()
     settings['panel'].update(primary='#7c2d12', font_heading='Montserrat', radius=4)
 
-    client.post('/dealer/customize/draft', json={'settings': settings}, headers={'X-CSRF-Token': csrf(client)})
-    client.post('/dealer/customize/publish', headers={'X-CSRF-Token': csrf(client)})
+    save(admin, dealer_id, settings)
+    admin_post(admin, dealer_id, 'publish')
 
     for page in ('/dealer/dashboard', '/dealer/inventory', '/dealer/leads', '/dealer/deals'):
         html = client.get(page).get_data(as_text=True)
@@ -566,3 +561,273 @@ def test_admin_can_publish_the_dealer_panel_theme(app, admin, dealer_id):
     dealer.post('/auth/demo-login', data={'phone': DEMO_MOBILE, 'otp': DEMO_OTP})
 
     assert '--navy:#7c2d12' in dealer.get('/dealer/leads').get_data(as_text=True)
+
+
+# ── New settings (v43): every control reaches the website ────────────────────
+def publish_settings(admin, dealer_id, settings):
+    response = save(admin, dealer_id, settings)
+    assert response.get_json()['ok'], response.get_json()
+    assert admin_post(admin, dealer_id, 'publish').get_json()['ok']
+
+
+def page(app, dealer_id, name=''):
+    return app.test_client().get(site_url(app, dealer_id, name)).get_data(as_text=True)
+
+
+def test_new_colours_are_applied_to_the_website(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['theme'].update(button_bg='#111111', button_text='#fafafa', button_hover='#222222', heading_color='#333333')
+    settings['header'].update(hover_bg='#444444', hover_text='#555555', active_text='#666666', menu_bg='#777777')
+    settings['hero'].update(btn1_show=True, btn1_bg='#880000', btn1_color='#ffeeee', tag_bg='#008800')
+    settings['home'].update(stats_bg='#000088', stats_number_color='#880088', featured_bg='#fff7ed',
+                            cta_title_color='#abcdef')
+    settings['listing'].update(price_color='#0a0a0a', card_bg='#fefefe', link_color='#123456', page_bg='#eeeeee',
+                               filter_bg='#f0f0f0')
+    settings['about'].update(card_bg='#fdf4ff', icon_color='#7e22ce', button_bg='#be123c')
+    settings['contact'].update(button_bg='#15803d', input_border='#94a3b8', icon_bg='#ecfdf5', info_title='Reach Us')
+    settings['footer'].update(social_bg='#334455', link_color='#ddeeff', hover_color='#ffffff')
+    settings['footer']['social'] = [{'network': 'instagram', 'url': 'https://instagram.com/x'}]
+    publish_settings(admin, dealer_id, settings)
+
+    home, inventory = page(app, dealer_id), page(app, dealer_id, 'inventory')
+    about, contact = page(app, dealer_id, 'about'), page(app, dealer_id, 'contact')
+
+    for css in ('.btn-primary,.search-bar button,.filter-apply,.inquiry-form button{background:#111111;color:#fafafa}',
+                '.btn-primary:hover,.search-bar button:hover,.filter-apply:hover,.inquiry-form button:hover{background:#222222}',
+                '.ms-nav-links a:not(.active):hover{background:#444444;color:#555555}',
+                '.ms-nav-links a.active{color:#666666}', '.ms-nav-links{background:#777777',
+                '.hero-btn-1,.hero-btn-1:hover{background:#880000;color:#ffeeee}', '.hero-tag{background:#008800;}',
+                '.stats-bar{background:#000088}', '.stat-num{color:#880088}', '.ms-featured{background:#fff7ed}',
+                '.cta-banner h2{color:#abcdef}', '.car-card-price,.detail-price{color:#0a0a0a}',
+                '.car-card{background:#fefefe}', '.car-card .ms-card-link,.breadcrumb a{color:#123456!important}',
+                '.ms-footer .ms-footer-social a{background:#334455;}', '.ms-footer a:not(.btn){color:#ddeeff}'):
+        assert css in home, css
+    assert 'class="btn btn-primary hero-btn hero-btn-1"' in home
+    assert 'body.ms-listing-page{background:#eeeeee}' in inventory and '<body class="ms-listing-page">' in inventory
+    assert '.filter-panel{background:#f0f0f0}' in inventory
+    assert '.ms-about-card{background:#fdf4ff!important}' in about and 'class="ms-about-card"' in about
+    assert '.ms-about-icon{color:#7e22ce!important}' in about and 'ms-about-btn' in about
+    assert '.ms-contact-btn{background:#15803d;}' in contact
+    assert 'border-color:#94a3b8!important' in contact and '.ms-contact-icon{background:#ecfdf5!important;}' in contact
+    assert 'Reach Us</h3>' in contact and 'Get In Touch' not in contact
+
+
+def test_empty_new_colours_keep_the_current_look(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['hero']['highlight'] = 'Family Car'          # customized, but no new colour chosen
+    publish_settings(admin, dealer_id, settings)
+
+    def custom_css(html):
+        return re.search(r'<style id="site-customization">(.*?)</style>', html, re.S).group(1)
+    home, contact = custom_css(page(app, dealer_id)), custom_css(page(app, dealer_id, 'contact'))
+
+    for css in ('.stats-bar{background', '.ms-featured{background', '.hero-btn-1', '.ms-nav-links a:not(.active):hover',
+                '.car-card{background', '.ms-footer a:not(.btn)', '.btn-primary,.search-bar button', 'font-weight:700!important'):
+        assert css not in home, css
+    assert '.ms-contact-btn{' not in contact and 'ms-contact-form input:focus' not in contact
+    assert '.hero-btn-2{border-color:#ffffff;color:#ffffff}' in home   # existing rule, unchanged
+
+
+def test_home_sections_follow_the_saved_order(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['home']['order'] = ['cta', 'featured', 'stats', 'map']
+    publish_settings(admin, dealer_id, settings)
+
+    home = page(app, dealer_id)
+
+    cta, featured, stats = (home.index(marker) for marker in
+                            ('<div class="cta-card cta-banner ms-cta">', '<section class="featured ms-featured"', '<section class="stats stats-bar"'))
+    assert cta < featured < stats
+    assert '.cta-banner.ms-cta{margin:48px 24px}' in home
+
+
+def test_default_home_order_and_texts_are_unchanged(app, dealer_id):
+    home = page(app, dealer_id)
+
+    stats, featured, cta = (home.index(marker) for marker in
+                            ('<section class="stats stats-bar"', '<section class="featured ms-featured"', '<div class="cta-card cta-banner ms-cta">'))
+    assert stats < featured < cta
+    for text in ('HANDPICKED FOR YOU', 'Top picks from our inventory — best condition, best price',
+                 'data-filter="petrol"', 'View All Cars <i', '<i class="fas fa-phone"></i> Call Now'):
+        assert text in home, text
+
+
+def test_home_texts_and_quick_filters_are_editable(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['home'].update(featured_tag='FRESH ARRIVALS', featured_subtitle='Checked by our mechanics',
+                            featured_button_text='See every car', show_quick_filters=False,
+                            cta_button_text='Book a Visit', map_title='Visit Our Showroom')
+    publish_settings(admin, dealer_id, settings)
+
+    home = page(app, dealer_id)
+
+    assert 'FRESH ARRIVALS' in home and 'HANDPICKED FOR YOU' not in home
+    assert 'Checked by our mechanics' in home and 'See every car <i' in home
+    assert 'data-filter="petrol"' not in home
+    assert '<i class="fas fa-phone"></i> Book a Visit' in home
+
+
+def test_hero_height_and_header_options(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['hero']['height'] = 'tall'
+    settings['header'].update(logo_size=60, shadow=False)
+    publish_settings(admin, dealer_id, settings)
+
+    home = page(app, dealer_id)
+
+    assert '.hero{padding-top:130px;padding-bottom:120px' in home
+    assert '.ms-logo img,.ms-logo-letter{width:60px;height:60px}' in home
+    assert '.ms-nav{box-shadow:none' in home
+
+
+def test_seo_titles_keywords_and_indexing(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['seo'].update(inventory_title='Used cars in stock — {site_name}', about_title='Our story',
+                           contact_title='Call {site_name}', deals_title='Offers', keywords='used cars, Pune',
+                           allow_indexing=False)
+    publish_settings(admin, dealer_id, settings)
+
+    assert '<title>Used cars in stock — rajesh-motors — Caryanams</title>' in page(app, dealer_id, 'inventory')
+    assert '<title>Our story — Caryanams</title>' in page(app, dealer_id, 'about')
+    assert '<title>Call rajesh-motors — Caryanams</title>' in page(app, dealer_id, 'contact')
+    assert '<title>Offers — Caryanams</title>' in page(app, dealer_id, 'deals')
+    home = page(app, dealer_id)
+    assert '<meta name="keywords" content="used cars, Pune" />' in home
+    assert '<meta name="robots" content="noindex, nofollow" />' in home
+
+
+def test_default_page_titles_are_unchanged(app, dealer_id):
+    assert '<title>About Us — rajesh-motors — Caryanams</title>' in page(app, dealer_id, 'about')
+    assert '<title>Contact — rajesh-motors — Caryanams</title>' in page(app, dealer_id, 'contact')
+    assert '<title>Featured Deals — rajesh-motors — Caryanams</title>' in page(app, dealer_id, 'deals')
+    assert 'name="robots"' not in page(app, dealer_id)
+
+
+def test_about_and_contact_options(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['about'].update(show_logo=False, show_buttons=False, show_hours_card=False, card_radius=4,
+                             card_shadow=False)
+    settings['contact']['button_text'] = 'Request a Call Back'
+    publish_settings(admin, dealer_id, settings)
+
+    about, contact = page(app, dealer_id, 'about'), page(app, dealer_id, 'contact')
+
+    assert 'class="ms-about-name"' not in about
+    assert 'ms-about-btn' not in about and 'biz-hours-rows' not in about
+    assert 'border-radius:4px!important' in about and '.ms-about-card{box-shadow:none!important' in about
+    assert '<i class="fas fa-paper-plane"></i> Request a Call Back' in contact
+
+
+def test_about_button_text_and_image(app, admin, dealer_id):
+    upload = admin_post(admin, dealer_id, 'upload',
+                        data={'kind': 'about_image', 'file': (io.BytesIO(png_bytes((300, 200))), 'a.png')},
+                        content_type='multipart/form-data').get_json()
+    assert upload['ok'], upload
+    settings = schema.defaults()
+    settings['about'].update(image=upload['value'], button_text='Write to us')
+    publish_settings(admin, dealer_id, settings)
+
+    about = page(app, dealer_id, 'about')
+
+    assert 'class="ms-about-image"' in about
+    assert '<i class="fas fa-envelope"></i> Write to us' in about
+
+
+def test_bad_colour_codes_are_rejected(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['listing']['price_color'] = 'red'
+    settings['theme']['primary'] = '#12345'
+
+    response = save(admin, dealer_id, settings)
+
+    assert response.status_code == 422
+    assert {'listing.price_color', 'theme.primary'} <= set(response.get_json()['errors'])
+
+
+def test_dashboard_and_sidebar_colours_apply(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['dashboard'].update(chart_bar='#0e7490', chart_lost='#9f1239', stat_icon_bg='#fde68a',
+                                 heading_color='#1f2937')
+    settings['sidebar'].update(hover_bg='#1e40af', icon_color='#fbbf24', brand_color='#fde68a')
+    settings['panel'].update(button_bg='#0f766e', card_border='#cbd5e1')
+    publish_settings(admin, dealer_id, settings)
+
+    client = dealer_client(app)
+    dashboard, leads = client.get('/dealer/dashboard').get_data(as_text=True), client.get('/dealer/leads').get_data(as_text=True)
+
+    assert '<body class="dash-page">' in dashboard
+    assert '.dash-page .dash-bar{background:#0e7490!important}' in dashboard
+    assert '.dash-page .dash-bar-lost{background:#9f1239!important}' in dashboard
+    assert 'class="dash-bar dash-bar-lost"' in dashboard
+    assert '.dash-page .dash-stats .stat-icon{background:#fde68a!important}' in dashboard
+    assert '.sidebar .nav-item:not(.active):hover{background:#1e40af;}' in leads
+    assert '.sidebar .nav-item:not(.active) i{color:#fbbf24}' in leads
+    assert '.sidebar .brand-name{color:#fde68a}' in leads
+    assert '.btn-primary{background:#0f766e;}' in leads and '--card-border:#cbd5e1' in leads
+
+
+def test_panel_preview_shows_the_dashboard_sample(app, admin, dealer_id):
+    settings = schema.defaults()
+    settings['dashboard']['chart_bar'] = '#0e7490'
+    save(admin, dealer_id, settings)                       # draft only
+    editor = admin.get(f'/admin/dealers/{dealer_id}/customize').get_data(as_text=True)
+    preview_url = re.search(r'value="([^"]*/customize/preview/sidebar[^"]*)"', editor).group(1).replace('&amp;', '&')
+
+    preview = admin.get(preview_url).get_data(as_text=True)
+
+    assert 'Lead Pipeline' in preview and '.dash-page .dash-bar{background:#0e7490!important}' in preview
+
+
+# ── The preview always shows the real design (v48) ───────────────────────────
+def frame_src(editor: str) -> str:
+    return re.search(r'<iframe id="czFrame"[^>]*src="([^"]*)"', editor).group(1).replace('&amp;', '&')
+
+
+def preview_pages(editor: str) -> list[str]:
+    select = re.search(r'<select id="czPage".*?</select>', editor, re.S).group(0)
+    return re.findall(r'<option value="[^"]+">([^<]+)</option>', select)
+
+
+def test_admin_previews_the_mini_website_of_a_dealer_not_on_pro(app, admin, growth_dealer_id):
+    settings = schema.defaults()
+    settings['hero']['highlight'] = 'Coming Soon'
+    assert save(admin, growth_dealer_id, settings).get_json()['ok']
+
+    editor = admin.get(f'/admin/dealers/{growth_dealer_id}/customize').get_data(as_text=True)
+    preview = app.test_client().get(frame_src(editor))
+
+    assert preview.status_code == 200 and '<span>Coming Soon</span>' in preview.get_data(as_text=True)
+    assert preview_pages(editor)[-1] == 'Dealer panel &amp; dashboard'            # admin: the dealer panel too
+    assert 'Preview only: visitors can open this mini-website once the dealer is on Pro.' in editor
+    assert app.test_client().get('/caryanams/Growth Cars/Growth Cars/').status_code == 404   # not public
+
+
+def test_a_preview_link_opens_only_its_own_dealers_pages(app, dealer_id, growth_dealer_id):
+    with app.test_request_context():
+        own, foreign = service.preview_token(growth_dealer_id), service.preview_token(dealer_id)
+    client = app.test_client()
+    site = '/caryanams/Growth Cars/Growth Cars'
+
+    assert client.get(f'{site}/inventory?cz_preview={own}').status_code == 200
+    assert client.get(f'{site}/?cz_preview={foreign}').status_code == 404
+    assert client.get(f'{site}/?cz_preview={own}x').status_code == 404
+    enquiry = client.post(f'{site}/contact?cz_preview={own}',
+                          data={'name': 'Test Buyer', 'phone': '9876500000', 'message': 'Hello'})
+    assert enquiry.status_code == 404                                              # pages only, no enquiries
+    with app.app_context():
+        assert Lead.query.filter_by(dealer_id=growth_dealer_id).count() == 0
+
+
+def test_editor_rows_are_label_left_control_right(app, admin, dealer_id):
+    editor = admin.get(f'/admin/dealers/{dealer_id}/customize').get_data(as_text=True)
+
+    total = sum(len(section.fields) for section in schema.SECTIONS)
+    assert editor.count('<div class="cz-setting-name">') == total
+    assert editor.count('<div class="cz-setting-control">') == total
+    colours = [f'{s.key}.{n}' for s in schema.SECTIONS for n, f in s.fields.items() if f.kind == 'color']
+    for path in colours:
+        fid = 'cz-' + path.replace('.', '-')
+        assert f'<input type="color"' in editor
+        assert f'data-color-for="{fid}"' in editor, path
+        assert re.search(rf'class="cz-hex" id="{fid}" data-path="{re.escape(path)}"', editor), path
+    assert 'data-list-kind="order"' in editor and '<h4 class="cz-group">' in editor

@@ -1,0 +1,193 @@
+{% extends 'payments/admin/_layout.html' %}
+{% block pm_title %}Credit Packages{% endblock %}
+
+{% block pm_content %}
+<div class="pm-head">
+  <div>
+    <h2>Credit packages</h2>
+    <p>What dealers can buy in their Credit Wallet. Price and credit changes apply to new purchases only — past payments and receipts keep the values they were bought at.</p>
+  </div>
+  <button class="btn btn-primary btn-sm" type="button" data-package-new><i class="fas fa-plus"></i> Add package</button>
+</div>
+
+<div class="card">
+  {% if rows %}
+  <div class="table-wrapper"><table class="pm-table">
+    <thead><tr><th>Order</th><th>Package</th><th>Credits</th><th>Price</th><th>Status</th><th>Sold</th><th>Last change</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      {% set c = counts.get(p.id, {}) %}
+      <tr class="{{ 'pm-pkg-off' if p.is_archived }}">
+        <td class="td-muted">{{ p.sort_order }}</td>
+        <td class="wrap"><strong>{{ p.name }}</strong>{% if p.description %}<span class="pm-sub">{{ p.description }}</span>{% endif %}</td>
+        <td>{{ '{:,}'.format(p.credits) }}</td>
+        <td><strong>{{ format_inr(p.price_paise) }}</strong><span class="pm-sub">₹{{ '%.2f'|format(p.price_paise / p.credits / 100) }} per credit</span></td>
+        <td>{% if p.is_archived %}<span class="badge badge-gray">Archived</span>{% elif p.is_active %}<span class="badge badge-green">Enabled</span>{% else %}<span class="badge badge-orange">Disabled</span>{% endif %}</td>
+        <td>{{ c.get('sold', 0) }} sold<span class="pm-sub">{{ '{:,}'.format(c.get('credits', 0)) }} credits · {{ c.get('total', 0) }} payment record(s)</span></td>
+        <td class="td-muted">{{ p.updated_at.strftime('%d %b %Y') if p.updated_at else '—' }}<span class="pm-sub">{{ p.updated_by or '' }}</span></td>
+        <td><div class="pm-actions-cell">
+          {% if not p.is_archived %}
+          <button class="btn btn-outline btn-xs" type="button" data-package-edit='{{ {"id": p.id, "name": p.name, "credits": p.credits, "price": p.price_paise / 100, "description": p.description or "", "sort_order": p.sort_order, "is_active": p.is_active}|tojson|forceescape }}'><i class="fas fa-pen"></i> Edit</button>
+          {% if p.is_active %}
+          <button class="btn btn-outline btn-xs" type="button" data-package-action="disable" data-id="{{ p.id }}" data-name="{{ p.name }}">Disable</button>
+          {% else %}
+          <button class="btn btn-success btn-xs" type="button" data-package-action="enable" data-id="{{ p.id }}" data-name="{{ p.name }}">Enable</button>
+          {% endif %}
+          <button class="btn btn-outline btn-xs" type="button" data-package-action="archive" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                  data-confirm="Archive {{ p.name }}? Dealers will no longer see it. Its purchase history and receipts are kept.">Archive</button>
+          {% else %}
+          <button class="btn btn-outline btn-xs" type="button" data-package-action="restore" data-id="{{ p.id }}" data-name="{{ p.name }}">Restore</button>
+          {% endif %}
+          {% if not c.get('total') %}
+          <button class="btn btn-danger btn-xs" type="button" data-package-action="delete" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                  data-confirm="Delete {{ p.name }} permanently? It has no payments, so nothing else is affected."><i class="fas fa-trash"></i> Delete</button>
+          {% else %}
+          <button class="btn btn-danger btn-xs" type="button" disabled title="Has payment records — archive it instead to keep its history"><i class="fas fa-trash"></i> Delete</button>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="pm-empty"><i class="fas fa-box-open"></i>No credit packages. Add one so dealers can buy credits.</div>
+  {% endif %}
+</div>
+<p class="td-muted" style="font-size:.78rem;margin-top:10px">Disabled packages are hidden from dealers. A package with payment records can't be deleted; archive it to retire it while keeping its history.</p>
+
+<div class="modal-overlay" id="packageModal" role="dialog" aria-modal="true" aria-labelledby="packageModalTitle">
+  <div class="modal">
+    <form id="packageForm" novalidate>
+      <div class="modal-header"><h3 id="packageModalTitle">Add package</h3>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button></div>
+      <div class="modal-body">
+        <div class="pm-form-error" id="packageError" role="alert" hidden></div>
+        <div class="pm-form-grid">
+          <div class="full"><label for="pkgName">Package name</label>
+            <input id="pkgName" name="name" maxlength="80" required placeholder="e.g. Premium Package"></div>
+          <div><label for="pkgCredits">Credits</label>
+            <input id="pkgCredits" name="credits" type="number" min="1" max="{{ max_credits }}" step="1" required></div>
+          <div><label for="pkgPrice">Price (₹)</label>
+            <input id="pkgPrice" name="price" type="number" min="1" max="{{ max_price }}" step="0.01" required></div>
+          <div class="full"><label for="pkgDesc">Short description (shown to dealers)</label>
+            <input id="pkgDesc" name="description" maxlength="200"></div>
+          <div><label for="pkgOrder">Display order</label>
+            <input id="pkgOrder" name="sort_order" type="number" step="1" value="0"></div>
+          <div style="display:flex;align-items:flex-end"><label class="pm-check"><input type="checkbox" id="pkgActive" name="is_active" checked> Enabled (on sale)</label></div>
+          <div class="full td-muted" style="font-size:.78rem" id="pkgRate"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="packageSave">Save package</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header"><h3>Please confirm</h3><button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button></div>
+    <div class="modal-body"><p id="confirmText" style="font-size:.9rem;color:var(--text-2)"></p></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline btn-sm" data-close-modal>Cancel</button>
+      <button type="button" class="btn btn-danger btn-sm" id="confirmYes">Confirm</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var BASE = {{ url_for('admin_payments.package_create')|tojson }};
+  var modal = document.getElementById('packageModal');
+  var form = document.getElementById('packageForm');
+  var errorBox = document.getElementById('packageError');
+  var editingId = null;
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.success) throw new Error(j.message || j.error || ('Server error (' + r.status + ')'));
+        return j;
+      }); });
+  }
+  function toast(message, ok) {
+    if (window.showToast) { window.showToast(message, ok ? 'success' : 'error'); return; }
+    var box = document.createElement('div');
+    box.className = 'flash ' + (ok ? 'flash-success' : 'flash-error');
+    box.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2000;max-width:380px';
+    box.textContent = message;
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 4000);
+  }
+  function rate() {
+    var c = Number(form.credits.value), p = Number(form.price.value);
+    document.getElementById('pkgRate').textContent = (c > 0 && p > 0) ? '₹' + (p / c).toFixed(2) + ' per credit' : '';
+  }
+  function open(data) {
+    editingId = data ? data.id : null;
+    document.getElementById('packageModalTitle').textContent = data ? 'Edit ' + data.name : 'Add package';
+    form.name.value = data ? data.name : '';
+    form.credits.value = data ? data.credits : '';
+    form.price.value = data ? data.price : '';
+    form.description.value = data ? data.description : '';
+    form.sort_order.value = data ? data.sort_order : 0;
+    form.is_active.checked = data ? data.is_active : true;
+    form.is_active.closest('div').style.display = data ? 'none' : '';   // existing packages use Enable / Disable
+    errorBox.hidden = true;
+    rate();
+    modal.classList.add('open');
+    form.name.focus();
+  }
+  function closeAll() { document.querySelectorAll('.modal-overlay.open').forEach(function (m) { m.classList.remove('open'); }); }
+
+  form.addEventListener('input', rate);
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var body = { name: form.name.value, credits: form.credits.value, price: form.price.value,
+                 description: form.description.value, sort_order: form.sort_order.value, is_active: form.is_active.checked };
+    var save = document.getElementById('packageSave');
+    save.disabled = true;
+    post(editingId ? BASE + '/' + editingId : BASE, body)
+      .then(function () { location.reload(); })
+      .catch(function (err) { errorBox.textContent = err.message; errorBox.hidden = false; save.disabled = false; });
+  });
+
+  var pending = null;
+  function act(button) {
+    var action = button.getAttribute('data-package-action');
+    button.disabled = true;
+    post(BASE + '/' + button.getAttribute('data-id') + '/' + action)
+      .then(function () { location.reload(); })
+      .catch(function (err) { toast(err.message, false); button.disabled = false; });
+  }
+  document.getElementById('confirmYes').addEventListener('click', function () {
+    var button = pending; pending = null; closeAll();
+    if (button) act(button);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-package-new]')) { open(null); return; }
+    var edit = e.target.closest('[data-package-edit]');
+    if (edit) { open(JSON.parse(edit.getAttribute('data-package-edit'))); return; }
+    var action = e.target.closest('[data-package-action]');
+    if (action) {
+      var question = action.getAttribute('data-confirm');
+      if (question) {
+        pending = action;
+        document.getElementById('confirmText').textContent = question;
+        document.getElementById('confirmModal').classList.add('open');
+      } else { act(action); }
+      return;
+    }
+    if (e.target.closest('[data-close-modal]') || e.target.classList.contains('modal-overlay')) { pending = null; closeAll(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { pending = null; closeAll(); } });
+})();
+</script>
+{% endblock %}

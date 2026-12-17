@@ -1,0 +1,418 @@
+{% extends "dealer/base.html" %}
+{% block title %}Credit Wallet — Caryanams DMS{% endblock %}
+{% block page_title %}Credit Wallet{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/wallet.css') }}">{% endblock %}
+
+{% macro status_badge(status, label) -%}
+  <span class="badge {{ {'success': 'badge-success', 'failed': 'badge-danger', 'pending': 'badge-warning'}.get(status, 'badge-muted') }}">{{ label }}</span>
+{%- endmacro %}
+{% macro mode_badge(mode) -%}
+  <span class="badge {{ 'badge-mode-demo' if mode == 'DEMO' else 'badge-mode-real' }}">{{ mode }}</span>
+{%- endmacro %}
+
+{% block content %}
+<section class="wl-hero" aria-label="Credit balance">
+  <div>
+    <div class="wl-hero-label">Available credits</div>
+    <div class="wl-hero-balance" id="walletBalance">{{ '{:,}'.format(totals.available) }}<small>credits</small></div>
+    <div class="wl-hero-note">Credits pay for Inspection, Engine, Studio and 360° tools.
+      <a href="{{ url_for('credits.history') }}" style="color:#F7E7CE">See rates &amp; full history</a></div>
+  </div>
+  <button type="button" class="wl-buy-btn" id="buyCreditsBtn"><i class="fas fa-bolt"></i> Buy Credits</button>
+</section>
+
+<div class="wl-stats">
+  <div class="stat-card"><div class="stat-icon"><i class="fas fa-coins"></i></div><div class="stat-info">
+    <div class="stat-value">{{ '{:,}'.format(totals.available) }}</div><div class="stat-label">Current available credits</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:#DCFCE7;color:#15803D"><i class="fas fa-cart-plus"></i></div><div class="stat-info">
+    <div class="stat-value">{{ '{:,}'.format(totals.purchased) }}</div><div class="stat-label">Total credits purchased</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:#FEE2E2;color:#B91C1C"><i class="fas fa-fire"></i></div><div class="stat-info">
+    <div class="stat-value">{{ '{:,}'.format(totals.used) }}</div><div class="stat-label">Total credits used</div></div></div>
+  <div class="stat-card"><div class="stat-icon" style="background:#E0E7FF;color:#3730A3"><i class="fas fa-battery-three-quarters"></i></div><div class="stat-info">
+    <div class="stat-value">{{ '{:,}'.format(totals.remaining) }}</div><div class="stat-label">Total credits remaining</div>
+    <div class="wl-stat-hint">{% if totals.reserved %}incl. {{ totals.reserved }} held for running operations{% else %}nothing on hold{% endif %}</div></div></div>
+</div>
+
+<div class="card mb-24" id="packages">
+  <div class="card-header">
+    <div class="card-title"><i class="fas fa-box-open" style="color:var(--gold-accent);margin-right:8px"></i>Credit packages</div>
+    {{ mode_badge(payment_mode) }}
+  </div>
+  <div class="card-body">
+    {% if payment_mode == 'DEMO' %}
+    <div class="wl-demo-banner" role="note">
+      <i class="fas fa-flask"></i>
+      <span><strong>Demo payment mode.</strong> No real money is charged. Credits are added to your account and every
+        payment and receipt is marked <strong>DEMO</strong>.</span>
+    </div>
+    {% endif %}
+    {% if packages %}
+    {% set best = namespace(id=None, rate=None) %}
+    {% if packages|length > 1 %}{% for p in packages %}{% set rate = p.price_paise / p.credits %}
+      {% if best.rate is none or rate < best.rate %}{% set best.id = p.id %}{% set best.rate = rate %}{% endif %}{% endfor %}{% endif %}
+    <div class="wl-packages">
+      {% for p in packages %}
+      {% set last = last_purchase.get(p.id) %}
+      <div class="wl-pkg{% if p.id == best.id %} wl-best{% endif %}" data-package-card="{{ p.id }}">
+        {% if p.id == best.id %}<span class="wl-ribbon">Best value</span>{% endif %}
+        <div class="wl-pkg-name">{{ p.name }}</div>
+        <div class="wl-pkg-credits">{{ '{:,}'.format(p.credits) }}<span>credits</span></div>
+        <div class="wl-pkg-price">{{ format_inr(p.price_paise) }}</div>
+        <div class="wl-pkg-rate">₹{{ '%.2f'|format(p.price_paise / p.credits / 100) }} per credit</div>
+        <div class="wl-pkg-desc">{{ p.description or '' }}</div>
+        <button type="button" class="btn btn-primary" data-buy-package="{{ p.id }}"
+                data-name="{{ p.name }}" data-credits="{{ p.credits }}" data-price="{{ format_inr(p.price_paise) }}">
+          <i class="fas fa-shopping-cart"></i> Buy {{ '{:,}'.format(p.credits) }} credits
+        </button>
+        <div class="wl-pkg-last">
+          {% if last %}
+            Last purchase: <b>{{ last.created_at.strftime('%d %b %Y') }}</b> · {{ status_badge(last.status, last.status_label) }}<br>
+            Transaction ID: <span class="wl-mono">{{ last.transaction_id or '—' }}</span>
+          {% else %}Payment status: not purchased yet{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="wl-empty"><i class="fas fa-box-open"></i>No credit packages are on sale right now. Please check back later.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" id="history">
+  <div class="card-header">
+    <div class="wl-tabs" role="tablist" aria-label="Wallet history">
+      <button class="wl-tab" role="tab" aria-selected="true" aria-controls="tab-purchases" id="t-purchases">Credit purchases <span class="wl-count">{{ purchases|length }}</span></button>
+      <button class="wl-tab" role="tab" aria-selected="false" aria-controls="tab-usage" id="t-usage">Credit usage <span class="wl-count">{{ ledger|length }}</span></button>
+      <button class="wl-tab" role="tab" aria-selected="false" aria-controls="tab-payments" id="t-payments">All payments <span class="wl-count">{{ payments|length }}</span></button>
+      <button class="wl-tab" role="tab" aria-selected="false" aria-controls="tab-receipts" id="t-receipts">Receipts <span class="wl-count">{{ receipt_totals }}</span></button>
+    </div>
+  </div>
+
+  <div class="wl-panel" role="tabpanel" id="tab-purchases" aria-labelledby="t-purchases">
+    {% if purchases %}
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Date</th><th>Package</th><th>Credits</th><th>Amount</th><th>Status</th><th>Mode</th><th>Transaction ID</th><th>Receipt</th></tr></thead>
+      <tbody>
+      {% for p in purchases %}
+        <tr>
+          <td>{{ p.date.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td><strong>{{ p.item_name }}</strong><br><small class="wl-mono" style="color:var(--text-muted)">{{ p.code }}</small></td>
+          <td>{{ '{:,}'.format(p.credits or 0) }}</td>
+          <td>{{ p.amount }}</td>
+          <td>{{ status_badge(p.status, p.status_label) }}{% if p.failure_reason and p.status != 'success' %}<br><small style="color:var(--text-muted)">{{ p.failure_reason }}</small>{% endif %}</td>
+          <td>{{ mode_badge(p.mode) }}</td>
+          <td class="wl-mono">{{ p.transaction_id or '—' }}</td>
+          <td>{% if p.receipt_number %}<a href="{{ url_for('dealer_receipts.view', number=p.receipt_number) }}" data-receipt-url="{{ url_for('dealer_receipts.view', number=p.receipt_number, format='json') }}" class="btn btn-sm btn-outline"><i class="fas fa-receipt"></i> View</a>{% else %}<span style="color:var(--text-muted)">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="wl-empty"><i class="fas fa-shopping-basket"></i>No credit purchases yet. Pick a package above to buy credits.</div>{% endif %}
+  </div>
+
+  <div class="wl-panel" role="tabpanel" id="tab-usage" aria-labelledby="t-usage" hidden>
+    {% if ledger %}
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Date</th><th>Transaction</th><th>Type</th><th>Added</th><th>Deducted</th><th>Balance before</th><th>Balance after</th><th>Reference</th></tr></thead>
+      <tbody>
+      {% for t in ledger %}
+        <tr>
+          <td>{{ t.created_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td><strong>{{ t.operation }}</strong>{% if t.files %} · {{ t.files }} file{{ 's' if t.files != 1 }}{% endif %}
+            <br><small style="color:var(--text-muted)">{{ t.module }}{% if t.note %} — {{ t.note }}{% endif %}</small></td>
+          <td>{{ t.type_label }}</td>
+          <td>{% if t.added %}<span class="wl-plus">+{{ '{:,}'.format(t.added) }}</span>{% else %}—{% endif %}</td>
+          <td>{% if t.deducted %}<span class="wl-minus">−{{ '{:,}'.format(t.deducted) }}</span>{% elif t.type == 'deduction' %}<small style="color:var(--text-muted)">{{ t.credits }} charged from hold</small>{% else %}—{% endif %}</td>
+          <td>{{ '{:,}'.format(t.balance_before) if t.balance_before is not none else '—' }}</td>
+          <td>{{ '{:,}'.format(t.balance_after) if t.balance_after is not none else '—' }}</td>
+          <td class="wl-mono">{{ t.reference or t.operation_id }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="wl-more"><a href="{{ url_for('credits.history') }}">Full credit history &rarr;</a></div>
+    {% else %}<div class="wl-empty"><i class="fas fa-history"></i>No credit activity yet.</div>{% endif %}
+  </div>
+
+  <div class="wl-panel" role="tabpanel" id="tab-payments" aria-labelledby="t-payments" hidden>
+    {% if payments %}
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Date</th><th>Payment</th><th>Type</th><th>Amount</th><th>Method</th><th>Status</th><th>Mode</th><th>Transaction ID</th><th>Receipt</th></tr></thead>
+      <tbody>
+      {% for p in payments %}
+        <tr>
+          <td>{{ p.date.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td><strong>{{ p.item_name }}</strong><br><small class="wl-mono" style="color:var(--text-muted)">{{ p.code }}</small></td>
+          <td>{{ p.type_label }}</td>
+          <td>{{ p.amount }}</td>
+          <td>{{ p.method }}</td>
+          <td>{{ status_badge(p.status, p.status_label) }}</td>
+          <td>{{ mode_badge(p.mode) }}</td>
+          <td class="wl-mono">{{ p.transaction_id or '—' }}</td>
+          <td>{% if p.receipt_number %}<a href="{{ url_for('dealer_receipts.view', number=p.receipt_number) }}" data-receipt-url="{{ url_for('dealer_receipts.view', number=p.receipt_number, format='json') }}" class="btn btn-sm btn-outline"><i class="fas fa-receipt"></i> View</a>{% else %}<span style="color:var(--text-muted)">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="wl-empty"><i class="fas fa-credit-card"></i>No payments yet.</div>{% endif %}
+  </div>
+
+  <div class="wl-panel" role="tabpanel" id="tab-receipts" aria-labelledby="t-receipts" hidden>
+    {% if receipts %}
+    <div class="table-wrapper"><table>
+      <thead><tr><th>Receipt number</th><th>Date</th><th>Purchase</th><th>Amount</th><th>Mode</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for r in receipts %}
+        <tr>
+          <td class="wl-mono"><strong>{{ r.receipt_number }}</strong></td>
+          <td>{{ r.payment_date.strftime('%d %b %Y, %I:%M %p') }}</td>
+          <td>{{ r.item_name }}{% if r.credits %}<br><small style="color:var(--text-muted)">{{ '{:,}'.format(r.credits) }} credits</small>{% endif %}</td>
+          <td>{{ format_inr(r.amount_paise) }}</td>
+          <td>{{ mode_badge(r.payment_mode) }}</td>
+          <td style="white-space:nowrap">
+            <a href="{{ url_for('dealer_receipts.view', number=r.receipt_number) }}" data-receipt-url="{{ url_for('dealer_receipts.view', number=r.receipt_number, format='json') }}" class="btn btn-sm btn-outline" title="View"><i class="fas fa-eye"></i></a>
+            <a href="{{ url_for('dealer_receipts.download', number=r.receipt_number) }}" class="btn btn-sm btn-outline" title="Download PDF"><i class="fas fa-download"></i></a>
+            <a href="{{ url_for('dealer_receipts.print_view', number=r.receipt_number, autoprint=1) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline" title="Print"><i class="fas fa-print"></i></a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="wl-more"><a href="{{ url_for('dealer_receipts.index') }}">All receipts &rarr;</a></div>
+    {% else %}<div class="wl-empty"><i class="fas fa-receipt"></i>No receipts yet. A receipt is created for every successful payment.</div>{% endif %}
+  </div>
+</div>
+
+{# ── Checkout popup (demo gateway; Razorpay Checkout once it is switched on) ── #}
+<div class="modal-overlay wl-checkout" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="checkoutTitle"><i class="fas fa-lock" style="margin-right:8px;color:var(--gold)"></i>Checkout</span>
+      <button type="button" class="modal-close" data-checkout-close aria-label="Cancel payment">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="coError" class="wl-co-error" role="alert" hidden></div>
+
+      <div data-step="review">
+        <div class="wl-co-amount">
+          <div class="wl-co-pkg" id="coPackage">—</div>
+          <div class="wl-co-price" id="coPrice">—</div>
+          <div class="wl-co-credits" id="coCredits">—</div>
+        </div>
+        <dl class="wl-co-rows">
+          <div><dt>Payment ID</dt><dd class="wl-mono" id="coCode">—</dd></div>
+          <div><dt>Payment method</dt><dd id="coMethod">—</dd></div>
+          <div><dt>Payment mode</dt><dd id="coMode">—</dd></div>
+        </dl>
+        <div class="wl-demo-banner" id="coDemoNote">
+          <i class="fas fa-flask"></i>
+          <span>This is a <strong>DEMO PAYMENT</strong>. No money is charged. Credits are added and a demo receipt is generated when it succeeds.</span>
+        </div>
+        <div class="wl-co-actions">
+          <button type="button" class="btn wl-btn-pay" id="coPay"><i class="fas fa-check-circle"></i> <span>Pay</span></button>
+          <button type="button" class="btn btn-outline" data-checkout-close>Cancel</button>
+          <button type="button" class="wl-btn-link" id="coFail" title="Test what happens when a payment is declined">Simulate a failed payment</button>
+        </div>
+      </div>
+
+      <div data-step="busy" hidden>
+        <div class="wl-co-state">
+          <div class="wl-co-icon wl-busy"><i class="fas fa-spinner fa-spin"></i></div>
+          <h4 id="coBusyText">Processing payment…</h4>
+          <p>Please don't close this window.</p>
+        </div>
+      </div>
+
+      <div data-step="failed" hidden>
+        <div class="wl-co-state">
+          <div class="wl-co-icon wl-fail"><i class="fas fa-times"></i></div>
+          <h4>Payment failed</h4>
+          <p id="coFailText">No credits were added and no receipt was generated.</p>
+          <p class="wl-mono" id="coFailRef" style="margin-top:6px"></p>
+        </div>
+        <div class="wl-co-actions">
+          <button type="button" class="btn btn-primary" id="coRetry"><i class="fas fa-redo"></i> Try again</button>
+          <button type="button" class="btn btn-outline" data-checkout-close>Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include 'payments/_receipt_modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  var CHECKOUT_URL = {{ url_for('wallet.checkout_start')|tojson }};
+  var modal = document.getElementById('checkoutModal');
+  var errorBox = document.getElementById('coError');
+  var current = null;          // the open checkout (server's payment JSON)
+  var lastPackageId = null;
+  var busy = false;
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify(body || {}) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok || j.success === false) {
+            var err = new Error(j.error || j.message || ('Server error (' + r.status + ')'));
+            if (j.redirect) err.redirect = j.redirect;
+            throw err;
+          }
+          return j;
+        });
+      });
+  }
+  function step(name) {
+    modal.querySelectorAll('[data-step]').forEach(function (el) { el.hidden = el.getAttribute('data-step') !== name; });
+  }
+  function showError(message) { errorBox.textContent = message || ''; errorBox.hidden = !message; }
+  function openModal() { modal.classList.add('open'); document.body.style.overflow = 'hidden'; }
+  function hideModal() { modal.classList.remove('open'); document.body.style.overflow = ''; }
+
+  function fill(p) {
+    current = p;
+    document.getElementById('coPackage').textContent = p.package;
+    document.getElementById('coPrice').textContent = p.amount;
+    document.getElementById('coCredits').textContent = Number(p.credits).toLocaleString('en-IN') + ' credits';
+    document.getElementById('coCode').textContent = p.code;
+    document.getElementById('coMethod').textContent = p.method;
+    document.getElementById('coMode').textContent = p.mode === 'DEMO' ? 'DEMO (no real money)' : 'REAL';
+    document.getElementById('coDemoNote').hidden = p.gateway !== 'demo';
+    document.getElementById('coFail').hidden = p.gateway !== 'demo';
+    document.querySelector('#coPay span').textContent = (p.gateway === 'demo' ? 'Pay ' + p.amount + ' (Demo)' : 'Pay ' + p.amount);
+  }
+
+  function start(packageId) {
+    lastPackageId = packageId;
+    showError('');
+    step('busy');
+    document.getElementById('coBusyText').textContent = 'Preparing your checkout…';
+    openModal();
+    post(CHECKOUT_URL, { package_id: packageId })
+      .then(function (j) { fill(j.payment); step('review'); document.getElementById('coPay').focus(); })
+      .catch(function (e) {
+        if (e.redirect) { location.href = e.redirect; return; }
+        step('review'); showError(e.message);
+        document.getElementById('coPay').disabled = true;
+      });
+  }
+
+  function succeeded(j) {
+    hideModal();
+    current = null;
+    if (window.creditsSetBalance) window.creditsSetBalance(j.balance);
+    CYReceipt.show(j.receipt, { onClose: function () { location.reload(); } });
+  }
+
+  function failed(j) {
+    step('failed');
+    document.getElementById('coFailText').textContent = j.message || 'No credits were added and no receipt was generated.';
+    document.getElementById('coFailRef').textContent = j.payment && j.payment.code ? 'Payment ID ' + j.payment.code : '';
+    current = null;
+  }
+
+  function payDemo(outcome) {
+    if (!current || busy) return;
+    busy = true;
+    showError('');
+    step('busy');
+    document.getElementById('coBusyText').textContent = outcome === 'success' ? 'Processing demo payment…' : 'Simulating a failed payment…';
+    post(current.urls.demo, { outcome: outcome })
+      .then(function (j) { if (j.status === 'success') succeeded(j); else failed(j); })
+      .catch(function (e) { step('review'); showError(e.message); })
+      .then(function () { busy = false; });
+  }
+
+  function loadRazorpay() {
+    if (window.Razorpay) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('Could not load the payment window. Check your connection.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function payRazorpay() {
+    var p = current;
+    loadRazorpay().then(function () {
+      hideModal();
+      var rzp = new window.Razorpay({
+        key: p.razorpay.key_id, order_id: p.razorpay.order_id, amount: p.razorpay.amount,
+        currency: p.razorpay.currency, name: 'Caryanams', description: p.razorpay.description,
+        prefill: p.razorpay.prefill,
+        handler: function (resp) {
+          openModal(); step('busy');
+          document.getElementById('coBusyText').textContent = 'Verifying payment…';
+          post(p.urls.verify, resp).then(succeeded).catch(function (e) { step('review'); showError(e.message); });
+        },
+        modal: { ondismiss: function () { post(p.urls.cancel).catch(function () {}); } }
+      });
+      rzp.on('payment.failed', function (resp) {
+        var reason = (resp && resp.error && resp.error.description) || 'Payment failed';
+        post(p.urls.failed, { reason: reason }).catch(function () {});
+        openModal(); failed({ message: reason + ' No credits were added.', payment: p });
+      });
+      rzp.open();
+    }).catch(function (e) { showError(e.message); });
+  }
+
+  function cancelAndClose() {
+    if (busy) return;
+    var open = current;
+    hideModal();
+    current = null;
+    if (open && open.status === 'pending') post(open.urls.cancel).catch(function () {});
+  }
+
+  document.addEventListener('click', function (e) {
+    var buy = e.target.closest('[data-buy-package]');
+    if (buy) { document.getElementById('coPay').disabled = false; start(buy.getAttribute('data-buy-package')); return; }
+    if (e.target.closest('[data-checkout-close]') || e.target === modal) cancelAndClose();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.classList.contains('open')) cancelAndClose();
+  });
+  document.getElementById('coPay').addEventListener('click', function () {
+    if (!current) return;
+    if (current.gateway === 'razorpay') payRazorpay(); else payDemo('success');
+  });
+  document.getElementById('coFail').addEventListener('click', function () { payDemo('failure'); });
+  document.getElementById('coRetry').addEventListener('click', function () {
+    document.getElementById('coPay').disabled = false;
+    if (lastPackageId) start(lastPackageId);
+  });
+
+  // BUY CREDITS: bring the packages into view and point at them.
+  document.getElementById('buyCreditsBtn').addEventListener('click', function () {
+    var section = document.getElementById('packages');
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    section.querySelectorAll('.wl-pkg').forEach(function (card) {
+      card.classList.remove('wl-flash'); void card.offsetWidth; card.classList.add('wl-flash');
+    });
+  });
+
+  // History tabs
+  var tabs = document.querySelectorAll('.wl-tab');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    });
+  });
+  if (location.hash === '#receipts') document.getElementById('t-receipts').click();
+  if (location.hash === '#buy') document.getElementById('buyCreditsBtn').click();
+})();
+</script>
+{% endblock %}
