@@ -173,6 +173,9 @@
       </dl>
 
       <div class="vd-actions">
+        {% if social_share_on %}
+        <a href="{{ url_for('social.share', vid=vehicle['id']) }}" class="btn btn-outline"><i class="fas fa-share-alt"></i> Share</a>
+        {% endif %}
         <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle['id']) }}" class="btn btn-primary">
           <i class="fas fa-edit"></i> Edit Vehicle
         </a>

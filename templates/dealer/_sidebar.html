@@ -128,6 +128,11 @@
         {% for item in cz.sidebar['items'] if item.visible %}
         {% if item.key == 'custom' %}{{ nav_custom(item) }}{% else %}{{ nav_items[item.key](item.label, item.icon) }}{% endif %}
         {% endfor %}
+        {% if social_share_on %}
+        <a href="{{ url_for('social.index') }}" class="nav-item {% if request.endpoint == 'social.index' %}active{% endif %}">
+          <i class="fas fa-share-alt"></i><span>Social Media</span>
+        </a>
+        {% endif %}
         <div class="nav-divider"></div>
         <a
           href="{{ url_for('dealer.subscription') }}"

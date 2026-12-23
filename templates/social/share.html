@@ -1,0 +1,283 @@
+{% extends "dealer/base.html" %}
+{% block title %}Share {{ details.title }} — Caryanams DMS{% endblock %}
+{% block page_title %}Share on Social Media{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/social.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="soc">
+  <div class="soc-share-top">
+    <a href="{{ url_for('dealer.inventory_detail', car_id=vehicle.id) }}" class="btn btn-sm btn-outline"><i class="fas fa-arrow-left"></i> Back to car</a>
+    <div class="soc-share-title">
+      <b>{{ details.title }}</b>
+      <span class="soc-meta">Car ID {{ vehicle.id }} · {{ details.status|title }}</span>
+    </div>
+    <a href="{{ url_for('social.index') }}" class="btn btn-sm btn-outline"><i class="fas fa-plug"></i> Manage accounts</a>
+  </div>
+
+  {% if details.status|lower == 'sold' %}
+  <div class="soc-note soc-note-warn"><i class="fas fa-circle-info"></i><div>This car is marked <b>Sold</b>. You can still share it, but buyers may call about it.</div></div>
+  {% endif %}
+  {% if not has_photo %}
+  <div class="soc-note soc-note-warn"><i class="fas fa-image"></i><div>This car has no photo yet, so a placeholder picture is used.
+    <a href="{{ url_for('dealer.edit_vehicle', vid=vehicle.id) }}">Add a photo</a> for a much better post.</div></div>
+  {% endif %}
+
+  <div class="soc-share-grid">
+    {# ── Preview ── #}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-eye" style="margin-right:8px;color:var(--gold-accent)"></i>Post preview</div>
+        <label class="soc-toggle"><input type="checkbox" id="socPrice" checked> Show price</label>
+      </div>
+      <div class="card-body">
+        <div class="soc-tabs" role="tablist">
+          {% for key, f in formats.items() %}
+          <button type="button" class="soc-tab {% if loop.first %}active{% endif %}" data-platform="{{ key }}" role="tab">
+            <i class="fab fa-{{ {'facebook': 'facebook-f', 'instagram': 'instagram', 'whatsapp': 'whatsapp'}[key] }}"></i> {{ PLATFORM_NAMES[key] }}
+          </button>
+          {% endfor %}
+        </div>
+        <div class="soc-preview">
+          <img id="socPreviewImg" alt="Post picture for {{ details.title }}"
+               src="{{ url_for('social.share_image', vid=vehicle.id, platform='facebook') }}?price=1">
+        </div>
+        <div class="soc-preview-foot">
+          <span class="soc-meta" id="socSize">{{ formats.facebook.label }}</span>
+          <a class="btn btn-sm btn-outline" id="socDownload" href="{{ url_for('social.share_image', vid=vehicle.id, platform='facebook') }}?price=1&download=1">
+            <i class="fas fa-download"></i> Download picture</a>
+        </div>
+      </div>
+    </div>
+
+    {# ── Compose & publish ── #}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-pen-nib" style="margin-right:8px;color:var(--gold-accent)"></i>Caption</div>
+        <button type="button" class="btn btn-sm btn-outline" id="socReset"><i class="fas fa-rotate-left"></i> Reset</button>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <textarea id="socCaption" rows="14" maxlength="5000">{{ caption_with_price }}</textarea>
+          <div class="soc-counter"><span id="socCount">0</span> characters · Instagram allows 2,200</div>
+        </div>
+
+        <div class="soc-section-label">Publish to</div>
+        <div class="soc-targets">
+          {% for key in ['facebook', 'instagram'] %}
+          {% set c = conns[key] %}
+          <label class="soc-target {% if c.state != 'connected' %}is-off{% endif %}">
+            <input type="checkbox" name="platform" value="{{ key }}" {% if c.state == 'connected' %}checked{% else %}disabled{% endif %}>
+            <span class="soc-logo soc-{{ 'fb' if key == 'facebook' else 'ig' }}"><i class="fab fa-{{ 'facebook-f' if key == 'facebook' else 'instagram' }}"></i></span>
+            <span class="soc-target-text">
+              <b>{{ PLATFORM_NAMES[key] }}</b>
+              {% if c.state == 'connected' %}
+                <span class="soc-meta">{{ ('@' ~ c.account.account_username) if c.account.account_username else c.account.account_name }}</span>
+                {% if key == 'instagram' and not instagram_public %}<span class="soc-meta soc-error">Needs a public https APP_URL</span>{% endif %}
+              {% elif c.state == 'linked' %}
+                <span class="soc-meta">{{ c.link.handle }} · use “Open my {{ PLATFORM_NAMES[key] }}” below</span>
+              {% else %}
+                <span class="soc-meta"><a href="{{ url_for('social.index') }}">{{ c.label }}</a></span>
+              {% endif %}
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+
+        <button type="button" class="btn btn-primary btn-lg soc-publish" id="socPublish">
+          <i class="fas fa-paper-plane"></i> Publish now
+        </button>
+        <div id="socResults" class="soc-results" aria-live="polite"></div>
+
+        <div class="soc-divider"><span>or post it yourself</span></div>
+        {% if links.facebook or links.instagram %}
+        <div class="soc-page-btns">
+          {% for key in ['facebook', 'instagram'] if links[key] %}
+          <button type="button" class="btn soc-page-btn soc-{{ 'fb' if key == 'facebook' else 'ig' }}"
+                  data-page="{{ key }}" data-url="{{ links[key].url }}" title="Open {{ links[key].handle }}">
+            <i class="fab fa-{{ 'facebook-f' if key == 'facebook' else 'instagram' }}"></i>
+            <span>Open my {{ PLATFORM_NAMES[key] }}</span>
+          </button>
+          {% endfor %}
+        </div>
+        <p class="soc-meta" style="margin:8px 0 14px">Downloads the picture in the right size, copies the caption and opens your page.
+          Create a post there, attach the picture and paste the caption.
+          {% if not (links.facebook and links.instagram) %}<a href="{{ url_for('social.index') }}">Add your {{ 'Instagram' if links.facebook else 'Facebook' }} page</a>{% endif %}</p>
+        {% else %}
+        <p class="soc-meta" style="margin:0 0 14px"><a href="{{ url_for('social.index') }}"><b>Add your Facebook / Instagram page</b></a>
+          to get a button here that opens it with the picture and caption ready.</p>
+        {% endif %}
+        <button type="button" class="btn soc-wa-btn" id="socWhatsApp">
+          <i class="fab fa-whatsapp"></i> Share on WhatsApp
+        </button>
+        <p class="soc-meta" style="margin-top:8px">Opens WhatsApp with the picture and caption ready. On a phone the picture is attached
+          automatically; on a computer it is downloaded so you can attach it.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-clock-rotate-left" style="margin-right:8px;color:var(--gold-accent)"></i>Shared before (this car)</div>
+    </div>
+    {% set rows = past %}
+    {% include 'social/_history_table.html' with context %}
+  </div>
+</div>
+
+<script>
+(function () {
+  var cfg = {
+    imageBase: {{ url_for('social.share_image', vid=vehicle.id, platform='__P__')|tojson }},
+    publishUrl: {{ url_for('social.publish', vid=vehicle.id)|tojson }},
+    waLogUrl: {{ url_for('social.whatsapp_log', vid=vehicle.id)|tojson }},
+    pageLogUrl: {{ url_for('social.page_share_log', vid=vehicle.id, platform='__P__')|tojson }},
+    csrf: {{ social_csrf()|tojson }},
+    captions: { yes: {{ caption_with_price|tojson }}, no: {{ caption_without_price|tojson }} },
+    labels: {{ formats|tojson }},
+    names: {{ PLATFORM_NAMES|tojson }}
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var caption = $('socCaption'), img = $('socPreviewImg'), results = $('socResults');
+  var current = 'facebook', showPrice = true, waFile = null;
+
+  function imageUrl(platform, download) {
+    return cfg.imageBase.replace('__P__', platform) + '?price=' + (showPrice ? 1 : 0) + (download ? '&download=1' : '');
+  }
+  function refreshPreview() {
+    img.src = imageUrl(current);
+    $('socDownload').href = imageUrl(current, true);
+    $('socSize').textContent = cfg.labels[current].label;
+  }
+  function count() {
+    var n = caption.value.length;
+    $('socCount').textContent = n.toLocaleString('en-IN');
+    $('socCount').parentNode.classList.toggle('is-over', n > 2200);
+  }
+  // The WhatsApp picture is fetched ahead, so the phone's share sheet can open straight from the click.
+  function prefetchWhatsApp() {
+    waFile = null;
+    fetch(imageUrl('whatsapp'), { credentials: 'same-origin' }).then(function (r) { return r.blob(); })
+      .then(function (b) { waFile = new File([b], 'car-post.jpg', { type: 'image/jpeg' }); }).catch(function () {});
+  }
+
+  document.querySelectorAll('.soc-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.soc-tab').forEach(function (t) { t.classList.remove('active'); });
+      tab.classList.add('active');
+      current = tab.getAttribute('data-platform');
+      refreshPreview();
+    });
+  });
+  $('socPrice').addEventListener('change', function () {
+    var before = showPrice ? cfg.captions.yes : cfg.captions.no;
+    showPrice = this.checked;
+    if (caption.value.trim() === before.trim()) {         // not edited: switch to the matching caption
+      caption.value = showPrice ? cfg.captions.yes : cfg.captions.no;
+      count();
+    }
+    refreshPreview();
+    prefetchWhatsApp();
+  });
+  $('socReset').addEventListener('click', function () {
+    caption.value = showPrice ? cfg.captions.yes : cfg.captions.no;
+    count();
+  });
+  caption.addEventListener('input', count);
+
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': cfg.csrf, 'X-Requested-With': 'fetch' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Unexpected answer from the server.' }; }); });
+  }
+  function line(ok, platform, message, link) {
+    var row = document.createElement('div');
+    row.className = 'soc-result ' + (ok ? 'is-ok' : 'is-bad');
+    var icon = document.createElement('i');
+    icon.className = 'fas ' + (ok ? 'fa-circle-check' : 'fa-circle-exclamation');
+    var text = document.createElement('span');
+    text.textContent = (platform ? cfg.names[platform] + ': ' : '') + message;
+    row.appendChild(icon); row.appendChild(text);
+    if (link) {
+      var a = document.createElement('a');
+      a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post';
+      row.appendChild(a);
+    }
+    results.appendChild(row);
+  }
+
+  $('socPublish').addEventListener('click', function () {
+    var platforms = Array.prototype.map.call(
+      document.querySelectorAll('input[name="platform"]:checked'), function (i) { return i.value; });
+    results.innerHTML = '';
+    if (!platforms.length) {
+      line(false, null, document.querySelector('.soc-page-btn')
+        ? 'Automatic publishing needs the Facebook login. Use the “Open my …” button below to post on your page.'
+        : 'Choose Facebook and/or Instagram (connect them on the Social Media page).');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Publishing… (Instagram can take up to 30 seconds)';
+    post(cfg.publishUrl, { platforms: platforms, caption: caption.value, show_price: showPrice })
+      .then(function (data) {
+        if (data.results) data.results.forEach(function (r) { line(r.ok, r.platform, r.message, r.permalink); });
+        else line(false, null, data.message || 'Publishing failed.');
+      })
+      .catch(function () { line(false, null, 'Could not reach the DMS. Check your connection and try again.'); })
+      .then(function () { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Publish now'; });
+  });
+
+  $('socWhatsApp').addEventListener('click', function () {
+    var text = caption.value;
+    var logged = function () { post(cfg.waLogUrl, { caption: text }); };
+    if (waFile && navigator.canShare && navigator.canShare({ files: [waFile] })) {
+      navigator.share({ files: [waFile], text: text }).then(function () {
+        logged(); line(true, 'whatsapp', 'Shared. Pick WhatsApp in the share menu if you have not.');
+      }).catch(function () { /* closed the share sheet: nothing shared */ });
+      return;
+    }
+    // Computer / browser without file sharing: download the picture, open WhatsApp with the caption.
+    var a = document.createElement('a');
+    a.href = imageUrl('whatsapp', true); a.download = 'car-post.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    logged();
+    line(true, 'whatsapp', 'WhatsApp opened with the caption. Attach the downloaded picture (car-post.jpg) before sending.');
+  });
+
+  // Own Facebook / Instagram page: download the picture, copy the caption, open the page.
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok ? Promise.resolve() : Promise.reject();
+  }
+  document.querySelectorAll('.soc-page-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var platform = btn.getAttribute('data-page'), text = caption.value;
+      window.open(btn.getAttribute('data-url'), '_blank', 'noopener');   // first, so pop-up blockers allow it
+      var a = document.createElement('a');
+      a.href = imageUrl(platform, true); a.download = 'car-post-' + platform + '.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+      copyText(text).then(function () {
+        line(true, platform, 'Your page opened. The picture (car-post-' + platform + '.jpg) is downloaded and the caption is copied: create a post, attach the picture and paste.');
+      }, function () {
+        line(true, platform, 'Your page opened and the picture is downloaded. Copy the caption from the box above and paste it in your post.');
+      });
+      post(cfg.pageLogUrl.replace('__P__', platform), { caption: text });
+    });
+  });
+
+  count();
+  prefetchWhatsApp();
+})();
+</script>
+{% endblock %}

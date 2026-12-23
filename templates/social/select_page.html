@@ -1,0 +1,36 @@
+{% extends "dealer/base.html" %}
+{% block title %}Choose Facebook Page — Caryanams DMS{% endblock %}
+{% block page_title %}Choose your Facebook Page{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/social.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="soc">
+  <div class="card" style="max-width:640px">
+    <div class="card-header">
+      <div class="card-title"><i class="fab fa-facebook" style="margin-right:8px;color:#1877f2"></i>Which Page should cars be posted to?</div>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('social.select_page') }}">
+        <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+        <div class="soc-pages">
+          {% for p in pages %}
+          <label class="soc-page-option">
+            <input type="radio" name="page_id" value="{{ p.id }}" {% if loop.first %}checked{% endif %}>
+            <span>
+              <b>{{ p.name }}</b>
+              <span class="soc-meta">{% if p.instagram %}<i class="fab fa-instagram"></i> Instagram @{{ p.instagram }} linked{% else %}No Instagram professional account linked{% endif %}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Use this Page</button>
+          <a href="{{ url_for('social.index') }}" class="btn btn-outline">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

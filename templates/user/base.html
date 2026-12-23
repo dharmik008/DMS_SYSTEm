@@ -123,6 +123,7 @@ document.addEventListener('click', function(e) {
 });
 </script>
 {% block extra_js %}{% endblock %}
+{% include 'chatbot/_widget.html' %}
 
 {% include '_success_popup.html' %}
 {% with login_messages = get_flashed_messages(with_categories=true) %}

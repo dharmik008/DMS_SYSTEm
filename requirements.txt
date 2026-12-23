@@ -67,3 +67,11 @@ pytesseract==0.3.13
 transformers>=4.40
 scipy>=1.10
 imageio-ffmpeg>=0.4.9
+
+# Social media token encryption
+cryptography>=42.0.0
+bcrypt>=4.1,<6
+PyJWT>=2.8,<3
+regex>=2024.5.15
+
+Flask-Compress>=1.15,<2

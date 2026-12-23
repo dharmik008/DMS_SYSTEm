@@ -153,6 +153,9 @@
       </div>
       {% endif %}
       <div class="vehicle-actions">
+        {% if social_share_on %}
+        <a href="{{ url_for('social.share', vid=v['id']) }}" class="btn btn-sm btn-outline" title="Share vehicle"><i class="fas fa-share-alt"></i></a>
+        {% endif %}
         <a href="{{ url_for('dealer.inventory_detail', car_id=v['id']) }}" class="btn btn-sm btn-outline" style="justify-content:center" title="View full details"><i class="fas fa-eye"></i></a>
         <a href="{{ url_for('dealer.edit_vehicle', vid=v['id']) }}" class="btn btn-sm btn-primary" style="flex:1;justify-content:center"><i class="fas fa-edit"></i> Edit</a>
         <form method="POST" action="{{ url_for('dealer.delete_vehicle', vid=v['id']) }}" id="del_v_{{ v['id'] }}" style="flex:0">

@@ -1,0 +1,4199 @@
+{
+ "digest": "63758d396895",
+ "endpoints": {
+  "account_receipts.download": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/account/receipts/<number>/download"
+   ]
+  },
+  "account_receipts.index": {
+   "decorators": [],
+   "fields": [
+    "q"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/account/receipts/"
+   ]
+  },
+  "account_receipts.print_view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/account/receipts/<number>/print"
+   ]
+  },
+  "account_receipts.view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/account/receipts/<number>"
+   ]
+  },
+  "admin.activity": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [
+    "date",
+    "module",
+    "search"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/activity"
+   ]
+  },
+  "admin.activity_export": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/activity/export"
+   ]
+  },
+  "admin.add_dealer": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [
+    "address",
+    "city",
+    "contact",
+    "dealer_name",
+    "email",
+    "notes",
+    "owner_name",
+    "reg_no",
+    "state",
+    "status"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/dealers/add"
+   ]
+  },
+  "admin.add_lead": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [
+    "agent_id",
+    "budget",
+    "customer_city",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "dealer_id",
+    "notes",
+    "source",
+    "stage",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/add"
+   ]
+  },
+  "admin.add_sub_admin": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [
+    "email",
+    "name",
+    "password",
+    "permissions",
+    "phone",
+    "username"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/sub-admins/add"
+   ]
+  },
+  "admin.add_vehicle": {
+   "decorators": [
+    "require_permission('vehicles')"
+   ],
+   "fields": [
+    "accident_history",
+    "body_panel_status",
+    "brand",
+    "color",
+    "dealer_id",
+    "description",
+    "fuel",
+    "images",
+    "keys_available",
+    "km",
+    "loan_status",
+    "major_issues",
+    "model",
+    "ownerCount",
+    "price",
+    "rc_service_records",
+    "reg_number",
+    "transmission",
+    "uploadedByRole",
+    "variant",
+    "year"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/vehicles/add"
+   ]
+  },
+  "admin.all_dealers": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/dealers"
+   ]
+  },
+  "admin.all_inquiries": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/inquiries"
+   ]
+  },
+  "admin.all_leads": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [
+    "assignment",
+    "dealer_id",
+    "search",
+    "stage",
+    "vehicle"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/leads"
+   ]
+  },
+  "admin.all_sales": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/sales"
+   ]
+  },
+  "admin.all_vehicles": {
+   "decorators": [
+    "require_permission('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/vehicles"
+   ]
+  },
+  "admin.api_activity_poll": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/activity-poll"
+   ]
+  },
+  "admin.api_approve_kyc": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/approve"
+   ]
+  },
+  "admin.api_delete_kyc_review": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "DELETE"
+   ],
+   "rules": [
+    "/admin/api/kyc/reviews/<int:review_id>"
+   ]
+  },
+  "admin.api_delete_vehicle_image": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/delete"
+   ]
+  },
+  "admin.api_kyc_reviews": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/reviews"
+   ]
+  },
+  "admin.api_reject_kyc": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/reject"
+   ]
+  },
+  "admin.api_reorder_vehicle_images": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/reorder"
+   ]
+  },
+  "admin.api_reset_kyc": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/reset"
+   ]
+  },
+  "admin.api_set_primary_vehicle_image": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/set-primary"
+   ]
+  },
+  "admin.api_upload_vehicle_images": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/images/upload"
+   ]
+  },
+  "admin.api_vehicle_apply_plate": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/apply-plate"
+   ]
+  },
+  "admin.api_vehicle_blur_bg": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/blur-bg"
+   ]
+  },
+  "admin.api_vehicle_detect_plate": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/detect-plate"
+   ]
+  },
+  "admin.api_vehicle_save_processed": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/images/<int:image_id>/save-processed"
+   ]
+  },
+  "admin.api_visitor_poll": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/visitor-poll"
+   ]
+  },
+  "admin.approve_kyc": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/approve-kyc"
+   ]
+  },
+  "admin.approve_vehicle": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/approve"
+   ]
+  },
+  "admin.assign_imported_lead": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/imported/<int:lead_id>/assign"
+   ]
+  },
+  "admin.assign_lead": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/leads/<int:lead_id>/assign"
+   ]
+  },
+  "admin.bulk_assign_imported_leads": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/imported/bulk-assign"
+   ]
+  },
+  "admin.bulk_assign_leads_to_dealer": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/leads/bulk-assign-dealer"
+   ]
+  },
+  "admin.cds_audit": {
+   "decorators": [
+    "require_permission('documents')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/document-storage/<int:record_id>/audit"
+   ]
+  },
+  "admin.cds_delete_doc": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/document-storage/<int:record_id>/delete"
+   ]
+  },
+  "admin.cds_download": {
+   "decorators": [
+    "require_permission('documents')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/document-storage/<int:record_id>/download"
+   ]
+  },
+  "admin.cds_reassign_doc": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/document-storage/<int:record_id>/reassign"
+   ]
+  },
+  "admin.cds_soft_delete_doc": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/document-storage/<int:record_id>/soft-delete"
+   ]
+  },
+  "admin.cds_upload_doc": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/document-storage/upload"
+   ]
+  },
+  "admin.change_password": {
+   "decorators": [
+    "require_permission_api('settings')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/settings/change-password"
+   ]
+  },
+  "admin.chart_data": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/chart-data"
+   ]
+  },
+  "admin.convert_user_to_lead": {
+   "decorators": [
+    "require_permission_api('users')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/users/<int:user_id>/convert-to-lead"
+   ]
+  },
+  "admin.dashboard": {
+   "decorators": [
+    "admin_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/"
+   ]
+  },
+  "admin.dealer_requests": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/dealer-requests"
+   ]
+  },
+  "admin.delete_dealer": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/delete"
+   ]
+  },
+  "admin.delete_imported_lead": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/imported/<int:lead_id>/delete"
+   ]
+  },
+  "admin.delete_lead": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/leads/<int:lead_id>/delete"
+   ]
+  },
+  "admin.delete_sub_admin": {
+   "decorators": [
+    "super_admin_only_api"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/sub-admins/<int:sa_id>/delete"
+   ]
+  },
+  "admin.delete_user": {
+   "decorators": [
+    "require_permission_api('users')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/users/<int:user_id>/delete"
+   ]
+  },
+  "admin.delete_vehicle": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/delete"
+   ]
+  },
+  "admin.document_storage": {
+   "decorators": [
+    "require_permission('documents')"
+   ],
+   "fields": [
+    "dealer_id",
+    "document_type",
+    "file",
+    "module",
+    "module_name",
+    "new_dealer_id",
+    "note",
+    "notes",
+    "q",
+    "status"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/document-storage"
+   ]
+  },
+  "admin.edit_dealer": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [
+    "address",
+    "city",
+    "contact",
+    "dealer_name",
+    "email",
+    "owner_name",
+    "state",
+    "status"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/dealers/<int:dealer_id>/edit"
+   ]
+  },
+  "admin.edit_lead": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [
+    "agent_id",
+    "budget",
+    "customer_city",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "notes",
+    "source",
+    "stage",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/<int:lead_id>/edit"
+   ]
+  },
+  "admin.edit_sub_admin": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [
+    "email",
+    "name",
+    "password",
+    "permissions",
+    "phone"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/sub-admins/<int:sa_id>/edit"
+   ]
+  },
+  "admin.edit_vehicle": {
+   "decorators": [
+    "require_permission('vehicles')"
+   ],
+   "fields": [
+    "accident_history",
+    "approval_status",
+    "body_panel_status",
+    "brand",
+    "color",
+    "description",
+    "fuel_type",
+    "keys_available",
+    "loan_status",
+    "major_issues",
+    "mileage",
+    "model",
+    "price",
+    "rc_service_records",
+    "reg_number",
+    "year"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/vehicles/<int:vehicle_id>/edit"
+   ]
+  },
+  "admin.feature_vehicle": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/feature"
+   ]
+  },
+  "admin.generate_report": {
+   "decorators": [
+    "require_permission_api('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/reports/generate"
+   ]
+  },
+  "admin.import_leads": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/import"
+   ]
+  },
+  "admin.imported_lead_history": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/leads/imported/<int:lead_id>/history"
+   ]
+  },
+  "admin.imported_leads_list": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [
+    "date_from",
+    "date_to",
+    "dealer_id",
+    "import_id",
+    "search",
+    "status"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/leads/imported"
+   ]
+  },
+  "admin.kyc_delete_image": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/<int:dealer_id>/delete-image"
+   ]
+  },
+  "admin.kyc_detail": {
+   "decorators": [
+    "require_permission('kyc')"
+   ],
+   "fields": [
+    "docSelectorRadio"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/<int:dealer_id>"
+   ]
+  },
+  "admin.kyc_doc_approve": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/doc-approve"
+   ]
+  },
+  "admin.kyc_doc_reject": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/kyc/<int:dealer_id>/doc-reject"
+   ]
+  },
+  "admin.kyc_list": {
+   "decorators": [
+    "require_permission('kyc')"
+   ],
+   "fields": [
+    "rejectDocType"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc"
+   ]
+  },
+  "admin.kyc_upload_docs": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/<int:dealer_id>/upload"
+   ]
+  },
+  "admin.kyc_upload_image": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/<int:dealer_id>/upload-image"
+   ]
+  },
+  "admin.lead_import_page": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [
+    "file"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/import-file"
+   ]
+  },
+  "admin.lead_import_stats": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/api/leads/import-stats"
+   ]
+  },
+  "admin.login": {
+   "decorators": [],
+   "fields": [
+    "password",
+    "username"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/login"
+   ]
+  },
+  "admin.logout": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/logout"
+   ]
+  },
+  "admin.notifications": {
+   "decorators": [
+    "admin_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/notifications"
+   ]
+  },
+  "admin.payment_invoice": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payments/<source>/<int:record_id>/invoice"
+   ]
+  },
+  "admin.payments": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payments"
+   ]
+  },
+  "admin.reject_kyc": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/reject-kyc"
+   ]
+  },
+  "admin.reject_vehicle": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/reject"
+   ]
+  },
+  "admin.reports": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/reports"
+   ]
+  },
+  "admin.save_settings": {
+   "decorators": [
+    "require_permission('settings')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/settings/save"
+   ]
+  },
+  "admin.set_dealer_status": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/set-status"
+   ]
+  },
+  "admin.set_vehicle_approval": {
+   "decorators": [
+    "require_permission_api('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/vehicles/<int:vehicle_id>/set-approval"
+   ]
+  },
+  "admin.settings": {
+   "decorators": [
+    "require_permission('settings')"
+   ],
+   "fields": [
+    "drp_mode"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/settings"
+   ]
+  },
+  "admin.sub_admin_login": {
+   "decorators": [],
+   "fields": [
+    "password",
+    "username"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/admin/sub-admin-login"
+   ]
+  },
+  "admin.sub_admins": {
+   "decorators": [
+    "super_admin_only"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/sub-admins"
+   ]
+  },
+  "admin.toggle_dealer_status": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/toggle-status"
+   ]
+  },
+  "admin.toggle_sub_admin": {
+   "decorators": [
+    "super_admin_only_api"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/sub-admins/<int:sa_id>/toggle"
+   ]
+  },
+  "admin.toggle_user_status": {
+   "decorators": [
+    "require_permission_api('users')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/users/<int:user_id>/toggle-status"
+   ]
+  },
+  "admin.update_dealer_subscription": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/dealers/<int:dealer_id>/update-subscription"
+   ]
+  },
+  "admin.update_dealer_subscription_form": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/dealers/<int:dealer_id>/update-subscription"
+   ]
+  },
+  "admin.update_imported_lead_status": {
+   "decorators": [
+    "admin_api_login_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/imported/<int:lead_id>/status"
+   ]
+  },
+  "admin.update_lead_stage": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/api/leads/<int:lead_id>/update-stage"
+   ]
+  },
+  "admin.vehicle_images": {
+   "decorators": [
+    "require_permission('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/vehicles/<int:vehicle_id>/images"
+   ]
+  },
+  "admin.view_dealer": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [
+    "days",
+    "plan"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/dealers/<int:dealer_id>"
+   ]
+  },
+  "admin.view_lead": {
+   "decorators": [
+    "require_permission('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/leads/<int:lead_id>"
+   ]
+  },
+  "admin.view_vehicle": {
+   "decorators": [
+    "require_permission('vehicles')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/vehicles/<int:vehicle_id>"
+   ]
+  },
+  "admin.visitor_logs": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [
+    "date",
+    "device",
+    "search"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/visitor-logs"
+   ]
+  },
+  "admin_credits.accounts": {
+   "decorators": [
+    "require_permission('dealers')"
+   ],
+   "fields": [
+    "role",
+    "search"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/credits/"
+   ]
+  },
+  "admin_credits.adjust": {
+   "decorators": [
+    "require_permission_api('dealers')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/credits/adjust"
+   ]
+  },
+  "admin_credits.transactions": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [
+    "from",
+    "module",
+    "search",
+    "to",
+    "type"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/credits/transactions"
+   ]
+  },
+  "admin_detection_reports.dashboard": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [
+    "from",
+    "payment",
+    "search",
+    "status",
+    "to"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/detection-reports/"
+   ]
+  },
+  "admin_detection_reports.decide_regeneration": {
+   "decorators": [
+    "require_permission_api('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/detection-reports/regenerations/<int:request_id>/<decision>"
+   ]
+  },
+  "admin_detection_reports.detail": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/detection-reports/<int:report_id>"
+   ]
+  },
+  "admin_detection_reports.history": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [
+    "action",
+    "from",
+    "search",
+    "to"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/detection-reports/history"
+   ]
+  },
+  "admin_detection_reports.image": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/detection-reports/<int:report_id>/images/<int:image_id>"
+   ]
+  },
+  "admin_detection_reports.pdf": {
+   "decorators": [
+    "require_permission('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/detection-reports/<int:report_id>/pdf"
+   ]
+  },
+  "admin_detection_reports.save_pricing": {
+   "decorators": [
+    "require_permission_api('settings')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/detection-reports/pricing"
+   ]
+  },
+  "admin_detection_reports.set_access_type": {
+   "decorators": [
+    "require_permission_api('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/detection-reports/<int:report_id>/access-type"
+   ]
+  },
+  "admin_payments.audit_log": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/audit"
+   ]
+  },
+  "admin_payments.customer": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/customers/<int:user_id>"
+   ]
+  },
+  "admin_payments.overview": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/"
+   ]
+  },
+  "admin_payments.package_action": {
+   "decorators": [
+    "require_permission_api(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/payment-management/packages/<int:package_id>/<action>"
+   ]
+  },
+  "admin_payments.package_create": {
+   "decorators": [
+    "require_permission_api(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/payment-management/packages"
+   ]
+  },
+  "admin_payments.package_update": {
+   "decorators": [
+    "require_permission_api(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/payment-management/packages/<int:package_id>"
+   ]
+  },
+  "admin_payments.packages_page": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/packages"
+   ]
+  },
+  "admin_payments.receipt_download": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/receipts/<number>/download"
+   ]
+  },
+  "admin_payments.receipt_print": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/receipts/<number>/print"
+   ]
+  },
+  "admin_payments.receipt_view": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/receipts/<number>"
+   ]
+  },
+  "admin_payments.receipts_check": {
+   "decorators": [
+    "require_permission_api(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/payment-management/receipts/check"
+   ]
+  },
+  "admin_payments.receipts_list": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/receipts"
+   ]
+  },
+  "admin_payments.transaction_detail": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/transactions/<int:payment_id>"
+   ]
+  },
+  "admin_payments.transactions": {
+   "decorators": [
+    "require_permission(PERMISSION)"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/payment-management/transactions"
+   ]
+  },
+  "assistant.admin_ask": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/assistant/api/ask"
+   ]
+  },
+  "assistant.dealer_ask": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/assistant/api/ask"
+   ]
+  },
+  "assistant.dealer_confirm": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/assistant/api/confirm"
+   ]
+  },
+  "auth.dealer_login": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/auth/dealer-login/<website_name>"
+   ]
+  },
+  "auth.dealer_register": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/auth/dealer-register/<website_name>"
+   ]
+  },
+  "auth.forgot_password": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/auth/forgot-password"
+   ]
+  },
+  "auth.forgot_password_reset": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/auth/api/forgot-password/reset"
+   ]
+  },
+  "auth.forgot_password_verify": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/auth/api/forgot-password/verify"
+   ]
+  },
+  "auth.login": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/auth/login"
+   ]
+  },
+  "auth.logout": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/auth/logout"
+   ]
+  },
+  "auth.register": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/auth/register"
+   ]
+  },
+  "auth.role_select": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/auth/role-select"
+   ]
+  },
+  "background.apply_bg_route": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.apply_bg"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/apply-bg/<image_id>"
+   ]
+  },
+  "background.apply_to_all": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.apply_to_all"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/apply-to-all"
+   ]
+  },
+  "background.background_removal": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/"
+   ]
+  },
+  "background.blur_360_frame": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.blur_360"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/blur-360/<image_id>"
+   ]
+  },
+  "background.car_360_view": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/car-360/<image_id>"
+   ]
+  },
+  "background.credit_logs": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/credit-logs"
+   ]
+  },
+  "background.delete_gallery": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "DELETE"
+   ],
+   "rules": [
+    "/studio/api/gallery/<image_id>"
+   ]
+  },
+  "background.direct_upload_no_bg": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/upload"
+   ]
+  },
+  "background.download_image": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/download/<image_id>"
+   ]
+  },
+  "background.get_gallery": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/gallery"
+   ]
+  },
+  "background.mask_editor_load": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/mask-editor/load-vehicle-image/<int:vi_id>"
+   ]
+  },
+  "background.mask_editor_save_back": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/mask-editor/save-back"
+   ]
+  },
+  "background.mask_editor_upload": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/mask-editor/upload-for-edit"
+   ]
+  },
+  "background.remove_bg_batch": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.remove_bg_batch"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/remove-bg-batch"
+   ]
+  },
+  "background.remove_bg_route": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.remove_bg"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/remove-bg/<image_id>"
+   ]
+  },
+  "background.resize_route": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/resize/<image_id>"
+   ]
+  },
+  "background.save_360_to_vehicle": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/save-360-to-vehicle"
+   ]
+  },
+  "background.save_gallery": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/save-gallery"
+   ]
+  },
+  "background.save_to_inventory": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/save-to-inventory"
+   ]
+  },
+  "background.static_bg_thumb": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/static-bg-thumb"
+   ]
+  },
+  "background.studio_detect_plate": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/detect-plate/<studio_id>"
+   ]
+  },
+  "background.studio_download_inline": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/download-inline-studio/<studio_id>"
+   ]
+  },
+  "background.studio_process_car": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.process_car"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/process-car/<studio_id>"
+   ]
+  },
+  "background.upload_360_video": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.spin_video"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/upload-360-video"
+   ]
+  },
+  "background.upload_bg_image": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/upload-bg-image"
+   ]
+  },
+  "background.vehicle_flow": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/studio/api/vehicle-flow/<int:vehicle_id>"
+   ]
+  },
+  "background.vehicle_flow_finish": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/vehicle-flow/<int:vehicle_id>/finish"
+   ]
+  },
+  "background.vehicle_flow_spin_video": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')",
+    "studio_credits.vehicle_spin_video"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/vehicle-flow/<int:vehicle_id>/spin-video"
+   ]
+  },
+  "background.watermark_route": {
+   "decorators": [
+    "_studio_dealer_required",
+    "feature_required('studio')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/studio/api/watermark/<image_id>"
+   ]
+  },
+  "chatbot.admin.create_knowledge": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/chatbot/api/admin/knowledge"
+   ]
+  },
+  "chatbot.admin.delete_knowledge": {
+   "decorators": [
+    "require_role('admin')"
+   ],
+   "fields": [],
+   "methods": [
+    "DELETE"
+   ],
+   "rules": [
+    "/chatbot/api/admin/knowledge/<article_id>"
+   ]
+  },
+  "chatbot.admin.export_leads": {
+   "decorators": [
+    "require_role('admin')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/leads/export"
+   ]
+  },
+  "chatbot.admin.get_conversation": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/conversations/<conversation_id>"
+   ]
+  },
+  "chatbot.admin.get_lead": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/leads/<lead_id>"
+   ]
+  },
+  "chatbot.admin.list_conversations": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/conversations"
+   ]
+  },
+  "chatbot.admin.list_knowledge": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/knowledge"
+   ]
+  },
+  "chatbot.admin.list_leads": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/leads"
+   ]
+  },
+  "chatbot.admin.login": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/chatbot/api/admin/auth/login"
+   ]
+  },
+  "chatbot.admin.me": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/auth/me"
+   ]
+  },
+  "chatbot.admin.meta": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/meta"
+   ]
+  },
+  "chatbot.admin.stats": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/admin/stats"
+   ]
+  },
+  "chatbot.admin.test_knowledge": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/chatbot/api/admin/knowledge/test"
+   ]
+  },
+  "chatbot.admin.update_knowledge": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "PUT"
+   ],
+   "rules": [
+    "/chatbot/api/admin/knowledge/<article_id>"
+   ]
+  },
+  "chatbot.admin.update_lead": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "PATCH"
+   ],
+   "rules": [
+    "/chatbot/api/admin/leads/<lead_id>"
+   ]
+  },
+  "chatbot.chat.send_message": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/chatbot/api/chat/message"
+   ]
+  },
+  "chatbot.chat.start_session": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/chatbot/api/chat/session"
+   ]
+  },
+  "chatbot.chat.widget_config": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/chat/config"
+   ]
+  },
+  "chatbot.health": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/chatbot/api/health"
+   ]
+  },
+  "credits.balance_json": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/credits/balance"
+   ]
+  },
+  "credits.history": {
+   "decorators": [],
+   "fields": [
+    "module"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/credits/"
+   ]
+  },
+  "customization.admin_action": {
+   "decorators": [
+    "require_permission_api('customization')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/dealers/<int:dealer_id>/customize/<action>"
+   ]
+  },
+  "customization.admin_editor": {
+   "decorators": [
+    "require_permission('customization')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/dealers/<int:dealer_id>/customize"
+   ]
+  },
+  "customization.admin_list": {
+   "decorators": [
+    "require_permission('customization')"
+   ],
+   "fields": [
+    "website_name"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/customization"
+   ]
+  },
+  "customization.admin_set_website_name": {
+   "decorators": [
+    "require_permission('customization')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/customization/<int:dealer_id>/website-name"
+   ]
+  },
+  "customization.admin_switch_to_pro": {
+   "decorators": [
+    "require_permission('customization')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/customization/<int:dealer_id>/pro"
+   ]
+  },
+  "customization.sidebar_preview": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/customize/preview/sidebar"
+   ]
+  },
+  "dealer.activate_subscription": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/subscription/activate"
+   ]
+  },
+  "dealer.add_agent": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required",
+    "quota_required('agents')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/agents/add"
+   ]
+  },
+  "dealer.add_deal": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "asking_price",
+    "booking_amount",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "document_status",
+    "final_price",
+    "notes",
+    "status",
+    "status_note",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/deals/add"
+   ]
+  },
+  "dealer.add_expense": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>/expenses"
+   ]
+  },
+  "dealer.add_lead": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "agent_id",
+    "budget",
+    "customer_city",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "follow_up_date",
+    "notes",
+    "source",
+    "stage",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/leads/add"
+   ]
+  },
+  "dealer.add_vehicle": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required",
+    "quota_required('vehicles')"
+   ],
+   "fields": [
+    "color",
+    "extra_images",
+    "featured",
+    "fuel_type",
+    "image",
+    "insurance_valid_till",
+    "make",
+    "mileage",
+    "model",
+    "negotiable",
+    "price",
+    "purchase_price",
+    "registration_number",
+    "seller_address",
+    "seller_city",
+    "seller_email",
+    "seller_name",
+    "seller_phone",
+    "spin_video",
+    "status",
+    "transmission",
+    "variant",
+    "year"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/add"
+   ]
+  },
+  "dealer.agents": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "email",
+    "name",
+    "phone",
+    "status"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/agents"
+   ]
+  },
+  "dealer.attach_unlinked_document": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/documents/<int:docid>/attach"
+   ]
+  },
+  "dealer.dashboard": {
+   "decorators": [
+    "dealer_required",
+    "subscription_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/dashboard"
+   ]
+  },
+  "dealer.deals": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/deals"
+   ]
+  },
+  "dealer.delete_agent": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/agents/delete/<int:agent_id>"
+   ]
+  },
+  "dealer.delete_expense": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>/expenses/<int:exp_id>/delete"
+   ]
+  },
+  "dealer.delete_lead": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/leads/delete/<int:lid>"
+   ]
+  },
+  "dealer.delete_unlinked_document": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/documents/<int:docid>/delete"
+   ]
+  },
+  "dealer.delete_vehicle": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/delete/<int:vid>"
+   ]
+  },
+  "dealer.delete_vehicle_image": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/delete-image"
+   ]
+  },
+  "dealer.document_file": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/documents/<int:docid>/file"
+   ]
+  },
+  "dealer.edit_agent": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/agents/edit/<int:agent_id>"
+   ]
+  },
+  "dealer.edit_deal": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "asking_price",
+    "booking_amount",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "document_status",
+    "final_price",
+    "notes",
+    "status",
+    "status_note",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/deals/edit/<int:did_>"
+   ]
+  },
+  "dealer.edit_expense": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>/expenses/<int:exp_id>"
+   ]
+  },
+  "dealer.edit_lead": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "agent_id",
+    "budget",
+    "customer_city",
+    "customer_email",
+    "customer_name",
+    "customer_phone",
+    "follow_up_date",
+    "notes",
+    "source",
+    "stage",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/leads/edit/<int:lid>"
+   ]
+  },
+  "dealer.edit_vehicle": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "color",
+    "extra_images",
+    "featured",
+    "fuel_type",
+    "image",
+    "insurance_valid_till",
+    "make",
+    "mileage",
+    "model",
+    "negotiable",
+    "price",
+    "purchase_price",
+    "registration_number",
+    "seller_address",
+    "seller_city",
+    "seller_email",
+    "seller_name",
+    "seller_phone",
+    "spin_video",
+    "status",
+    "transmission",
+    "variant",
+    "year"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/edit/<int:vid>"
+   ]
+  },
+  "dealer.finance": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required",
+    "feature_required('finance')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/finance"
+   ]
+  },
+  "dealer.get_vehicle_profit": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>/profit"
+   ]
+  },
+  "dealer.inquiries": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inquiries/respond/<int:iid>",
+    "/dealer/inquiries"
+   ]
+  },
+  "dealer.inventory": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "aging",
+    "fuel",
+    "search",
+    "status",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/inventory"
+   ]
+  },
+  "dealer.inventory_alerts_api": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/api/inventory-alerts"
+   ]
+  },
+  "dealer.inventory_detail": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>"
+   ]
+  },
+  "dealer.inventory_spin360": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:car_id>/360"
+   ]
+  },
+  "dealer.invoice": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/deals/invoice/<int:did_>"
+   ]
+  },
+  "dealer.kyc_submit": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/kyc/submit"
+   ]
+  },
+  "dealer.kyc_upload": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/kyc"
+   ]
+  },
+  "dealer.leads": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [
+    "search"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/leads"
+   ]
+  },
+  "dealer.mark_notifications_read": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/api/notifications/mark-read"
+   ]
+  },
+  "dealer.my_account": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [
+    "code",
+    "name",
+    "new_phone"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/my-account"
+   ]
+  },
+  "dealer.replace_vehicle_image": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/replace-image"
+   ]
+  },
+  "dealer.reports": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required",
+    "feature_required('reports')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/reports"
+   ]
+  },
+  "dealer.set_primary_image": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/set-primary-image"
+   ]
+  },
+  "dealer.subscription": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/subscription"
+   ]
+  },
+  "dealer.subscription_status": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/subscription/status"
+   ]
+  },
+  "dealer.update_agent_status": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/agents/update-status/<int:agent_id>"
+   ]
+  },
+  "dealer.update_deal_document_status": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/deals/<int:did_>/document-status"
+   ]
+  },
+  "dealer.update_deal_status": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/deals/<int:did_>/status"
+   ]
+  },
+  "dealer.update_lead_stage": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/leads/<int:lid>/stage"
+   ]
+  },
+  "dealer.update_vehicle_status": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/<int:vid>/status"
+   ]
+  },
+  "dealer.upload_vehicle_images": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/inventory/upload-images"
+   ]
+  },
+  "dealer.vehicle_contacts_api": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/api/vehicle/<int:vehicle_id>/contacts"
+   ]
+  },
+  "dealer.website_settings": {
+   "decorators": [
+    "dealer_required",
+    "kyc_required",
+    "feature_required('mini_website')"
+   ],
+   "fields": [
+    "address",
+    "business_hours",
+    "google_maps_url",
+    "website_logo",
+    "website_name",
+    "whatsapp_number",
+    "years_in_business"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/website-settings"
+   ]
+  },
+  "dealer_receipts.download": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/receipts/<number>/download"
+   ]
+  },
+  "dealer_receipts.index": {
+   "decorators": [],
+   "fields": [
+    "q"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/receipts/"
+   ]
+  },
+  "dealer_receipts.print_view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/receipts/<number>/print"
+   ]
+  },
+  "dealer_receipts.view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/receipts/<number>"
+   ]
+  },
+  "dealer_reports.image": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>/images/<int:image_id>"
+   ]
+  },
+  "dealer_reports.pdf": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>/pdf"
+   ]
+  },
+  "dealer_reports.purchase_failed": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>/purchase/failed"
+   ]
+  },
+  "dealer_reports.purchase_order": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>/purchase/order"
+   ]
+  },
+  "dealer_reports.purchase_verify": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>/purchase/verify"
+   ]
+  },
+  "dealer_reports.view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/vehicle-reports/<int:report_id>"
+   ]
+  },
+  "detection.add_note": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/notes"
+   ]
+  },
+  "detection.analyze_all": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/analyze-all"
+   ]
+  },
+  "detection.analyze_image": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/images/<int:image_id>/analyze"
+   ]
+  },
+  "detection.dashboard": {
+   "decorators": [],
+   "fields": [
+    "q",
+    "status"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/"
+   ]
+  },
+  "detection.delete_inspection": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/delete"
+   ]
+  },
+  "detection.detection_zoom": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/images/<int:image_id>/detections/<int:det_id>/zoom"
+   ]
+  },
+  "detection.engine_audio_file": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/engine-audio"
+   ]
+  },
+  "detection.image_file": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/images/<int:image_id>/file"
+   ]
+  },
+  "detection.inspection_detail": {
+   "decorators": [],
+   "fields": [
+    "car_side",
+    "engine_audio",
+    "images",
+    "reason",
+    "text",
+    "vehicle_id"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>"
+   ]
+  },
+  "detection.inspection_status": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/status"
+   ]
+  },
+  "detection.link_vehicle": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/link-vehicle"
+   ]
+  },
+  "detection.new_inspection": {
+   "decorators": [],
+   "fields": [
+    "brand",
+    "color",
+    "engine_audio",
+    "fuel_type",
+    "model",
+    "notes",
+    "odometer",
+    "registration_number",
+    "title",
+    "transmission",
+    "variant",
+    "vehicle_id",
+    "year"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/new"
+   ]
+  },
+  "detection.report_action": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/report"
+   ]
+  },
+  "detection.report_pdf": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/report.pdf"
+   ]
+  },
+  "detection.request_report_regeneration": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/request-regeneration"
+   ]
+  },
+  "detection.save_vehicle_report": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/save-report"
+   ]
+  },
+  "detection.set_car_side": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/images/<int:image_id>/side"
+   ]
+  },
+  "detection.upload_engine_audio": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/engine-audio"
+   ]
+  },
+  "detection.upload_images": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/detection/inspections/<int:insp_id>/images"
+   ]
+  },
+  "engine.page": {
+   "decorators": [],
+   "fields": [
+    "engine_report",
+    "from",
+    "model",
+    "q",
+    "status",
+    "to",
+    "type"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/engine/"
+   ]
+  },
+  "engine_api.complete": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/api/engine-credits/complete"
+   ]
+  },
+  "engine_api.engine_balance": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/api/engine-credits/balance"
+   ]
+  },
+  "engine_api.reserve": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/api/engine-credits/reserve"
+   ]
+  },
+  "kyc_ai_admin.application_detail": {
+   "decorators": [
+    "require_permission('kyc')"
+   ],
+   "fields": [
+    "kycaiReuploadDoc"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>"
+   ]
+  },
+  "kyc_ai_admin.applications": {
+   "decorators": [
+    "require_permission('kyc')"
+   ],
+   "fields": [
+    "from",
+    "q",
+    "status",
+    "to"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/automation"
+   ]
+  },
+  "kyc_ai_admin.approve": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/approve"
+   ]
+  },
+  "kyc_ai_admin.document": {
+   "decorators": [
+    "require_permission('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/document/<doc_key>"
+   ]
+  },
+  "kyc_ai_admin.further_review": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/further-review"
+   ]
+  },
+  "kyc_ai_admin.reject": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/reject"
+   ]
+  },
+  "kyc_ai_admin.request_reupload": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/request-reupload"
+   ]
+  },
+  "kyc_ai_admin.rerun": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/rerun"
+   ]
+  },
+  "kyc_ai_admin.runs": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/automation/<int:dealer_id>/runs"
+   ]
+  },
+  "kyc_ai_admin.summary": {
+   "decorators": [
+    "require_permission_api('kyc')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/automation/summary"
+   ]
+  },
+  "kyc_ai_dealer.verification_status": {
+   "decorators": [
+    "dealer_required"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/kyc/verification-status"
+   ]
+  },
+  "kyc_auto_verify": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/kyc/auto-verify"
+   ]
+  },
+  "lead_distribution.auto_assign": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/distribution/auto-assign"
+   ]
+  },
+  "lead_distribution.history": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/leads/distribution/leads/<int:lead_id>/history"
+   ]
+  },
+  "lead_distribution.set_participation": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/distribution/dealers/<int:dealer_id>"
+   ]
+  },
+  "lead_distribution.update_settings": {
+   "decorators": [
+    "require_permission_api('leads')"
+   ],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/admin/leads/distribution/settings"
+   ]
+  },
+  "minisite.about": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/about"
+   ]
+  },
+  "minisite.car_detail": {
+   "decorators": [],
+   "fields": [
+    "email",
+    "message",
+    "name",
+    "phone"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/car/<int:car_id>"
+   ]
+  },
+  "minisite.contact": {
+   "decorators": [],
+   "fields": [
+    "email",
+    "message",
+    "name",
+    "phone"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/contact"
+   ]
+  },
+  "minisite.dashboard": {
+   "decorators": [
+    "_require_dealer_auth()",
+    "feature_required('mini_website')"
+   ],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/dashboard"
+   ]
+  },
+  "minisite.featured_deals": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/deals"
+   ]
+  },
+  "minisite.home": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>",
+    "/caryanams/<dealer_name>/<website_name>/"
+   ]
+  },
+  "minisite.inventory": {
+   "decorators": [],
+   "fields": [
+    "brand",
+    "fuel",
+    "max_price",
+    "min_price",
+    "sort",
+    "transmission"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/inventory"
+   ]
+  },
+  "minisite.submit_inquiry": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/caryanams/<dealer_name>/<website_name>/inquiry"
+   ]
+  },
+  "page_map.export": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/page-map.json"
+   ]
+  },
+  "page_map.index": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/admin/page-map"
+   ]
+  },
+  "policies.privacy_policy": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/privacy-policy"
+   ]
+  },
+  "policies.refund_policy": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/refund-policy"
+   ]
+  },
+  "portal.portal": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/portal"
+   ]
+  },
+  "portal.select_plan": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/portal/select-plan"
+   ]
+  },
+  "portal.status": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/portal/status"
+   ]
+  },
+  "price_prediction.api_makes": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/price-predictions/api/makes"
+   ]
+  },
+  "price_prediction.api_models": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/price-predictions/api/models"
+   ]
+  },
+  "price_prediction.api_price": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/price-predictions/api/price"
+   ]
+  },
+  "price_prediction.api_variants": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/price-predictions/api/variants"
+   ]
+  },
+  "price_prediction.page": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/price-predictions/"
+   ]
+  },
+  "static": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/static/<path:filename>"
+   ]
+  },
+  "user.car_detail": {
+   "decorators": [],
+   "fields": [
+    "email",
+    "message",
+    "name",
+    "phone"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/car/<int:vid>"
+   ]
+  },
+  "user.car_spin360": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/car/<int:vid>/360"
+   ]
+  },
+  "user.contact": {
+   "decorators": [],
+   "fields": [
+    "email",
+    "message",
+    "name",
+    "phone",
+    "subject"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "rules": [
+    "/contact"
+   ]
+  },
+  "user.home": {
+   "decorators": [],
+   "fields": [
+    "condition",
+    "fuel",
+    "make",
+    "max_price",
+    "max_year",
+    "min_price",
+    "min_year",
+    "search",
+    "transmission"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/"
+   ]
+  },
+  "user.inquire": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/car/<int:vid>/inquire"
+   ]
+  },
+  "user.listings": {
+   "decorators": [],
+   "fields": [
+    "condition",
+    "fuel",
+    "make",
+    "max_price",
+    "max_year",
+    "min_price",
+    "min_year",
+    "search",
+    "sort",
+    "transmission"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/cars"
+   ]
+  },
+  "vehicle_reports.image": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>/images/<int:image_id>"
+   ]
+  },
+  "vehicle_reports.pdf": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>/pdf"
+   ]
+  },
+  "vehicle_reports.purchase_failed": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>/purchase/failed"
+   ]
+  },
+  "vehicle_reports.purchase_order": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>/purchase/order"
+   ]
+  },
+  "vehicle_reports.purchase_verify": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>/purchase/verify"
+   ]
+  },
+  "vehicle_reports.view": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/vehicle-reports/<int:report_id>"
+   ]
+  },
+  "wallet.checkout_cancel": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/wallet/checkout/<code>/cancel"
+   ]
+  },
+  "wallet.checkout_demo": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/wallet/checkout/<code>/demo"
+   ]
+  },
+  "wallet.checkout_failed": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/wallet/checkout/<code>/failed"
+   ]
+  },
+  "wallet.checkout_start": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/wallet/checkout"
+   ]
+  },
+  "wallet.checkout_verify": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "POST"
+   ],
+   "rules": [
+    "/dealer/wallet/checkout/<code>/verify"
+   ]
+  },
+  "wallet.page": {
+   "decorators": [],
+   "fields": [],
+   "methods": [
+    "GET"
+   ],
+   "rules": [
+    "/dealer/wallet/"
+   ]
+  }
+ },
+ "taken_at": "2026-12-21T11:56:58"
+}

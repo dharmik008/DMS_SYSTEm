@@ -1,0 +1,204 @@
+{% extends "dealer/base.html" %}
+{% block title %}Social Media — Caryanams DMS{% endblock %}
+{% block page_title %}Social Media{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/social.css') }}">
+{% endblock %}
+
+{% macro state_badge(c) -%}
+  {%- set cls = {'connected': 'badge-success', 'linked': 'badge-success', 'reconnect': 'badge-danger', 'pending': 'badge-warning'}.get(c.state, 'badge-navy') -%}
+  <span class="badge {{ cls }}" {% if c.state == 'linked' %}title="Connected by your page ID: Share opens your page so you post it there"{% endif %}>
+    <i class="fas {{ {'connected': 'fa-circle-check', 'linked': 'fa-link', 'reconnect': 'fa-rotate', 'pending': 'fa-hourglass-half'}.get(c.state, 'fa-circle-xmark') }}"></i>
+    {{ c.label }}
+  </span>
+{%- endmacro %}
+
+{% macro page_link_box(platform, link) -%}
+  <div class="soc-link-box">
+    <div class="soc-link-title"><i class="fas fa-link"></i> Your {{ 'Facebook Page' if platform == 'facebook' else 'Instagram profile' }}</div>
+    {% if link %}
+      <div class="soc-link-saved">
+        <a href="{{ link.url }}" target="_blank" rel="noopener" class="soc-acct">{{ link.handle }} <i class="fas fa-arrow-up-right-from-square"></i></a>
+        <form method="POST" action="{{ url_for('social.remove_page_link', platform=platform) }}">
+          <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+          <button class="soc-link-remove" type="submit" title="Remove"><i class="fas fa-xmark"></i></button>
+        </form>
+      </div>
+      <div class="soc-meta">Share opens this page with the picture downloaded and the caption copied, so you can post it there.</div>
+    {% else %}
+      <div class="soc-meta">Add your {{ 'Page username, ID or link' if platform == 'facebook' else 'username or link' }}. Share will then open it so you can post the car there.</div>
+    {% endif %}
+    <form method="POST" action="{{ url_for('social.save_page_link', platform=platform) }}" class="soc-wa-form">
+      <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+      <input type="text" name="profile" required maxlength="300"
+             placeholder="{{ 'e.g. cityautos or facebook.com/cityautos' if platform == 'facebook' else 'e.g. @cityautos or instagram.com/cityautos' }}"
+             value="{{ link.url if link else '' }}">
+      <button class="btn btn-sm btn-primary" type="submit">{{ 'Update' if link else 'Save' }}</button>
+    </form>
+  </div>
+{%- endmacro %}
+
+{% block content %}
+<div class="soc">
+  <div class="soc-intro">
+    <div>
+      <h2>Share your cars on social media</h2>
+      <p>Connect your accounts once. Then open any car in <a href="{{ url_for('dealer.inventory') }}">Inventory</a>
+        and click <b><i class="fas fa-share-nodes"></i> Share</b>. The DMS makes the post (photo, details, your contact)
+        and publishes it for you.</p>
+    </div>
+    <div class="soc-intro-actions">
+      <a href="{{ url_for('dealer.inventory') }}" class="btn btn-primary"><i class="fas fa-car"></i> Choose a car to share</a>
+      <form method="POST" action="{{ url_for('social.verify') }}">
+        <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+        <button class="btn btn-outline" type="submit"><i class="fas fa-stethoscope"></i> Check connections</button>
+      </form>
+    </div>
+  </div>
+
+  {% if not meta_ready %}
+  <div class="soc-note soc-note-warn">
+    <i class="fas fa-triangle-exclamation"></i>
+    <div>
+      <b>Facebook &amp; Instagram are not set up on this DMS yet.</b>
+      The site owner must create a Meta app and put <code>META_APP_ID</code> and <code>META_APP_SECRET</code> in
+      <code>.env</code> (see SOCIAL_SHARE.md). In the Meta app, add this as a valid OAuth redirect URI:
+      <code class="soc-copy">{{ redirect_uri }}</code>
+      Until then, add <b>your page</b> on the Facebook and Instagram cards below: Share opens it with the picture and
+      caption ready, so you post the car yourself. WhatsApp works too.
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="soc-platforms">
+    {# ── Facebook ── #}
+    {% set c = conns.facebook %}
+    <div class="card soc-platform">
+      <div class="soc-platform-head">
+        <span class="soc-logo soc-fb"><i class="fab fa-facebook-f"></i></span>
+        <div class="soc-platform-name">Facebook Page</div>
+        {{ state_badge(c) }}
+      </div>
+      <div class="soc-platform-body">
+        {% if c.state == 'connected' %}
+          <div class="soc-acct"><i class="fas fa-flag"></i> {{ c.account.account_name }}</div>
+          <div class="soc-meta">Connected {{ c.account.connected_at|fmtdate }}{% if c.account.fb_user_name %} by {{ c.account.fb_user_name }}{% endif %}</div>
+        {% elif c.state == 'pending' %}
+          <p>You signed in with Facebook. Choose the Page to post to.</p>
+        {% elif c.state == 'reconnect' %}
+          <p class="soc-error">{{ c.account.last_error or 'Facebook access has expired or was removed.' }}</p>
+        {% elif c.state == 'linked' %}
+          <p>Connected by your Page ID. <b>Share</b> opens your Page with the picture and caption ready.
+            {% if meta_ready %}Click <i>Connect</i> to let the DMS publish for you.{% endif %}</p>
+        {% else %}
+          <p>Posts the car photo with its details to your Facebook Page.</p>
+        {% endif %}
+        {{ page_link_box('facebook', links.facebook) }}
+      </div>
+      <div class="soc-platform-actions">
+        {% if c.state == 'pending' %}
+          <a class="btn btn-primary btn-sm" href="{{ url_for('social.select_page') }}"><i class="fas fa-list"></i> Choose Page</a>
+        {% endif %}
+        {% if meta_ready %}
+          <a class="btn btn-sm {{ 'btn-outline' if c.state == 'connected' else 'btn-primary' }}" href="{{ url_for('social.connect', platform='facebook') }}">
+            <i class="fab fa-facebook"></i> {{ {'connected': 'Change Page', 'reconnect': 'Reconnect', 'pending': 'Sign in again'}.get(c.state, 'Connect') }}
+          </a>
+        {% endif %}
+        {% if c.account %}
+          <form method="POST" action="{{ url_for('social.disconnect', platform='facebook') }}" onsubmit="return confirm('Disconnect Facebook (and Instagram)? The stored access will be deleted.')">
+            <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+            <button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-link-slash"></i> Disconnect</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── Instagram ── #}
+    {% set c = conns.instagram %}
+    <div class="card soc-platform">
+      <div class="soc-platform-head">
+        <span class="soc-logo soc-ig"><i class="fab fa-instagram"></i></span>
+        <div class="soc-platform-name">Instagram</div>
+        {{ state_badge(c) }}
+      </div>
+      <div class="soc-platform-body">
+        {% if c.state == 'connected' %}
+          <div class="soc-acct"><i class="fas fa-at"></i> {{ c.account.account_username or c.account.account_name }}</div>
+          <div class="soc-meta">Professional account linked to your Facebook Page</div>
+          {% if not instagram_public %}
+          <p class="soc-error">Publishing needs this DMS on a public https address (APP_URL in .env). Instagram downloads the picture from it.</p>
+          {% endif %}
+        {% elif c.state == 'reconnect' %}
+          <p class="soc-error">{{ c.account.last_error or 'Instagram access has expired or was removed.' }}</p>
+        {% elif c.state == 'linked' %}
+          <p>Connected by your username. <b>Share</b> opens your profile with the picture and caption ready.
+            {% if meta_ready %}To let the DMS publish for you, it needs a Business or Creator account linked to your Facebook Page.{% endif %}</p>
+        {% else %}
+          <p>Needs an Instagram <b>Business or Creator</b> account linked to your Facebook Page. It connects together with Facebook.</p>
+        {% endif %}
+        {{ page_link_box('instagram', links.instagram) }}
+      </div>
+      <div class="soc-platform-actions">
+        {% if meta_ready %}
+          <a class="btn btn-sm {{ 'btn-outline' if c.state == 'connected' else 'btn-primary' }}" href="{{ url_for('social.connect', platform='instagram') }}">
+            <i class="fab fa-instagram"></i> {{ {'connected': 'Refresh', 'reconnect': 'Reconnect'}.get(c.state, 'Connect via Facebook') }}
+          </a>
+        {% endif %}
+        {% if c.account %}
+          <form method="POST" action="{{ url_for('social.disconnect', platform='instagram') }}" onsubmit="return confirm('Disconnect Instagram?')">
+            <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+            <button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-link-slash"></i> Disconnect</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {# ── WhatsApp ── #}
+    {% set c = conns.whatsapp %}
+    <div class="card soc-platform">
+      <div class="soc-platform-head">
+        <span class="soc-logo soc-wa"><i class="fab fa-whatsapp"></i></span>
+        <div class="soc-platform-name">WhatsApp</div>
+        {{ state_badge(c) }}
+      </div>
+      <div class="soc-platform-body">
+        {% if c.state == 'connected' %}
+          <div class="soc-acct"><i class="fas fa-phone"></i> +{{ c.account.account_id }}{% if c.account.account_name %} · {{ c.account.account_name }}{% endif %}</div>
+          <div class="soc-meta">Shown as the contact number on your posts</div>
+        {% endif %}
+        <p class="soc-meta">WhatsApp has no API for posting to Status or groups, so the DMS opens WhatsApp with the picture and
+          caption ready; you pick the chats, groups or Status.</p>
+        <form method="POST" action="{{ url_for('social.save_whatsapp') }}" class="soc-wa-form">
+          <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+          <input type="tel" name="number" required placeholder="WhatsApp Business number"
+                 value="{{ c.account.account_id if c.account else whatsapp_default }}">
+          <button class="btn btn-sm btn-primary" type="submit">{{ 'Update' if c.account else 'Connect' }}</button>
+        </form>
+      </div>
+      <div class="soc-platform-actions">
+        {% if c.account %}
+          <form method="POST" action="{{ url_for('social.disconnect', platform='whatsapp') }}">
+            <input type="hidden" name="csrf_token" value="{{ social_csrf() }}">
+            <button class="btn btn-sm btn-danger" type="submit"><i class="fas fa-link-slash"></i> Disconnect</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="soc-note">
+    <i class="fas fa-shield-halved"></i>
+    <div>Your Facebook and Instagram passwords are never seen or stored. You sign in on Facebook's own page, and the DMS keeps
+      only an encrypted access key, which is deleted when you disconnect. You can also remove access any time in
+      Facebook → Settings → Business integrations.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-clock-rotate-left" style="margin-right:8px;color:var(--gold-accent)"></i>Recent posts</div>
+      <a href="{{ url_for('social.history') }}" class="btn btn-sm btn-outline">Full history</a>
+    </div>
+    {% include 'social/_history_table.html' with context %}
+  </div>
+</div>
+{% endblock %}
