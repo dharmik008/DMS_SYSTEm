@@ -1,0 +1,7 @@
+{# Caryanams chatbot widget. Include before </body>; optional: chatbot_title, chatbot_position. #}
+{% set chatbot = chatbot_widget() if chatbot_widget is defined else None %}
+{% if chatbot %}
+<script src="{{ chatbot.script_url }}" data-api="{{ chatbot.api_base }}"
+        {% if chatbot_title %}data-title="{{ chatbot_title }}"{% endif %}
+        data-position="{{ chatbot_position or 'right' }}" defer></script>
+{% endif %}

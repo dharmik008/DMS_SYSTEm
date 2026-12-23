@@ -1,0 +1,26 @@
+{% extends "dealer/base.html" %}
+{% block title %}Social Media History — Caryanams DMS{% endblock %}
+{% block page_title %}Social Media History{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/social.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="soc">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-clock-rotate-left" style="margin-right:8px;color:var(--gold-accent)"></i>Publishing history</div>
+      <a href="{{ url_for('social.index') }}" class="btn btn-sm btn-outline"><i class="fas fa-arrow-left"></i> Social Media</a>
+    </div>
+    {% set rows = posts.items %}
+    {% include 'social/_history_table.html' with context %}
+  </div>
+  {% if posts.pages > 1 %}
+  <div class="pagination">
+    <a href="{{ url_for('social.history', page=posts.prev_num) }}" class="page-link {% if not posts.has_prev %}disabled{% endif %}"><i class="fas fa-chevron-left"></i></a>
+    <span class="page-link active">{{ posts.page }} / {{ posts.pages }}</span>
+    <a href="{{ url_for('social.history', page=posts.next_num) }}" class="page-link {% if not posts.has_next %}disabled{% endif %}"><i class="fas fa-chevron-right"></i></a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

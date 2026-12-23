@@ -1,0 +1,8 @@
+{#- AI Search Assistant panel. Included by dealer/base.html and admin/base.html;
+    renders nothing unless the assistant is switched on for this account. -#}
+{% set _assistant = assistant_widget() if assistant_widget is defined else none %}
+{% if _assistant %}
+<link rel="stylesheet" href="{{ url_for('static', filename='assistant/assistant.css') }}">
+<script type="application/json" id="cya-config">{{ _assistant|tojson }}</script>
+<script src="{{ url_for('static', filename='assistant/assistant.js') }}" defer></script>
+{% endif %}

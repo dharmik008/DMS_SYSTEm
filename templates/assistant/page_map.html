@@ -1,0 +1,284 @@
+{% extends 'admin/base.html' %}
+{% block title %}DMS Page Map — Caryanams Admin{% endblock %}
+{% block page_title %}DMS Page Map{% endblock %}
+{% block content %}
+<style>
+  .pm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:18px}
+  .pm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+  .pm-bar input,.pm-bar select{padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-1);font-size:13px}
+  .pm-bar input{flex:1;min-width:220px}
+  .pm-module{margin-bottom:10px}
+  .pm-module>summary,.pm-page>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center}
+  .pm-module>summary::-webkit-details-marker,.pm-page>summary::-webkit-details-marker{display:none}
+  .pm-module>summary{font-weight:600;font-size:15px;padding:12px 16px}
+  .pm-module>summary .pm-count{color:var(--text-3);font-weight:400;font-size:12px}
+  .pm-page{border-top:1px solid var(--border);padding:10px 16px}
+  .pm-page>summary{font-size:14px}
+  .pm-page>summary code{color:var(--text-3);font-size:12px}
+  .pm-body{padding:12px 4px 6px 4px;display:grid;gap:14px}
+  .pm-body h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3)}
+  .pm-body p{margin:0;color:var(--text-2);font-size:13px;line-height:1.5}
+  .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .pm-kv{font-size:13px;color:var(--text-2);line-height:1.7}
+  .pm-kv b{color:var(--text-1);font-weight:500}
+  .pm-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .pm-table th,.pm-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  .pm-table th{color:var(--text-3);font-weight:500}
+  .pm-table td{color:var(--text-2)}
+  .pm-table td.pm-strong{color:var(--text-1)}
+  .pm-tags{display:flex;flex-wrap:wrap;gap:6px}
+  .pm-tag{font-size:11.5px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);color:var(--text-2)}
+  .pm-tag code{font-size:11px}
+  .pm-warn{color:var(--orange);font-size:13px}
+  .pm-tree{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--text-2);white-space:pre;overflow-x:auto;margin:0}
+  .pm-flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
+  .pm-step{background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;min-width:180px;max-width:260px;font-size:12.5px;color:var(--text-2)}
+  .pm-step b{display:block;color:var(--text-1);margin-bottom:3px}
+  .pm-arrow{align-self:center;color:var(--text-3)}
+  .pm-hidden{display:none!important}
+  .pm-banner{padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-2)}
+</style>
+
+<div class="page-header">
+  <div class="page-header-left">
+    <h1>DMS Page &amp; Functionality Map</h1>
+    <p>Every page of the DMS, what can be done on it, its forms, permissions, database operations and workflows.
+       Reviewed descriptions are checked against the code on every inspection.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="{{ url_for('page_map.index', refresh=1) }}" class="btn btn-outline btn-sm">↻ Re-inspect code</a>
+    <a href="{{ url_for('page_map.export') }}" class="btn btn-outline btn-sm">⬇ Export JSON</a>
+  </div>
+</div>
+
+<div class="pm-banner">
+  Last inspected <b>{{ found.inspected_at.strftime('%d %b %Y, %I:%M %p') }}</b> ·
+  descriptions reviewed <b>{{ reviewed_on }}</b> · code fingerprint <code>{{ digest }}</code>
+  {% if changes.available %}
+    · compared with the snapshot of <b>{{ changes.taken_at }}</b>:
+    {% if changes.added or changes.removed or changes.changed %}
+      <span class="pm-warn">{{ changes.added|length }} added, {{ changes.removed|length }} removed,
+        {{ changes.changed|length }} changed endpoint(s) — review the map below.</span>
+    {% else %}no changes.{% endif %}
+  {% else %}
+    · <span class="pm-warn">no snapshot yet: run <code>flask --app app page-map-snapshot</code> to track changes between versions.</span>
+  {% endif %}
+</div>
+
+<div class="pm-stats">
+  <div class="stat-card"><div class="stat-value">{{ stats.modules }}</div><div class="stat-label">Modules</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.pages }}</div><div class="stat-label">Pages discovered</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.actions }}</div><div class="stat-label">Documented actions</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.forms }}</div><div class="stat-label">Forms</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.endpoints }}</div><div class="stat-label">Endpoints in code</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.incomplete }}</div><div class="stat-label">Pages needing review</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.with_dependencies }}</div><div class="stat-label">Pages with dependencies</div></div>
+  <div class="stat-card"><div class="stat-value">{{ stats.undocumented_endpoints }}</div><div class="stat-label">Undocumented endpoints</div></div>
+</div>
+
+<div class="pm-bar">
+  <input type="search" id="pmSearch" placeholder="Search pages, actions, fields, URLs…" aria-label="Search the page map">
+  <select id="pmAudience" aria-label="Panel">
+    <option value="">All panels</option><option value="dealer">Dealer Dashboard</option>
+    <option value="admin">Admin Panel</option><option value="other">Public / other</option>
+  </select>
+  <select id="pmStatus" aria-label="Status">
+    <option value="">Any status</option><option value="verified">Verified</option>
+    <option value="incomplete">Incomplete</option><option value="stale">Stale</option>
+    <option value="undocumented">Undocumented</option>
+  </select>
+  <button type="button" class="btn btn-outline btn-sm" id="pmExpand">Expand all</button>
+</div>
+
+{% set badge = {'verified': 'badge-green', 'incomplete': 'badge-orange', 'stale': 'badge-red', 'undocumented': 'badge-gray'} %}
+{% for module_key, entries in modules|dictsort %}
+{% set audience, module = module_key.split(':', 1) %}
+<details class="card pm-module" style="padding:0" data-audience="{{ audience if audience in ('dealer', 'admin') else 'other' }}">
+  <summary>
+    <span class="badge {{ 'badge-blue' if audience == 'dealer' else 'badge-purple' if audience == 'admin' else 'badge-gray' }}">{{ {'dealer': 'Dealer', 'admin': 'Admin'}.get(audience, audience|title) }}</span>
+    {{ module }} <span class="pm-count">{{ entries|length }} page{{ '' if entries|length == 1 else 's' }}</span>
+  </summary>
+  <div style="padding:0 0 6px">
+  <pre class="pm-tree" style="padding:4px 16px 10px">{{ module }}
+{% for e in entries %}{% set last_page = loop.last %}{{ '  └── ' if last_page else '  ├── ' }}{{ e.title }}
+{% for a in e.actions %}{{ '        ' if last_page else '  │     ' }}{{ '└── ' if loop.last else '├── ' }}{{ a.label }}
+{% endfor %}{% endfor %}</pre>
+  {% for e in entries %}
+  {% set p = e.page %}{% set i = e.info %}
+  <details class="pm-page" data-status="{{ e.status }}"
+           data-text="{{ (e.title ~ ' ' ~ module ~ ' ' ~ (i.rules|join(' ') if i else '') ~ ' ' ~ (p.purpose if p else '') ~ ' ' ~ (e.actions|map(attribute='label')|join(' ')) ~ ' ' ~ ((i.forms|map(attribute='fields')|sum(start=[])|map(attribute='name')|join(' ')) if i else '') ~ ' ' ~ e.key)|lower }}">
+    <summary>
+      <span class="badge {{ badge[e.status] }}">{{ e.status|title }}</span>
+      <b>{{ e.title }}</b>
+      {% if i %}<code>{{ i.rules[0] }}</code>{% endif %}
+    </summary>
+    <div class="pm-body">
+      {% for problem in e.problems %}<div class="pm-warn">⚠ {{ problem }}</div>{% endfor %}
+      <div class="pm-grid">
+        <div>
+          <h4>Purpose</h4>
+          <p>{{ p.purpose if p else (i.doc or 'Not described yet.') }}</p>
+          {% if p and p.notes %}<h4 style="margin-top:10px">Verified notes</h4>
+            {% for n in p.notes %}<p>• {{ n }}</p>{% endfor %}{% endif %}
+        </div>
+        <div class="pm-kv">
+          <h4>Route &amp; access</h4>
+          {% if i %}
+          <div><b>URL</b> {% for r in i.rules %}<code>{{ r }}</code> {% endfor %}</div>
+          <div><b>Methods</b> {{ i.methods|join(', ') }} · <b>Endpoint</b> <code>{{ i.endpoint }}</code></div>
+          <div><b>Guards (from code)</b> {{ i.decorators|join(' · ') or 'none' }}</div>
+          <div><b>Source</b> <code>{{ i.file }}:{{ i.line }}</code></div>
+          <div><b>Templates</b> {{ i.templates|join(', ') or '—' }}</div>
+          {% endif %}
+          {% if p %}<div><b>Permission</b> {{ p.access }}</div><div><b>Roles</b> {{ p.roles|join(', ') }}</div>
+          {% if p.feature %}<div><b>Plan feature</b> {{ p.feature }}</div>{% endif %}
+          {% if p.record_arg %}<div><b>Opens one record</b> via <code>{{ p.record_arg }}</code></div>{% endif %}{% endif %}
+        </div>
+        <div class="pm-kv">
+          <h4>Data</h4>
+          {% set models = ((p.models|list) if p else []) + ((i.models|list) if i else []) %}
+          <div><b>Models</b> {{ models|unique|join(', ') or '—' }}</div>
+          {% if i and i.operations %}<div><b>Database operations</b><br>{% for op in i.operations %}<code>{{ op }}</code><br>{% endfor %}</div>{% endif %}
+          {% if p and p.statuses %}<div><b>Status changes</b> {{ p.statuses|join(' · ') }}</div>{% endif %}
+        </div>
+      </div>
+
+      {% if e.actions %}
+      <div>
+        <h4>Available actions</h4>
+        <table class="pm-table">
+          <thead><tr><th>Action</th><th>Where</th><th>Backend</th><th>Effect</th><th></th></tr></thead>
+          <tbody>
+          {% for a in e.actions %}
+            <tr>
+              <td class="pm-strong">{{ a.label }}{% if a.feature %} <span class="pm-tag">plan: {{ a.feature }}</span>{% endif %}</td>
+              <td>{{ a.how or '—' }}</td>
+              <td>{% if a.endpoint %}<code>{{ a.method }} {{ a.rule or a.endpoint }}</code>{% if a.guards %}<br><small>{{ a.guards|join(' · ') }}</small>{% endif %}{% else %}In the page{% endif %}</td>
+              <td>{{ a.effect or (a.operations|join(', ')) or '—' }}{% if a.validations %}<br><small>Checks: {{ a.validations|join(' · ') }}</small>{% endif %}</td>
+              <td>{% if a.verified %}<span class="badge badge-green">✓</span>{% else %}<span class="badge badge-red">missing</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if i and i.forms %}
+      <div>
+        <h4>Forms &amp; fields (read from the template)</h4>
+        {% for f in i.forms %}
+        <div style="margin-bottom:10px">
+          <div class="pm-kv"><b>{{ f.template }}</b> · {{ 'submitted with' if f.method != 'JS' else 'used by page scripts' }} {{ f.method if f.method != 'JS' else '' }}{% if f.action %} → <code>{{ f.action }}</code>{% endif %}{% if f.uploads %} · file uploads{% endif %}</div>
+          <table class="pm-table">
+            <thead><tr><th>Field</th><th>Label</th><th>Type</th><th>Required</th><th>Options</th></tr></thead>
+            <tbody>
+            {% for fld in f.fields %}
+              <tr><td class="pm-strong"><code>{{ fld.name }}</code></td><td>{{ fld.label or '—' }}</td><td>{{ fld.kind }}</td>
+                  <td>{{ 'Yes' if fld.required else '' }}</td>
+                  <td>{{ fld.options|join(', ') }}{% if fld.dynamic_options %}{{ ' + ' if fld.options else '' }}from data{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if i and i.validations %}
+      <div><h4>Validation messages (from the view)</h4>{% for v in i.validations %}<p>• {{ v }}</p>{% endfor %}</div>
+      {% endif %}
+
+      <div class="pm-grid">
+        {% if p and p.related %}<div><h4>Related pages</h4><div class="pm-tags">{% for r in p.related %}<span class="pm-tag">{{ r }}</span>{% endfor %}</div></div>{% endif %}
+        {% if i and i.links %}<div><h4>Links &amp; API calls found in the page</h4><div class="pm-tags">{% for l in i.links %}<span class="pm-tag"><code>{{ l }}</code></span>{% endfor %}</div></div>{% endif %}
+      </div>
+    </div>
+  </details>
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
+
+<div class="card" style="margin-top:20px">
+  <div class="card-header"><span class="card-title">Page-to-page workflows</span></div>
+  <div style="display:grid;gap:18px">
+  {% for w in workflows %}
+    <div class="pm-flowbox" data-audience="{{ w.audience }}">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <b>{{ w.title }}</b> <span class="pm-tag">{{ w.module }}</span>
+        {% if w.verified %}<span class="badge badge-green">pages verified</span>{% else %}<span class="badge badge-red">a page is missing</span>{% endif %}
+      </div>
+      <div class="pm-flow">
+        {% for s in w.steps %}
+          <div class="pm-step"><b>{{ loop.index }}. {{ s.page }}</b>{{ s.action }}
+            {% if s.data %}<br><small>Passes: {{ s.data }}</small>{% endif %}
+            {% if s.db %}<br><small>DB: {{ s.db }}</small>{% endif %}
+            {% if s.rule %}<br><small><code>{{ s.rule }}</code></small>{% endif %}
+          </div>
+          {% if not loop.last %}<span class="pm-arrow">→</span>{% endif %}
+        {% endfor %}
+      </div>
+      {% if w.next %}<div class="pm-kv" style="margin-top:6px"><b>Possible next actions:</b> {{ w.next|join(' · ') }}</div>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:20px">
+  <div class="card-header"><span class="card-title">Endpoints without a reviewed description ({{ undocumented|length }})</span></div>
+  <p style="color:var(--text-2);font-size:13px;margin:0 0 10px">Found in the code but not yet described in <code>assistant/page_map.py</code>.
+    Pages among them appear above as "Undocumented"; the rest are actions, APIs or files. The assistant never claims these as features.</p>
+  <div class="table-wrapper"><table class="pm-table">
+    <thead><tr><th>Endpoint</th><th>URL</th><th>Methods</th><th>Guards</th><th>Source</th></tr></thead>
+    <tbody>{% for i in undocumented %}
+      <tr><td class="pm-strong"><code>{{ i.endpoint }}</code></td><td><code>{{ i.rules|join(' ') }}</code></td>
+          <td>{{ i.methods|join(', ') }}</td><td>{{ i.decorators|join(' · ') }}</td><td>{{ i.file }}{% if i.line %}:{{ i.line }}{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</div>
+
+{% if changes.available and (changes.added or changes.removed or changes.changed) %}
+<div class="card" style="margin-top:20px">
+  <div class="card-header"><span class="card-title">Changes since the snapshot of {{ changes.taken_at }}</span></div>
+  {% if changes.added %}<p class="pm-kv"><b>Added:</b> {{ changes.added|join(', ') }}</p>{% endif %}
+  {% if changes.removed %}<p class="pm-kv"><b>Removed:</b> {{ changes.removed|join(', ') }}</p>{% endif %}
+  {% for c in changes.changed %}<p class="pm-kv"><b>{{ c.endpoint }}</b>: {{ c.what }}</p>{% endfor %}
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:20px">
+  <div class="card-header"><span class="card-title">Marketplace Chatbot (protected, {{ protected|length }} endpoints)</span></div>
+  <p style="color:var(--text-2);font-size:13px;margin:0">A separate system (<code>chatbot/</code>, MongoDB). Listed for completeness only;
+    the dealer assistant does not use or change it.</p>
+  <div class="pm-tags" style="margin-top:8px">{% for i in protected %}<span class="pm-tag"><code>{{ i.methods|join(',') }} {{ i.rules[0] }}</code></span>{% endfor %}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var search = document.getElementById('pmSearch'), audience = document.getElementById('pmAudience'),
+      status = document.getElementById('pmStatus'), expand = document.getElementById('pmExpand');
+  function apply() {
+    var q = search.value.trim().toLowerCase(), a = audience.value, s = status.value;
+    document.querySelectorAll('.pm-module').forEach(function (module) {
+      var shown = 0;
+      module.querySelectorAll('.pm-page').forEach(function (page) {
+        var ok = (!q || page.getAttribute('data-text').indexOf(q) !== -1) && (!s || page.getAttribute('data-status') === s);
+        page.classList.toggle('pm-hidden', !ok);
+        if (ok) shown++;
+      });
+      var visible = shown > 0 && (!a || module.getAttribute('data-audience') === a);
+      module.classList.toggle('pm-hidden', !visible);
+      if (q && visible) module.open = true;
+    });
+  }
+  [search, audience, status].forEach(function (el) { el.addEventListener('input', apply); el.addEventListener('change', apply); });
+  expand.addEventListener('click', function () {
+    var open = expand.textContent === 'Expand all';
+    document.querySelectorAll('.pm-module').forEach(function (d) { d.open = open; });
+    expand.textContent = open ? 'Collapse all' : 'Expand all';
+  });
+})();
+</script>
+{% endblock %}

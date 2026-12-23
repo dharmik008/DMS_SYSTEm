@@ -267,6 +267,15 @@ def create_app():
     kyc_ai.init_app(app)
     import lead_distribution                                    # ← automatic lead distribution (admin Leads page)
     lead_distribution.init_app(app)
+    # Optional modules: registered before db.create_all() so their models are discovered.
+    import social
+    social.init_app(app)
+
+    import assistant
+    assistant.init_app(app)
+
+    from chatbot import dms as chatbot_dms
+    chatbot_dms.init_app(app)
 
     @app.after_request
     def _credit_balance_header(response):
@@ -391,6 +400,9 @@ def create_app():
             pass
 
         seed_demo_data()
+
+        # Optional Assistant demo records; disabled by default and SQLite-only.
+        assistant.load_demo_data_at_startup()
 
         # Credit packages (first start only), then make sure every payment from
         # the older payment tables is in the shared ledger with its receipt.
